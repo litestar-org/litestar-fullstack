@@ -76,7 +76,7 @@ class OAuthAccountService(service.SQLAlchemyAsyncRepositoryService[m.UserOAuthAc
             subject=oauth_account.account_id,
             grant=ProviderGrant(
                 scopes=frozenset(oauth_account.scopes or ()),
-                expires_at=oauth_account.token_expires_at or oauth_account.created_at,
+                expires_at=oauth_account.token_expires_at,
             ),
             linked_at=oauth_account.created_at,
         )
@@ -92,7 +92,7 @@ class OAuthAccountService(service.SQLAlchemyAsyncRepositoryService[m.UserOAuthAc
             provider_account_id=str(oauth_account.id),
             version=oauth_account.token_version,
             scopes=frozenset(oauth_account.scopes or ()),
-            expires_at=oauth_account.token_expires_at or tokens.expires_at,
+            expires_at=oauth_account.token_expires_at,
         )
         return StoredProviderTokens(reference=reference, tokens=tokens)
 

@@ -8,14 +8,15 @@ from typing import TYPE_CHECKING, Any, Literal
 import httpx
 import structlog
 from litestar_queues import RetryBackoff, get_current_task_context, task
-from litestar_security.providers.oauth import ProtectedOAuthSecret, ProviderTokenSet, SecretStr
-
-from app.domain.accounts.security import (
-    build_oauth_protector,
-    deserialize_oauth_tokens,
-    oauth_account_aad,
-    serialize_oauth_tokens,
+from litestar_security.providers.oauth import (
+    ProtectedOAuthSecret,
+    ProviderTokenSet,
+    SecretStr,
+    decode_provider_tokens,
+    encode_provider_tokens,
 )
+
+from app.domain.accounts.security import build_oauth_protector, oauth_account_aad
 from app.domain.accounts.services import OAuthAccountService
 from app.lib.settings import Settings, get_settings
 
@@ -138,7 +139,7 @@ async def _refresh_account(
             ProtectedOAuthSecret(key_version=oauth_account.key_version, ciphertext=oauth_account.protected_tokens),
             associated_data=associated_data,
         )
-        stored_tokens = deserialize_oauth_tokens(serialized_tokens)
+        stored_tokens = decode_provider_tokens(serialized_tokens)
         if stored_tokens.refresh_token is None or not stored_tokens.refresh_token.get_secret_value():
             return "skipped"
 
@@ -162,7 +163,7 @@ async def _refresh_account(
         )
         if tokens is None:
             return "failed"
-        protected_tokens = await protector.protect(serialize_oauth_tokens(tokens), associated_data=associated_data)
+        protected_tokens = await protector.protect(encode_provider_tokens(tokens), associated_data=associated_data)
         async with OAuthAccountService.new(config=alchemy_config) as oauth_accounts:
             replaced = await oauth_accounts.replace_tokens(
                 oauth_account,

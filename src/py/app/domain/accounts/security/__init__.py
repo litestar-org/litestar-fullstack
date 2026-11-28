@@ -34,9 +34,7 @@ from app.domain.accounts.security._oauth import (
     OAuthAccountStore,
     OAuthTransactionStore,
     build_oauth_protector,
-    deserialize_oauth_tokens,
     oauth_account_aad,
-    serialize_oauth_tokens,
 )
 from app.domain.accounts.security._passkey import PasskeyStore
 from app.domain.accounts.security._rate_limit import build_rate_limiter
@@ -69,11 +67,9 @@ __all__ = (
     "build_session_middleware",
     "build_session_store",
     "confirm_authentication",
-    "deserialize_oauth_tokens",
     "oauth_account_aad",
     "require_application_access",
     "requires_self_or_superuser",
     "requires_team_role",
     "sanitize_event_details",
-    "serialize_oauth_tokens",
 )

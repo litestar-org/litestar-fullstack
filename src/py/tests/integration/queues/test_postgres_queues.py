@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING, Any
 
 import pytest
 from litestar_email import EmailConfig, EmailMultiAlternatives
-from litestar_queues import QueuePlugin, Worker, WorkerConfig
+from litestar_queues import QueuePlugin, QueueService, Worker, WorkerConfig
 from litestar_queues.maintenance import QueueMaintenanceService
 from sqlalchemy import select
 
@@ -35,7 +35,7 @@ async def test_postgres_queue_enqueue_execute_and_email_delivery(
 ) -> None:
     """Tasks enqueued into PostgreSQL execute via ``Worker.run_once`` and transition to completed."""
     monkeypatch.setattr(config, "email", EmailConfig(backend="memory"))
-    queue_service = app.plugins.get(QueuePlugin).create_worker_service()
+    queue_service = QueueService(config=app.plugins.get(QueuePlugin).config)
     await queue_service.open()
     try:
         report_result = await queue_service.enqueue(
@@ -119,7 +119,7 @@ async def test_postgres_queue_maintenance_returns_structured_json(
     app: Litestar,
 ) -> None:
     """``QueueMaintenanceService.run`` executes against PostgreSQL and serializes a valid JSON summary."""
-    queue_service = app.plugins.get(QueuePlugin).create_worker_service()
+    queue_service = QueueService(config=app.plugins.get(QueuePlugin).config)
     await queue_service.open()
     try:
         maintenance_config = queue_service.config.maintenance
