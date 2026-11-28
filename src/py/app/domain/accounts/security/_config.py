@@ -51,23 +51,23 @@ from litestar_security.providers.oauth import (
 )
 
 from app.db import models as m
-from app.domain.accounts.security._api_key import APIKeyIdentityResolver, SQLAlchemyAPIKeyStore
-from app.domain.accounts.security._backend import SQLAlchemySecurityBackend
-from app.domain.accounts.security._event import AuditSecurityEventSink
+from app.domain.accounts.security._account import AccountStore
+from app.domain.accounts.security._api_key import APIKeyIdentityResolver, APIKeyStore
+from app.domain.accounts.security._audit import AuditLogEventSink
+from app.domain.accounts.security._authorization import RoleResolver
 from app.domain.accounts.security._mfa import (
-    SQLAlchemyMFALoginChallengeService,
-    SQLAlchemyMFAService,
-    SQLAlchemyStepUpService,
+    MFAChallengeStore,
+    MFAFactorStore,
+    StepUpGrantStore,
     build_secret_protector,
 )
 from app.domain.accounts.security._oauth import (
-    SQLAlchemyOAuthAccountStore,
-    SQLAlchemyOAuthTransactionStore,
+    OAuthAccountStore,
+    OAuthTransactionStore,
     build_oauth_protector,
 )
-from app.domain.accounts.security._passkey import SQLAlchemyPasskeyStore
+from app.domain.accounts.security._passkey import PasskeyStore
 from app.domain.accounts.security._rate_limit import build_rate_limiter
-from app.domain.accounts.security._resolver import AppAuthorizationResolver
 from app.domain.accounts.services import PASSWORD_POLICY
 from app.lib.secrets import (
     API_KEY_PEPPER_INFO,
@@ -204,27 +204,27 @@ def build_security_config(
     Returns:
         Fully configured ``SecurityConfig`` instance.
     """
-    backend = SQLAlchemySecurityBackend(
+    accounts = AccountStore(
         alchemy_config,
         notification_handler=build_notification_handler(queue_service=queue_service),
     )
-    event_sink = AuditSecurityEventSink(alchemy_config)
-    step_up_store = SQLAlchemyStepUpService(alchemy_config)
-    local_auth = _build_local_auth(settings, alchemy_config, backend, event_sink)
-    passkey_config = _build_passkey_config(settings, alchemy_config, backend, event_sink, step_up_store)
+    event_sink = AuditLogEventSink(alchemy_config)
+    step_up_store = StepUpGrantStore(alchemy_config)
+    local_auth = _build_local_auth(settings, alchemy_config, accounts, event_sink)
+    passkey_config = _build_passkey_config(settings, alchemy_config, accounts, event_sink, step_up_store)
     return SecurityConfig(
         local_auth=local_auth,
-        mfa=_build_mfa_config(settings, alchemy_config, backend, event_sink, step_up_store),
+        mfa=_build_mfa_config(settings, alchemy_config, accounts, event_sink, step_up_store),
         passkeys=passkey_config,
-        oauth=_build_oauth_config(settings, alchemy_config, local_auth, backend, step_up_store),
+        oauth=_build_oauth_config(settings, alchemy_config, local_auth, accounts, step_up_store),
         api_key=_build_api_key_config(settings, alchemy_config),
         protected_resource=ProtectedResourceConfig(
             resource=settings.app.URL.rstrip("/"),
             scopes_supported=("read", "write", "mcp"),
         ),
-        websocket=_build_websocket_config(settings, backend, passkey_origins=passkey_config.origins),
+        websocket=_build_websocket_config(settings, accounts, passkey_origins=passkey_config.origins),
         headers=SecurityHeadersConfig.hardened(),
-        authorization_resolver=AppAuthorizationResolver(),
+        authorization_resolver=RoleResolver(),
         exclude=["^/static"],
     )
 
@@ -236,14 +236,14 @@ def _resolve_cookie_secure(settings: Settings) -> bool:
 def _build_local_auth(
     settings: Settings,
     alchemy_config: SQLAlchemyAsyncConfig,
-    backend: SQLAlchemySecurityBackend,
-    event_sink: AuditSecurityEventSink,
+    accounts: AccountStore,
+    event_sink: AuditLogEventSink,
 ) -> LocalAuthConfig[m.User]:
     cookie_secure = _resolve_cookie_secure(settings)
     proxy_networks = settings.server.trusted_proxy_networks()
     return LocalAuth.session(
-        accounts=backend,
-        session_resolver=backend,
+        accounts=accounts,
+        session_resolver=accounts,
         secrets=LocalAuthSecrets(
             purpose_tokens=PurposeTokenCodec(pepper=derive_subkey(settings.app.SECRET_KEY, PURPOSE_TOKEN_PEPPER_INFO)),
         ),
@@ -270,20 +270,20 @@ def _build_local_auth(
 def _build_mfa_config(
     settings: Settings,
     alchemy_config: SQLAlchemyAsyncConfig,
-    backend: SQLAlchemySecurityBackend,
-    event_sink: AuditSecurityEventSink,
-    step_up_store: SQLAlchemyStepUpService,
+    accounts: AccountStore,
+    event_sink: AuditLogEventSink,
+    step_up_store: StepUpGrantStore,
 ) -> MFAConfig:
     recovery_code_pepper = derive_subkey(settings.app.SECRET_KEY, RECOVERY_CODE_PEPPER_INFO)
     return MFAConfig(
-        store=SQLAlchemyMFAService(alchemy_config),
+        store=MFAFactorStore(alchemy_config),
         secret_protector=build_secret_protector(settings),
         recovery_peppers=(RecoveryCodePepper(key_version="v1", key=recovery_code_pepper),),
-        login_methods=backend,
+        login_methods=accounts,
         events=event_sink,
         step_up_store=step_up_store,
         require_at_login="enrolled",
-        login_challenge_store=SQLAlchemyMFALoginChallengeService(alchemy_config),
+        login_challenge_store=MFAChallengeStore(alchemy_config),
         route_prefix=_ACCESS_ROUTE_PREFIX,
         issuer=settings.app.NAME,
         register_routes=True,
@@ -293,12 +293,12 @@ def _build_mfa_config(
 def _build_passkey_config(
     settings: Settings,
     alchemy_config: SQLAlchemyAsyncConfig,
-    backend: SQLAlchemySecurityBackend,
-    event_sink: AuditSecurityEventSink,
-    step_up_store: SQLAlchemyStepUpService,
+    accounts: AccountStore,
+    event_sink: AuditLogEventSink,
+    step_up_store: StepUpGrantStore,
 ) -> PasskeyConfig:
     cookie_secure = _resolve_cookie_secure(settings)
-    passkey_store = SQLAlchemyPasskeyStore(alchemy_config)
+    passkey_store = PasskeyStore(alchemy_config)
     rp_id = _extract_rp_id(settings.app.URL, settings.security.PASSKEY_RP_ID)
     return PasskeyConfig(
         store=passkey_store,
@@ -307,7 +307,7 @@ def _build_passkey_config(
         rp_name=settings.security.PASSKEY_RP_NAME or settings.app.NAME,
         origins=_resolve_passkey_origins(settings, rp_id=rp_id, cookie_secure=cookie_secure),
         allow_insecure_localhost=not cookie_secure,
-        login_methods=backend,
+        login_methods=accounts,
         events=event_sink,
         step_up_store=step_up_store,
         route_prefix=_ACCESS_ROUTE_PREFIX,
@@ -363,15 +363,15 @@ def _build_oauth_config(
     settings: Settings,
     alchemy_config: SQLAlchemyAsyncConfig,
     local_auth: LocalAuthConfig[m.User],
-    backend: SQLAlchemySecurityBackend,
-    step_up_store: SQLAlchemyStepUpService,
+    accounts: AccountStore,
+    step_up_store: StepUpGrantStore,
 ) -> OAuthConfig | None:
     if not settings.app.github_oauth_enabled:
         return None
     github = _github_registration(settings)
     protector = build_oauth_protector(settings)
     transactions = OAuthTransactionService(
-        store=SQLAlchemyOAuthTransactionStore(alchemy_config, protector),
+        store=OAuthTransactionStore(alchemy_config, protector),
         pepper=derive_subkey(settings.app.SECRET_KEY, OAUTH_TRANSACTION_PEPPER_INFO),
         redirects=OAuthRedirectPolicy(
             callback_uris={"github": frozenset({github.redirect_uri})},
@@ -384,13 +384,13 @@ def _build_oauth_config(
         registrations=(github,),
         transactions=transactions,
         accounts=OAuthAccountService(
-            store=SQLAlchemyOAuthAccountStore(alchemy_config, protector),
+            store=OAuthAccountStore(alchemy_config, protector),
             provision_unknown=True,
         ),
         local=OAuthLocalAuthTransport(
             local_auth_service=local_auth.local_auth_service,  # type: ignore[arg-type]
         ),
-        step_up=cast("OAuthStepUpAuthorizer", _build_oauth_step_up_authorizer(local_auth, backend, step_up_store)),
+        step_up=cast("OAuthStepUpAuthorizer", _build_oauth_step_up_authorizer(local_auth, accounts, step_up_store)),
     )
     return OAuthConfig(oauth_service=lifecycle, route_prefix=_OAUTH_ROUTE_PREFIX, register_routes=True)
 
@@ -411,8 +411,8 @@ def _github_registration(settings: Settings) -> OAuthProviderRegistration:
 
 def _build_oauth_step_up_authorizer(
     local_auth: LocalAuthConfig[m.User],
-    backend: SQLAlchemySecurityBackend,
-    step_up_store: SQLAlchemyStepUpService,
+    accounts: AccountStore,
+    step_up_store: StepUpGrantStore,
 ) -> StepUpOAuthAuthorizer:
     session_auth = local_auth.session_auth
 
@@ -424,13 +424,13 @@ def _build_oauth_step_up_authorizer(
 
     return StepUpOAuthAuthorizer.from_step_up_service(
         StepUpService(step_up_store),
-        epochs=backend,
+        epochs=accounts,
         session_binding=current_session_id,
     )
 
 
 def _build_api_key_config(settings: Settings, alchemy_config: SQLAlchemyAsyncConfig) -> APIKeyConfig:
-    api_key_store = SQLAlchemyAPIKeyStore(alchemy_config)
+    api_key_store = APIKeyStore(alchemy_config)
     return APIKeyConfig(
         store=api_key_store,
         pepper=derive_subkey(settings.app.SECRET_KEY, API_KEY_PEPPER_INFO),
@@ -442,12 +442,12 @@ def _build_api_key_config(settings: Settings, alchemy_config: SQLAlchemyAsyncCon
 
 def _build_websocket_config(
     settings: Settings,
-    backend: SQLAlchemySecurityBackend,
+    accounts: AccountStore,
     *,
     passkey_origins: Sequence[str],
 ) -> WebSocketSecurityConfig:
     cors_origins = (_normalize_origin(url) for url in settings.app.ALLOWED_CORS_ORIGINS)
     return WebSocketSecurityConfig(
         allowed_origins=frozenset({*passkey_origins, *(origin for origin in cors_origins if origin is not None)}),
-        current_security_epoch=backend.current_epoch,
+        current_security_epoch=accounts.current_epoch,
     )

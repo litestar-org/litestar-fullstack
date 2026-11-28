@@ -1,4 +1,4 @@
-"""Unit tests for AppAuthorizationResolver and custom authorization predicates."""
+"""Unit tests for RoleResolver and custom authorization predicates."""
 
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ from litestar_security.context import AuthorizationSnapshot, Principal
 from app.db import models as m
 from app.domain.accounts.security import (
     TEAM_ROLE_EXPANSION,
-    AppAuthorizationResolver,
+    RoleResolver,
     SelfSubjectPredicate,
     requires_self_or_superuser,
     requires_team_role,
@@ -37,7 +37,7 @@ def _fake_connection(
 
 
 async def test_resolver_anonymous_and_missing_user() -> None:
-    resolver = AppAuthorizationResolver()
+    resolver = RoleResolver()
     anon = Principal[m.User](id=None)
     assert await resolver.resolve(anon) == AuthorizationSnapshot()
 
@@ -46,7 +46,7 @@ async def test_resolver_anonymous_and_missing_user() -> None:
 
 
 async def test_resolver_expands_global_and_hierarchical_team_roles() -> None:
-    resolver = AppAuthorizationResolver()
+    resolver = RoleResolver()
     team_member_id = uuid4()
     team_admin_id = uuid4()
     team_owner_id = uuid4()
@@ -72,7 +72,7 @@ async def test_resolver_expands_global_and_hierarchical_team_roles() -> None:
 
 
 async def test_resolver_grants_superuser_from_flag_or_role() -> None:
-    resolver = AppAuthorizationResolver()
+    resolver = RoleResolver()
 
     flag_user = SimpleNamespace(id=uuid4(), is_superuser=True, roles=[], teams=[])
     flag_snap = await resolver.resolve(Principal(id=str(flag_user.id), user=cast("m.User", flag_user)))

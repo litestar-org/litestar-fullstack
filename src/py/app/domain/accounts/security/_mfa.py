@@ -1,4 +1,4 @@
-"""Persistence adapters for ``litestar-security`` MFA, step-up grants, and login challenges."""
+"""Stores for MFA factors, step-up grants, and MFA login challenges."""
 
 from __future__ import annotations
 
@@ -16,7 +16,7 @@ from litestar_security.accounts import (
     TOTPMethod,
 )
 
-from app.domain.accounts.security._event import security_audit_record
+from app.domain.accounts.security._audit import security_audit_record
 from app.domain.accounts.services import (
     MFAFactorService,
     MFALoginChallengeService,
@@ -36,9 +36,9 @@ if TYPE_CHECKING:
     from app.lib.settings import Settings
 
 __all__ = (
-    "SQLAlchemyMFALoginChallengeService",
-    "SQLAlchemyMFAService",
-    "SQLAlchemyStepUpService",
+    "MFAChallengeStore",
+    "MFAFactorStore",
+    "StepUpGrantStore",
     "build_secret_protector",
 )
 
@@ -61,8 +61,8 @@ def build_secret_protector(
     return AESGCMSecretProtector(active_key=active, retained_keys=tuple(retained_keys))
 
 
-class SQLAlchemyMFAService:
-    """Adapter implementing ``MFAStore`` for encrypted TOTP factors and peppered recovery code digests."""
+class MFAFactorStore:
+    """Stores MFA factors: encrypted TOTP secrets and peppered recovery code digests."""
 
     __slots__ = ("_alchemy_config",)
 
@@ -219,8 +219,8 @@ class SQLAlchemyMFAService:
             return services.mfa_factors.to_totp_method(mfa_factor)
 
 
-class SQLAlchemyStepUpService:
-    """Adapter implementing ``StepUpStore`` for single-use step-up authentication grants."""
+class StepUpGrantStore:
+    """Stores single-use step-up grants issued after a user re-confirms their identity."""
 
     __slots__ = ("_alchemy_config",)
 
@@ -261,8 +261,8 @@ class SQLAlchemyStepUpService:
         return grant
 
 
-class SQLAlchemyMFALoginChallengeService:
-    """Adapter implementing ``MFALoginChallengeStore`` with burn-on-consume and burn-on-mismatch."""
+class MFAChallengeStore:
+    """Stores single-use MFA login challenges, burning each one on use or on any mismatch."""
 
     __slots__ = ("_alchemy_config",)
 

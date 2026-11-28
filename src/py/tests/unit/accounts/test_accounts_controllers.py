@@ -26,7 +26,7 @@ from app.domain.accounts.controllers import (
 from app.domain.accounts.security import (
     APPLICATION_ACCESS_REQUIRED,
     REAUTHENTICATION_REQUIRED,
-    SQLAlchemyAPIKeyStore,
+    APIKeyStore,
     build_api_key_service,
     build_csrf_config,
     build_security_config,
@@ -218,7 +218,7 @@ async def test_profile_auth_modes_and_step_up(tmp_path: Path) -> None:
     plugin = app.plugins.get(SecurityPlugin)
     assert plugin.config.api_key is not None
     store = plugin.config.api_key.store
-    assert isinstance(store, SQLAlchemyAPIKeyStore)
+    assert isinstance(store, APIKeyStore)
     key_service = build_api_key_service(store, plugin.config.api_key.pepper, prefix=plugin.config.api_key.prefix)
     alice_key = await key_service.issue(
         subject_id=str(alice.id),

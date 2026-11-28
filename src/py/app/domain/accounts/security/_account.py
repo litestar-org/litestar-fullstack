@@ -1,4 +1,4 @@
-"""Persistence adapter for ``litestar-security`` local accounts, purpose tokens, login methods, and sessions."""
+"""Account store for ``litestar-security`` local accounts, purpose tokens, login methods, and sessions."""
 
 from __future__ import annotations
 
@@ -35,7 +35,7 @@ from litestar_security.authentication import InvalidCredentials, VerificationUna
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.db import models as m
-from app.domain.accounts.security._event import security_audit_record
+from app.domain.accounts.security._audit import security_audit_record
 from app.domain.accounts.services import AccountSecurityServices, TokenRejection, UserService, UserSessionService
 
 if TYPE_CHECKING:
@@ -59,11 +59,15 @@ _PASSWORD_RESET_REJECTIONS: dict[TokenRejection, PasswordResetStatus] = {
     "conflict": PasswordResetStatus.CONFLICT,
 }
 
-__all__ = ("SQLAlchemySecurityBackend",)
+__all__ = ("AccountStore",)
 
 
-class SQLAlchemySecurityBackend:
-    """Adapter implementing the ``LocalAuth`` account, token, login method, and session ports on services."""
+class AccountStore:
+    """Stores local user accounts: passwords, login methods, registration, verification and reset tokens, and sessions.
+
+    Pass it to ``LocalAuth`` as the account store and session resolver; MFA, passkeys, and OAuth reuse it
+    for login methods and security epochs.
+    """
 
     __slots__ = ("_alchemy_config", "_clock", "_notification_handler")
 

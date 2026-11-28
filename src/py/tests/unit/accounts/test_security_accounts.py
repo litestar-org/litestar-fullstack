@@ -1,4 +1,4 @@
-"""Unit and conformance tests for SQLAlchemySecurityBackend, rate limiting, and audit event sink."""
+"""Unit and conformance tests for AccountStore, rate limiting, and audit event sink."""
 
 from __future__ import annotations
 
@@ -40,8 +40,8 @@ from sqlalchemy.exc import OperationalError
 
 from app.db import models as m
 from app.domain.accounts.security import (
-    AuditSecurityEventSink,
-    SQLAlchemySecurityBackend,
+    AccountStore,
+    AuditLogEventSink,
     build_rate_limiter,
     sanitize_event_details,
 )
@@ -109,7 +109,7 @@ def _session_command(account_id: str, *, marker: int) -> CreateSessionCommand:
 
 
 async def _register(
-    backend: SQLAlchemySecurityBackend,
+    backend: AccountStore,
     email: str,
     *,
     verification: PurposeTokenDelivery | None = None,
@@ -139,7 +139,7 @@ async def _assert_audited(cfg: SQLAlchemyAsyncConfig, expected: Counter[str], op
 
 async def test_local_account_and_session_conformance(tmp_path: Path) -> None:
     configs: list[SQLAlchemyAsyncConfig] = []
-    ready_backends: list[SQLAlchemySecurityBackend] = []
+    ready_backends: list[AccountStore] = []
     for index in range(1, 5):
         cfg = await _make_sqlite_config(tmp_path, f"conf_backend_{index}")
         configs.append(cfg)
@@ -151,11 +151,11 @@ async def test_local_account_and_session_conformance(tmp_path: Path) -> None:
             "conformance-subject",
         ):
             await _seed_user(cfg, _uuid_identifier(ns, 0))
-        ready_backends.append(SQLAlchemySecurityBackend(cfg, clock=lambda: DEFAULT_NOW))
+        ready_backends.append(AccountStore(cfg, clock=lambda: DEFAULT_NOW))
 
     iterator = iter(ready_backends)
 
-    def factory() -> SQLAlchemySecurityBackend:
+    def factory() -> AccountStore:
         return next(iterator)
 
     try:
@@ -173,13 +173,13 @@ async def test_local_account_and_session_conformance(tmp_path: Path) -> None:
 
 async def test_session_registry_conformance_standalone(tmp_path: Path) -> None:
     configs: list[SQLAlchemyAsyncConfig] = []
-    ready: list[SQLAlchemySecurityBackend] = []
+    ready: list[AccountStore] = []
     for index in range(1, 3):
         cfg = await _make_sqlite_config(tmp_path, f"sess_reg_{index}")
         configs.append(cfg)
         for ns in ("conformance-session-owner", "conformance-session-other"):
             await _seed_user(cfg, _uuid_identifier(ns, 0))
-        ready.append(SQLAlchemySecurityBackend(cfg, clock=lambda: DEFAULT_NOW))
+        ready.append(AccountStore(cfg, clock=lambda: DEFAULT_NOW))
 
     iterator = iter(ready)
     try:
@@ -225,7 +225,7 @@ async def test_resolve_session_fail_closed_and_eager_loads(tmp_path: Path) -> No
 
         session_id = urlsafe_b64encode(b"s" * 32).rstrip(b"=").decode("ascii")
         binding_id = "sb_" + urlsafe_b64encode(b"b" * 16).rstrip(b"=").decode("ascii")
-        backend = SQLAlchemySecurityBackend(cfg, clock=lambda: DEFAULT_NOW)
+        backend = AccountStore(cfg, clock=lambda: DEFAULT_NOW)
         created = await backend.create(
             CreateSessionCommand(
                 session_id=session_id,
@@ -278,7 +278,7 @@ async def test_resolve_session_fail_closed_and_eager_loads(tmp_path: Path) -> No
                 cause = RuntimeError()
                 raise OperationalError(stmt, {}, cause)
 
-        broken_backend = SQLAlchemySecurityBackend(_BrokenConfig(), clock=lambda: DEFAULT_NOW)  # type: ignore[arg-type]
+        broken_backend = AccountStore(_BrokenConfig(), clock=lambda: DEFAULT_NOW)  # type: ignore[arg-type]
         outage_result = await broken_backend.resolve_session(session_id, user_id, now=DEFAULT_NOW)
         assert isinstance(outage_result, VerificationUnavailable)
     finally:
@@ -290,7 +290,7 @@ async def test_audit_security_event_sink_persists_and_redacts(tmp_path: Path) ->
     try:
         user_id = _uuid_identifier("audit-user", 1)
         await _seed_user(cfg, user_id)
-        sink = AuditSecurityEventSink(cfg, strict=True)
+        sink = AuditLogEventSink(cfg, strict=True)
 
         await sink.emit(
             SecurityEvent(
@@ -348,7 +348,7 @@ async def test_resolve_session_fails_closed_when_the_query_fails(tmp_path: Path)
     try:
         async with cfg.get_engine().begin() as conn:
             await conn.execute(text("DROP TABLE auth_session"))
-        backend = SQLAlchemySecurityBackend(cfg, clock=lambda: DEFAULT_NOW)
+        backend = AccountStore(cfg, clock=lambda: DEFAULT_NOW)
 
         resolved = await backend.resolve_session("missing-session", _uuid_identifier("resolve-user", 1))
 
@@ -366,7 +366,7 @@ async def test_a_failed_write_is_not_reported_as_a_duplicate(tmp_path: Path) -> 
             for table_name in ("user_account", "auth_session"):
                 await connection.execute(text(f'ALTER TABLE "{table_name}" RENAME TO "{table_name}_rows"'))
                 await connection.execute(text(f'CREATE VIEW "{table_name}" AS SELECT * FROM "{table_name}_rows"'))
-        backend = SQLAlchemySecurityBackend(cfg, clock=lambda: DEFAULT_NOW)
+        backend = AccountStore(cfg, clock=lambda: DEFAULT_NOW)
 
         failed_writes = {
             "registration": backend.register(
@@ -398,7 +398,7 @@ async def test_register_returns_the_default_role_and_consumes_an_invitation_once
         async with cfg.get_session() as db_session:
             db_session.add(m.Role(name=DEFAULT_ACCESS_ROLE, slug="user"))
             await db_session.commit()
-        backend = SQLAlchemySecurityBackend(cfg, clock=lambda: DEFAULT_NOW)
+        backend = AccountStore(cfg, clock=lambda: DEFAULT_NOW)
         invitation, notification = _token_delivery(TokenPurpose.INVITATION, marker=1).bind("pending-invitation")
         await backend.issue(invitation, notification, event=_event("invitation.issue"))
 
@@ -434,7 +434,7 @@ async def test_register_returns_the_default_role_and_consumes_an_invitation_once
 async def test_successful_account_operations_commit_their_audit_event(tmp_path: Path) -> None:
     cfg = await _make_sqlite_config(tmp_path, "audit_accounts")
     try:
-        backend = SQLAlchemySecurityBackend(cfg, clock=lambda: DEFAULT_NOW)
+        backend = AccountStore(cfg, clock=lambda: DEFAULT_NOW)
         expected: Counter[str] = Counter()
 
         verification = _token_delivery(TokenPurpose.VERIFICATION, marker=1)
@@ -487,7 +487,7 @@ async def test_successful_account_operations_commit_their_audit_event(tmp_path: 
 async def test_successful_session_operations_commit_their_audit_event(tmp_path: Path) -> None:
     cfg = await _make_sqlite_config(tmp_path, "audit_sessions")
     try:
-        backend = SQLAlchemySecurityBackend(cfg, clock=lambda: DEFAULT_NOW)
+        backend = AccountStore(cfg, clock=lambda: DEFAULT_NOW)
         account_id = await _register(backend, "sessions@example.com")
         expected = await _audit_actions(cfg)
 
@@ -518,7 +518,7 @@ async def test_successful_session_operations_commit_their_audit_event(tmp_path: 
 async def test_rejected_operations_leave_no_audit_event(tmp_path: Path) -> None:
     cfg = await _make_sqlite_config(tmp_path, "audit_rejected")
     try:
-        backend = SQLAlchemySecurityBackend(cfg, clock=lambda: DEFAULT_NOW)
+        backend = AccountStore(cfg, clock=lambda: DEFAULT_NOW)
         verification = _token_delivery(TokenPurpose.VERIFICATION, marker=1)
         account_id = await _register(backend, "rejected@example.com", verification=verification)
         recovery, notification = _token_delivery(TokenPurpose.RECOVERY, marker=2).bind(account_id, security_epoch=1)
@@ -593,7 +593,7 @@ async def test_rejected_operations_leave_no_audit_event(tmp_path: Path) -> None:
 async def test_concurrent_failed_proofs_are_all_counted(tmp_path: Path) -> None:
     cfg = await _make_sqlite_config(tmp_path, "attempt_counter")
     try:
-        backend = SQLAlchemySecurityBackend(cfg, clock=lambda: DEFAULT_NOW)
+        backend = AccountStore(cfg, clock=lambda: DEFAULT_NOW)
         counted = _token_delivery(TokenPurpose.VERIFICATION, marker=1, maximum_attempts=50)
         burned = _token_delivery(TokenPurpose.VERIFICATION, marker=2, maximum_attempts=3)
         await _register(backend, "counted@example.com", verification=counted)
@@ -633,7 +633,7 @@ async def test_concurrent_failed_proofs_are_all_counted(tmp_path: Path) -> None:
 async def test_touch_persists_last_seen_and_ignores_revoked_sessions(tmp_path: Path) -> None:
     cfg = await _make_sqlite_config(tmp_path, "touch_session")
     try:
-        backend = SQLAlchemySecurityBackend(cfg, clock=lambda: DEFAULT_NOW)
+        backend = AccountStore(cfg, clock=lambda: DEFAULT_NOW)
         account_id = await _register(backend, "touch@example.com")
         command = _session_command(account_id, marker=1)
         await backend.create(command, event=_event("session.create"))

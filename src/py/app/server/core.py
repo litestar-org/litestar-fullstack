@@ -29,7 +29,7 @@ from litestar_security.context import Principal
 from app import config
 from app.__metadata__ import __version__
 from app.db import models as m
-from app.domain.accounts.security import AuditSecurityEventSink, sanitize_event_details
+from app.domain.accounts.security import AuditLogEventSink, sanitize_event_details
 from app.lib.email import AppEmailService
 from app.lib.exceptions import (
     ApplicationClientError,
@@ -55,9 +55,9 @@ logger = structlog.get_logger(__name__)
 
 
 def build_mcp_audit_hooks(
-    sink: AuditSecurityEventSink,
+    sink: AuditLogEventSink,
 ) -> tuple[BeforeToolCallHook, AfterToolCallHook]:
-    """Build observability-only MCP tool call hooks writing redacted telemetry to ``AuditSecurityEventSink``.
+    """Build observability-only MCP tool call hooks writing redacted telemetry to ``AuditLogEventSink``.
 
     Returns:
         Pair of ``(before_tool_call, after_tool_call)`` async hook callables.
@@ -216,7 +216,7 @@ class ApplicationCore(InitPluginProtocol, CLIPluginProtocol):
         mcp_config = self.mcp_config or config.mcp
         if mcp_config.before_tool_call is not None or mcp_config.after_tool_call is not None:
             return mcp_config
-        before_hook, after_hook = build_mcp_audit_hooks(AuditSecurityEventSink(config.alchemy))
+        before_hook, after_hook = build_mcp_audit_hooks(AuditLogEventSink(config.alchemy))
         return replace(mcp_config, before_tool_call=before_hook, after_tool_call=after_hook)
 
     def _enable_local_auth(self, app_config: AppConfig) -> None:

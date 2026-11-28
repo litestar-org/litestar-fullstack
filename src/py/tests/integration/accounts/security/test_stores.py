@@ -36,14 +36,14 @@ from sqlalchemy import func, select
 
 from app.db import models as m
 from app.domain.accounts.security import (
-    SQLAlchemyAPIKeyStore,
-    SQLAlchemyMFALoginChallengeService,
-    SQLAlchemyMFAService,
-    SQLAlchemyOAuthAccountStore,
-    SQLAlchemyOAuthTransactionStore,
-    SQLAlchemyPasskeyStore,
-    SQLAlchemySecurityBackend,
-    SQLAlchemyStepUpService,
+    AccountStore,
+    APIKeyStore,
+    MFAChallengeStore,
+    MFAFactorStore,
+    OAuthAccountStore,
+    OAuthTransactionStore,
+    PasskeyStore,
+    StepUpGrantStore,
     build_oauth_protector,
     build_rate_limiter,
 )
@@ -182,26 +182,26 @@ async def test_stores_pass_the_library_conformance_suites(
     isolated_alchemy_config: Callable[[], SQLAlchemyAsyncConfig],
     oauth_protector: AESGCMOAuthTransactionProtector,
 ) -> None:
-    def backend() -> SQLAlchemySecurityBackend:
-        return SQLAlchemySecurityBackend(isolated_alchemy_config(), clock=lambda: NOW)
+    def backend() -> AccountStore:
+        return AccountStore(isolated_alchemy_config(), clock=lambda: NOW)
 
     await assert_security_backend_conformance(
         StoreConformanceFactories(
             local_account_store=cast("Any", backend),
             session_registry=backend,
-            mfa_store=lambda: SQLAlchemyMFAService(isolated_alchemy_config()),
-            mfa_login_challenge_store=lambda: SQLAlchemyMFALoginChallengeService(isolated_alchemy_config()),
-            step_up_store=lambda: SQLAlchemyStepUpService(isolated_alchemy_config()),
-            passkey_store=lambda: SQLAlchemyPasskeyStore(isolated_alchemy_config()),
-            webauthn_challenge_store=lambda: SQLAlchemyPasskeyStore(isolated_alchemy_config()),
-            oauth_transaction_store=lambda: SQLAlchemyOAuthTransactionStore(isolated_alchemy_config(), oauth_protector),
-            oauth_account_store=lambda: SQLAlchemyOAuthAccountStore(isolated_alchemy_config(), oauth_protector),
+            mfa_store=lambda: MFAFactorStore(isolated_alchemy_config()),
+            mfa_login_challenge_store=lambda: MFAChallengeStore(isolated_alchemy_config()),
+            step_up_store=lambda: StepUpGrantStore(isolated_alchemy_config()),
+            passkey_store=lambda: PasskeyStore(isolated_alchemy_config()),
+            webauthn_challenge_store=lambda: PasskeyStore(isolated_alchemy_config()),
+            oauth_transaction_store=lambda: OAuthTransactionStore(isolated_alchemy_config(), oauth_protector),
+            oauth_account_store=lambda: OAuthAccountStore(isolated_alchemy_config(), oauth_protector),
         ),
         identifiers=_account_id,
     )
     await assert_session_registry_conformance(backend, now=NOW, identifiers=_account_id)
     await assert_api_key_store_conformance(
-        lambda: SQLAlchemyAPIKeyStore(isolated_alchemy_config()),
+        lambda: APIKeyStore(isolated_alchemy_config()),
         identifiers=_account_id,
     )
 
@@ -222,7 +222,7 @@ async def test_concurrent_recovery_code_replacements_leave_exactly_one_set(
     alchemy_config: SQLAlchemyAsyncConfig,
     account_id: str,
 ) -> None:
-    store = SQLAlchemyMFAService(alchemy_config)
+    store = MFAFactorStore(alchemy_config)
     replacements = [
         tuple(
             RecoveryCodeDigest(account_id=account_id, pepper_version="v1", digest=bytes([contender, code]) * 16)
@@ -243,7 +243,7 @@ async def test_concurrent_login_method_revocations_always_leave_one(
     alchemy_config: SQLAlchemyAsyncConfig,
     account_id: str,
 ) -> None:
-    backend = SQLAlchemySecurityBackend(alchemy_config, clock=lambda: NOW)
+    backend = AccountStore(alchemy_config, clock=lambda: NOW)
     method_ids = [f"totp-{contender}" for contender in range(CONTENDERS)]
     for method_id in method_ids:
         await backend.register_login_method(
@@ -271,8 +271,8 @@ async def test_a_totp_factor_does_not_let_the_last_provider_be_unlinked(
     oauth_protector: AESGCMOAuthTransactionProtector,
     account_id: str,
 ) -> None:
-    backend = SQLAlchemySecurityBackend(alchemy_config, clock=lambda: NOW)
-    store = SQLAlchemyOAuthAccountStore(alchemy_config, oauth_protector)
+    backend = AccountStore(alchemy_config, clock=lambda: NOW)
+    store = OAuthAccountStore(alchemy_config, oauth_protector)
     link = await store.link(account_id, _identity("github", "github-subject"), _grant(), _tokens(), now=NOW)
     await backend.register_login_method(
         account_id,
@@ -292,7 +292,7 @@ async def test_concurrent_unlinks_remove_one_link_and_tell_each_loser_why(
     oauth_protector: AESGCMOAuthTransactionProtector,
     account_id: str,
 ) -> None:
-    store = SQLAlchemyOAuthAccountStore(alchemy_config, oauth_protector)
+    store = OAuthAccountStore(alchemy_config, oauth_protector)
     links = [
         await store.link(account_id, _identity(provider, f"{provider}-subject"), _grant(), _tokens(), now=NOW)
         for provider in ("github", "gitlab")
@@ -321,7 +321,7 @@ async def test_a_user_links_one_identity_per_provider(
     oauth_protector: AESGCMOAuthTransactionProtector,
     account_id: str,
 ) -> None:
-    store = SQLAlchemyOAuthAccountStore(alchemy_config, oauth_protector)
+    store = OAuthAccountStore(alchemy_config, oauth_protector)
 
     links = await asyncio.gather(
         *(
@@ -347,7 +347,7 @@ async def test_concurrent_logins_provision_an_unknown_identity_once(
     default_access_role: None,
 ) -> None:
     _ = default_access_role
-    store = SQLAlchemyOAuthAccountStore(alchemy_config, oauth_protector)
+    store = OAuthAccountStore(alchemy_config, oauth_protector)
     identities = [
         _identity("github", "new-subject", email=f"newcomer-{contender}@example.com") for contender in range(CONTENDERS)
     ]
@@ -372,7 +372,7 @@ async def test_concurrent_first_sign_ups_share_one_default_access_role(
     alchemy_config: SQLAlchemyAsyncConfig,
     oauth_protector: AESGCMOAuthTransactionProtector,
 ) -> None:
-    store = SQLAlchemyOAuthAccountStore(alchemy_config, oauth_protector)
+    store = OAuthAccountStore(alchemy_config, oauth_protector)
     identities = [
         _identity("github", f"first-subject-{contender}", email=f"first-{contender}@example.com")
         for contender in range(CONTENDERS)
@@ -397,7 +397,7 @@ async def test_signing_in_again_invalidates_token_versions_read_before_it(
     oauth_protector: AESGCMOAuthTransactionProtector,
     account_id: str,
 ) -> None:
-    store = SQLAlchemyOAuthAccountStore(alchemy_config, oauth_protector)
+    store = OAuthAccountStore(alchemy_config, oauth_protector)
     identity = _identity("github", "github-subject")
     link = await store.link(account_id, identity, _grant(), _tokens(), retain_tokens=True, now=NOW)
     read_before_login = await store.get_tokens(link.provider_account_id, now=NOW)
@@ -417,7 +417,7 @@ async def test_api_key_creation_tells_a_reused_key_id_from_an_unknown_account(
     alchemy_config: SQLAlchemyAsyncConfig,
     account_id: str,
 ) -> None:
-    store = SQLAlchemyAPIKeyStore(alchemy_config)
+    store = APIKeyStore(alchemy_config)
     await store.create(_api_key("a2tra2tra2tra2tr", account_id))
 
     duplicate_key = _api_key("a2tra2tra2tra2tr", account_id)
@@ -432,7 +432,7 @@ async def test_revoking_an_api_key_that_already_stopped_working_leaves_it_untouc
     alchemy_config: SQLAlchemyAsyncConfig,
     account_id: str,
 ) -> None:
-    store = SQLAlchemyAPIKeyStore(alchemy_config)
+    store = APIKeyStore(alchemy_config)
     await store.create(_api_key("a2tra2tra2tra2tr", account_id))
     await store.create(_api_key("b2trb2trb2trb2tr", account_id))
     await store.revoke(key_id="a2tra2tra2tra2tr", now=NOW)
@@ -458,7 +458,7 @@ async def test_revoking_a_rotated_api_key_ends_its_overlap(
     alchemy_config: SQLAlchemyAsyncConfig,
     account_id: str,
 ) -> None:
-    store = SQLAlchemyAPIKeyStore(alchemy_config)
+    store = APIKeyStore(alchemy_config)
     await store.create(_api_key("a2tra2tra2tra2tr", account_id))
     await store.rotate(
         current_key_id="a2tra2tra2tra2tr",
@@ -481,7 +481,7 @@ async def test_identities_without_an_email_whose_subjects_differ_only_by_case_ge
     alchemy_config: SQLAlchemyAsyncConfig,
     oauth_protector: AESGCMOAuthTransactionProtector,
 ) -> None:
-    store = SQLAlchemyOAuthAccountStore(alchemy_config, oauth_protector)
+    store = OAuthAccountStore(alchemy_config, oauth_protector)
 
     logins = [
         await store.login(

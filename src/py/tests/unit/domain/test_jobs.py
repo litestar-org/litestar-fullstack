@@ -22,7 +22,7 @@ from app.domain.accounts.jobs import (
     send_team_invitation_email_task,
     send_verification_email_task,
 )
-from app.domain.accounts.security import SQLAlchemyOAuthAccountStore, build_oauth_protector
+from app.domain.accounts.security import OAuthAccountStore, build_oauth_protector
 from app.domain.system.jobs import (
     export_team_summary,
     run_cleanup_auth_tokens,
@@ -206,12 +206,12 @@ async def _link_expiring_github_account(
     alchemy_config: SQLAlchemyAsyncConfig,
     *,
     now: datetime,
-) -> tuple[SQLAlchemyOAuthAccountStore, LinkedProviderAccount]:
+) -> tuple[OAuthAccountStore, LinkedProviderAccount]:
     async with alchemy_config.get_session() as db_session:
         user = m.User(email="oauth-user@example.com", name="OAuth User", is_active=True, is_verified=True)
         db_session.add(user)
         await db_session.commit()
-    store = SQLAlchemyOAuthAccountStore(alchemy_config, build_oauth_protector(GITHUB_SETTINGS))
+    store = OAuthAccountStore(alchemy_config, build_oauth_protector(GITHUB_SETTINGS))
     linked = await store.link(
         account_id=str(user.id),
         identity=GITHUB_IDENTITY,

@@ -15,7 +15,7 @@ from litestar_security.context import CredentialRestrictions
 
 from app.db import models as m
 from app.domain.accounts.security import (
-    SQLAlchemyAPIKeyStore,
+    APIKeyStore,
     build_api_key_service,
     build_csrf_config,
     build_security_config,
@@ -106,7 +106,7 @@ async def test_tag_service_slugs_and_controller_auth_matrix(tmp_path: Path) -> N
         assert t2.slug != t1.slug
 
     key_svc = build_api_key_service(
-        SQLAlchemyAPIKeyStore(db_cfg),
+        APIKeyStore(db_cfg),
         derive_subkey(settings.app.SECRET_KEY, API_KEY_PEPPER_INFO),
     )
     issued = await key_svc.issue(
