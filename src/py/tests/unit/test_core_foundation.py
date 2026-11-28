@@ -251,7 +251,7 @@ def test_log_field_env_overrides_load(monkeypatch: pytest.MonkeyPatch) -> None:
 
 def test_build_plugins_order_and_granian_static(monkeypatch: pytest.MonkeyPatch) -> None:
     built = build_plugins()
-    assert len(built) == 11
+    assert len(built) == 12
     assert isinstance(built[-1], SecurityPlugin)
     assert any(isinstance(plugin, LitestarMCP) for plugin in built)
     granian_plugins = [plugin for plugin in built if isinstance(plugin, GranianPlugin)]
@@ -260,7 +260,7 @@ def test_build_plugins_order_and_granian_static(monkeypatch: pytest.MonkeyPatch)
 
     monkeypatch.setattr(get_settings().mcp, "ENABLED", False)
     built_without_mcp = build_plugins()
-    assert len(built_without_mcp) == 10
+    assert len(built_without_mcp) == 11
     assert not any(isinstance(plugin, LitestarMCP) for plugin in built_without_mcp)
     assert isinstance(built_without_mcp[-1], SecurityPlugin)
 

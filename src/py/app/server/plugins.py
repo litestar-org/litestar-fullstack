@@ -6,6 +6,8 @@ from dataclasses import replace
 from typing import TYPE_CHECKING, Any
 
 from advanced_alchemy.extensions.litestar import SQLAlchemyPlugin
+from litestar.channels import ChannelsPlugin
+from litestar.channels.backends.memory import MemoryChannelsBackend
 from litestar.plugins.problem_details import ProblemDetailsPlugin
 from litestar.plugins.structlog import StructlogPlugin
 from litestar_asyncapi import AsyncAPIPlugin
@@ -39,11 +41,12 @@ def build_plugins(
     mcp_config: MCPConfig | None = None,
     email_config: EmailConfig | None = None,
 ) -> list[PluginProtocol]:
-    """Build the 11 first-party Litestar plugins in deterministic registration order.
+    """Build the 12 first-party Litestar plugins in deterministic registration order.
 
-    ``SecurityPlugin`` is always registered last so it compiles routes emitted by
-    ``QueuePlugin``, ``AsyncAPIPlugin``, ``VitePlugin``, ``LitestarMCP``, and
-    ``AutowirePlugin``.
+    ``ChannelsPlugin`` comes before ``QueuePlugin``, which publishes live task events through it and
+    drains its worker before the channels backend shuts down. ``SecurityPlugin`` is always registered
+    last so it compiles routes emitted by ``QueuePlugin``, ``AsyncAPIPlugin``, ``VitePlugin``,
+    ``LitestarMCP``, and ``AutowirePlugin``.
 
     Returns:
         Ordered list of configured Litestar plugins.
@@ -56,6 +59,7 @@ def build_plugins(
         GranianPlugin(static="auto"),
         SQLAlchemyPlugin(config=config.alchemy),
         EmailPlugin(config=resolved_email),
+        ChannelsPlugin(backend=MemoryChannelsBackend(history=100), arbitrary_channels_allowed=True),
         QueuePlugin(config=queue_config or config.queues),
         AsyncAPIPlugin(config=config.asyncapi),
         VitePlugin(config=config.vite),
