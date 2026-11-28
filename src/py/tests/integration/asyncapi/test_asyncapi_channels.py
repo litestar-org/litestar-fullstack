@@ -6,6 +6,8 @@ from typing import TYPE_CHECKING
 
 import pytest
 from litestar.exceptions import WebSocketDisconnect
+from litestar_queues import QueuePlugin
+from litestar_queues.events import QueueEvent
 
 if TYPE_CHECKING:
     from httpx import AsyncClient
@@ -62,3 +64,13 @@ async def test_queue_events_websocket_rejects_unauthenticated(app: Litestar, db_
         sync_client.websocket_connect("/api/queues/events/global"),
     ):
         pass
+
+
+async def test_queue_events_publish_once_the_app_has_started(app: Litestar, client: AsyncClient) -> None:
+    """Live queue events reach the Channels backend after application startup."""
+    _ = client
+    queue_config = app.plugins.get(QueuePlugin).config
+    publisher = app.state[queue_config.event_publisher_state_key]
+    event = QueueEvent(type="task.event", scope="global")
+
+    await publisher.sink.publish(event, channels=publisher.resolve_channels(event))

@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING, Any
 
 import pytest
 from litestar_email import EmailConfig, EmailMultiAlternatives
-from litestar_queues import QueuePlugin, QueueService, Worker, WorkerConfig
+from litestar_queues import QueuePlugin, Worker, WorkerConfig
 
 from app import config
 from app.db import models as m
@@ -38,7 +38,7 @@ async def test_team_invitation_queued_email_contains_app_url(
     assert response.status_code == 201, response.text
     invitation_id = response.json()["id"]
 
-    queue_service = QueueService(config=app.plugins.get(QueuePlugin).config)
+    queue_service = app.plugins.get(QueuePlugin).create_worker_service()
     await queue_service.open()
     try:
         worker = Worker(
@@ -69,7 +69,7 @@ async def test_auth_email_tasks_render_configured_app_urls(
     monkeypatch.setattr(config, "email", EmailConfig(backend="memory"))
     app_url = get_settings().app.URL.rstrip("/")
 
-    queue_service = QueueService(config=app.plugins.get(QueuePlugin).config)
+    queue_service = app.plugins.get(QueuePlugin).create_worker_service()
     await queue_service.open()
     try:
         await queue_service.enqueue(
