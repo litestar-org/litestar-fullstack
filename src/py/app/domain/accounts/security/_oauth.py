@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-from datetime import UTC, datetime
 from typing import TYPE_CHECKING
 
 from litestar_security.providers.oauth import (
@@ -24,6 +23,8 @@ from litestar_security.providers.oauth import (
     StoredProviderTokens,
     UnlinkOutcome,
     UnlinkStatus,
+    decode_provider_tokens,
+    encode_provider_tokens,
 )
 
 from app.domain.accounts.services import (
@@ -37,6 +38,7 @@ from app.lib.secrets import OAUTH_PROTECTOR_INFO, derive_subkey
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
+    from datetime import datetime
 
     from advanced_alchemy.extensions.litestar import SQLAlchemyAsyncConfig
 
@@ -47,9 +49,7 @@ __all__ = (
     "OAuthAccountStore",
     "OAuthTransactionStore",
     "build_oauth_protector",
-    "deserialize_oauth_tokens",
     "oauth_account_aad",
-    "serialize_oauth_tokens",
 )
 
 
@@ -78,41 +78,6 @@ def build_oauth_protector(
         key=derive_subkey(settings.app.SECRET_KEY, OAUTH_PROTECTOR_INFO),
     )
     return AESGCMOAuthTransactionProtector(active_key=active, retained_keys=tuple(retained_keys))
-
-
-def serialize_oauth_tokens(tokens: ProviderTokenSet) -> bytes:
-    """Serialize a ``ProviderTokenSet`` into canonical JSON bytes for AEAD encryption.
-
-    Returns:
-        UTF-8 encoded JSON bytes representing the token set.
-    """
-    payload = {
-        "access_token": tokens.access_token.get_secret_value(),
-        "token_type": tokens.token_type,
-        "scopes": sorted(tokens.scopes),
-        "expires_at": tokens.expires_at.isoformat(),
-        "refresh_token": tokens.refresh_token.get_secret_value() if tokens.refresh_token is not None else None,
-        "id_token": tokens.id_token.get_secret_value() if tokens.id_token is not None else None,
-    }
-    return json.dumps(payload).encode("utf-8")
-
-
-def deserialize_oauth_tokens(raw: bytes) -> ProviderTokenSet:
-    """Deserialize canonical JSON bytes back into a ``ProviderTokenSet``.
-
-    Returns:
-        Reconstructed ``ProviderTokenSet`` instance.
-    """
-    payload = json.loads(raw.decode("utf-8"))
-    expires_at = payload.get("expires_at")
-    return ProviderTokenSet(
-        access_token=SecretStr(payload["access_token"]),
-        token_type=payload["token_type"],
-        scopes=frozenset(payload.get("scopes") or ()),
-        expires_at=datetime.fromisoformat(expires_at) if expires_at else datetime.now(UTC),
-        refresh_token=SecretStr(payload["refresh_token"]) if payload.get("refresh_token") else None,
-        id_token=SecretStr(payload["id_token"]) if payload.get("id_token") else None,
-    )
 
 
 class OAuthTransactionStore:
@@ -445,7 +410,7 @@ class OAuthAccountStore:
 
     async def _protect_tokens(self, provider: str, subject: str, tokens: ProviderTokenSet) -> ProtectedOAuthSecret:
         return await self._protector.protect(
-            serialize_oauth_tokens(tokens), associated_data=oauth_account_aad(provider, subject)
+            encode_provider_tokens(tokens), associated_data=oauth_account_aad(provider, subject)
         )
 
     async def _unprotect_tokens(self, oauth_account: m.UserOAuthAccount) -> ProviderTokenSet | None:
@@ -455,4 +420,4 @@ class OAuthAccountStore:
             ProtectedOAuthSecret(ciphertext=oauth_account.protected_tokens, key_version=oauth_account.key_version),
             associated_data=oauth_account_aad(oauth_account.oauth_name, oauth_account.account_id),
         )
-        return deserialize_oauth_tokens(serialized_tokens)
+        return decode_provider_tokens(serialized_tokens)

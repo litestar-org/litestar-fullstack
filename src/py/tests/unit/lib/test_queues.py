@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-from dataclasses import replace
 from typing import Any, cast
 
 import pytest
@@ -136,7 +135,7 @@ async def test_queue_stream_channel_authorizer_enforces_superuser_and_task_owner
         db_settings=db_settings,
         app_settings=AppSettings(SECRET_KEY="stream-auth-secret"),
     )
-    queue_svc = QueueService(config=replace(q_cfg, events=None))
+    queue_svc = QueueService(config=q_cfg)
     await queue_svc.open()
     try:
         enqueued = await queue_svc.enqueue(

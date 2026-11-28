@@ -249,8 +249,8 @@ requires-dist = [
     { name = "litestar-email", extras = ["smtp", "httpx"], specifier = ">=0.4.0" },
     { name = "litestar-granian", extras = ["uvloop"], specifier = ">=0.17.0" },
     { name = "litestar-mcp", specifier = ">=0.20.2" },
-    { name = "litestar-queues", specifier = ">=0.15.0" },
-    { name = "litestar-security", extras = ["argon2", "mfa", "oauth", "passkeys"], specifier = ">=0.8.0" },
+    { name = "litestar-queues", specifier = ">=0.15.1" },
+    { name = "litestar-security", extras = ["argon2", "mfa", "oauth", "passkeys"], specifier = ">=0.9.0" },
     { name = "litestar-vite", extras = ["asyncapi"], specifier = ">=0.34.0" },
     { name = "python-dotenv" },
 ]
@@ -1816,29 +1816,29 @@ wheels = [
 
 [[package]]
 name = "litestar-queues"
-version = "0.15.0"
+version = "0.15.1"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "litestar" },
     { name = "typing-extensions" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/b3/81/530e402a51b434bf02ebd01f4e67af5c85c599d9d76fef259202aac58ace/litestar_queues-0.15.0.tar.gz", hash = "sha256:b2a228d1eae912b814ee6ee40799c386895708949b687a8f6a68da46fdd033c7", size = 1331751, upload-time = "2026-11-18T20:08:01.789Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/ad/01/9b376151bc56cbb7435b0d2273d9ca24086429c7c18ffaddf94f43db9cb7/litestar_queues-0.15.1.tar.gz", hash = "sha256:86977c574f9bbbc80bf980d0bada818197fafdd8de02abe4bd889f19688f1349", size = 1334042, upload-time = "2026-11-28T23:30:11.597Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/be/2f/470ccc75cac72715c99b8f59e12e04c43e18828870dc12e20ba90d0809c5/litestar_queues-0.15.0-py3-none-any.whl", hash = "sha256:99d64756f2f9c4346f924cd5fca475ae641ed48c02afabf9ffb6fcd44fc6d83d", size = 435833, upload-time = "2026-11-18T20:08:00.013Z" },
+    { url = "https://files.pythonhosted.org/packages/bd/f4/7ee62ae4bfc4e1656f0c79445aef2f2a700daad0b4a547882cb7c443340d/litestar_queues-0.15.1-py3-none-any.whl", hash = "sha256:1996cc62034611c8b81226fced1a0134b5b27a71693afb25f6d4d3d905ba9a70", size = 436029, upload-time = "2026-11-28T23:30:10.134Z" },
 ]
 
 [[package]]
 name = "litestar-security"
-version = "0.8.0"
+version = "0.9.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "httpx" },
     { name = "litestar" },
     { name = "pyjwt", extra = ["crypto"] },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/96/25/f83aaa5db6fbaa0486a94cef208c9de9ff8192da3b9d7462c310f23ef6a3/litestar_security-0.8.0.tar.gz", hash = "sha256:3d6f61bd1eb6475192cc70f9eb241e51033e9af49dd8aed0e0db7e96fa495070", size = 967540, upload-time = "2026-11-25T01:13:40.443Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/a6/d8/044ca656d4e7114e85d08ab9edf928a97cbc726619eaf788948750bbed70/litestar_security-0.9.0.tar.gz", hash = "sha256:c96f64438069811602c093706495b750859867ce9694ecbcd9149d9c9a5aec11", size = 970872, upload-time = "2026-11-28T23:29:21.271Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/aa/14/e88d8af70477b0417898d3ea710f34709f65de1be9469e53f519c85fb609/litestar_security-0.8.0-py3-none-any.whl", hash = "sha256:c040217889fb045b88eeba59e0a03ceeb878317d4c7bd0c37492ac18f1f7bc7a", size = 392268, upload-time = "2026-11-25T01:13:38.957Z" },
+    { url = "https://files.pythonhosted.org/packages/49/d2/6110eccbf7490e837cdacc314f2d8a78aebf6a7953db36571bf466984c15/litestar_security-0.9.0-py3-none-any.whl", hash = "sha256:448cd995a0cb71e888f697c5c35bb8c5b02be355eb852a9d709d2690345d5e1e", size = 393762, upload-time = "2026-11-28T23:29:19.761Z" },
 ]
 
 [package.optional-dependencies]

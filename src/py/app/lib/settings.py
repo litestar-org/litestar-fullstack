@@ -26,6 +26,7 @@ from advanced_alchemy.extensions.litestar import (
 )
 from advanced_alchemy.utils.text import slugify
 from dotenv import load_dotenv
+from litestar.channels.backends.memory import MemoryChannelsBackend
 from litestar.cli._utils import console
 from litestar.config.cors import CORSConfig
 from litestar.data_extractors import RequestExtractorField, ResponseExtractorField
@@ -271,6 +272,7 @@ class QueueSettings:
         self, alchemy_config: SQLAlchemyAsyncConfig, stream_guards: Sequence[ConnectionGuard]
     ) -> QueueEventsConfig:
         return QueueEventsConfig(
+            channels=MemoryChannelsBackend(history=100),
             delivery=EventDeliveryConfig(
                 publish_task_channel=True,
                 publish_global_lifecycle=True,
