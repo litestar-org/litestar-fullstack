@@ -205,7 +205,7 @@ class ApplicationCore(InitPluginProtocol, CLIPluginProtocol):
             )
         )
         self._enable_local_auth(app_config)
-        self._trust_proxy_headers(app_config, settings.server.LITESTAR_TRUSTED_PROXIES)
+        self._trust_proxy_headers(app_config, settings.server.trusted_proxy_networks())
         self._register_dependencies(app_config)
         self._register_exception_handlers(app_config)
         return app_config

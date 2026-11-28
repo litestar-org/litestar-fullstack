@@ -93,17 +93,6 @@ logger = structlog.get_logger(__name__)
 
 _GITHUB_ISSUER = "https://github.com"
 
-_WILDCARD_PROXY_NETWORKS: tuple[str, ...] = (
-    "127.0.0.0/8",
-    "10.0.0.0/8",  # NOSONAR - RFC 1918 private range
-    "172.16.0.0/12",  # NOSONAR - RFC 1918 private range
-    "192.168.0.0/16",  # NOSONAR - RFC 1918 private range
-    "100.64.0.0/10",  # NOSONAR - RFC 6598 shared address space
-    "169.254.0.0/16",  # NOSONAR - RFC 3927 link-local range
-    "::1/128",
-    "fc00::/7",
-    "fe80::/10",
-)
 _ACCESS_ROUTE_PREFIX = "/api/access"
 _OAUTH_ROUTE_PREFIX = "/api/auth"
 _OAUTH_RETURN_PATHS = frozenset({"/", "/home", "/dashboard", "/settings/security", "/auth/github/callback"})
@@ -251,7 +240,7 @@ def _build_local_auth(
     event_sink: AuditSecurityEventSink,
 ) -> LocalAuthConfig[m.User]:
     cookie_secure = _resolve_cookie_secure(settings)
-    proxy_networks = _trusted_proxy_networks(settings.server.LITESTAR_TRUSTED_PROXIES)
+    proxy_networks = settings.server.trusted_proxy_networks()
     return LocalAuth.session(
         accounts=backend,
         session_resolver=backend,
@@ -276,17 +265,6 @@ def _build_local_auth(
         events=event_sink,
         client_key=forwarded_client_key(trusted_proxies=proxy_networks) if proxy_networks else trusted_client_key,
     )
-
-
-def _trusted_proxy_networks(trusted_proxies: list[str]) -> list[str]:
-    networks: list[str] = []
-    for trusted_proxy in trusted_proxies:
-        network = trusted_proxy.strip()
-        if network == "*":
-            networks.extend(wildcard for wildcard in _WILDCARD_PROXY_NETWORKS if wildcard not in networks)
-        elif network and network not in networks:
-            networks.append(network)
-    return networks
 
 
 def _build_mfa_config(
