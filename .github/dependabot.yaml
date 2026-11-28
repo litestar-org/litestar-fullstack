@@ -1,10 +1,18 @@
 version: 2
+
+# Every version update across all ecosystems arrives as one weekly pull request.
+# Security updates are not grouped or delayed and still open as soon as they are found.
+multi-ecosystem-groups:
+  dependencies:
+    schedule:
+      interval: weekly
+      day: monday
+
 updates:
   - package-ecosystem: uv
     directory: /
-    schedule:
-      interval: weekly
-    open-pull-requests-limit: 5
+    multi-ecosystem-group: dependencies
+    patterns: ["*"]
     cooldown:
       default-days: 7
 
@@ -12,28 +20,21 @@ updates:
     directories:
       - /src/js/web
       - /src/js/templates
-    schedule:
-      interval: weekly
-    open-pull-requests-limit: 5
+    multi-ecosystem-group: dependencies
+    patterns: ["*"]
     cooldown:
       default-days: 7
 
   - package-ecosystem: docker
     directory: /tools/deploy/docker
-    schedule:
-      interval: weekly
-    open-pull-requests-limit: 5
+    multi-ecosystem-group: dependencies
+    patterns: ["*"]
     cooldown:
       default-days: 7
 
   - package-ecosystem: github-actions
     directory: /
-    schedule:
-      interval: weekly
-    open-pull-requests-limit: 5
+    multi-ecosystem-group: dependencies
+    patterns: ["*"]
     cooldown:
       default-days: 7
-    groups:
-      codeql-action:
-        patterns:
-          - "github/codeql-action*"
