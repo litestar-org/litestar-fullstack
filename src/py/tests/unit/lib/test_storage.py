@@ -32,6 +32,13 @@ def test_s3_store_uses_virtual_hosted_style_requests_when_enabled() -> None:
     store = build_s3_store(replace(_CONFIGURED, S3_VIRTUAL_HOSTED_STYLE=True))
 
     assert str(store.config.get("virtual_hosted_style_request")).lower() == "true"
+    assert store.config.get("endpoint") == "https://uploads.t3.storageapi.dev"
+
+
+def test_s3_store_keeps_an_endpoint_that_already_names_the_bucket() -> None:
+    settings = replace(_CONFIGURED, S3_ENDPOINT="https://uploads.t3.storageapi.dev", S3_VIRTUAL_HOSTED_STYLE=True)
+
+    assert build_s3_store(settings).config.get("endpoint") == "https://uploads.t3.storageapi.dev"
 
 
 def test_s3_store_allows_plain_http_when_enabled() -> None:

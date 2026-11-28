@@ -8,6 +8,7 @@ is fully configured, so ``storage_available`` is how request handlers decide whe
 from __future__ import annotations
 
 from typing import TYPE_CHECKING, Final
+from urllib.parse import urlsplit, urlunsplit
 
 from advanced_alchemy.types.file_object import storages
 from advanced_alchemy.types.file_object.backends.obstore import ObstoreBackend
@@ -25,12 +26,20 @@ STORAGE_BACKEND_KEY: Final = "uploads"
 def build_s3_store(settings: StorageSettings) -> S3Store:
     """Build the ``obstore`` S3 client for the configured bucket.
 
+    With virtual-hosted-style requests, ``obstore`` expects the bucket in the endpoint's host, so a plain
+    service endpoint such as ``https://t3.storageapi.dev`` becomes ``https://<bucket>.t3.storageapi.dev``.
+
     Returns:
         S3 store bound to ``settings.S3_BUCKET``.
     """
+    endpoint = settings.S3_ENDPOINT
+    if settings.S3_VIRTUAL_HOSTED_STYLE:
+        parts = urlsplit(endpoint)
+        if not parts.netloc.startswith(f"{settings.S3_BUCKET}."):
+            endpoint = urlunsplit(parts._replace(netloc=f"{settings.S3_BUCKET}.{parts.netloc}"))
     return S3Store(
         settings.S3_BUCKET,
-        endpoint=settings.S3_ENDPOINT,
+        endpoint=endpoint,
         access_key_id=settings.S3_ACCESS_KEY,
         secret_access_key=settings.S3_SECRET_KEY,
         region=settings.S3_REGION,
