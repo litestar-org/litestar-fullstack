@@ -19,13 +19,17 @@ Railway
 -------
 
 ``tools/deploy/railway/deploy.sh`` provisions a cost-effective single-service deployment by default:
-PostgreSQL connected over Railway's private network (``DATABASE_PRIVATE_URL`` for zero egress cost)
-plus one distroless API service running ``QUEUES_PLACEMENT=asgi`` (embedding the ``litestar-queues``
-worker inside the ASGI lifespan with automatic terminal-task pruning via
-``QUEUES_TERMINAL_RETENTION_SECONDS=604800``). ``railway.app.json`` runs
-``app database upgrade --no-prompt`` as a ``preDeployCommand`` before traffic cutover and scopes
-rebuilds with ``watchPatterns``. Pass ``--dedicated-worker`` to ``deploy.sh`` when scaling horizontally
-with ``railway.worker.json`` and ``QUEUES_PLACEMENT=external``.
+a private PostgreSQL service (no public TCP proxy; the app connects through ``${{Postgres.DATABASE_URL}}``
+on Railway's private network) plus one distroless API service running ``QUEUES_PLACEMENT=asgi``
+(embedding the ``litestar-queues`` worker inside the ASGI lifespan with automatic terminal-task
+pruning via ``QUEUES_TERMINAL_RETENTION_SECONDS=604800``). The script sets each service's build and
+deploy settings directly, including ``app database upgrade --no-prompt`` as the pre-deploy command
+before traffic cutover and ``/health`` as the healthcheck. Pass ``--dedicated-worker`` when scaling
+horizontally with ``Dockerfile.worker`` and ``QUEUES_PLACEMENT=external``.
+
+``LITESTAR_TRUSTED_PROXIES=*`` trusts forwarding headers only from loopback, private, shared, and
+link-local networks, which covers Railway's edge and Docker networks without letting a client set its
+own ``X-Forwarded-For`` address. ``ALLOWED_CORS_ORIGINS`` is pinned to the public domain.
 
 Kubernetes
 ----------

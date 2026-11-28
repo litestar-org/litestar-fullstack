@@ -12,7 +12,7 @@ from sqlalchemy import select
 
 from app import config
 from app.db import models as m
-from app.domain.accounts.security import SQLAlchemyAPIKeyStore, build_api_key_service
+from app.domain.accounts.security import APIKeyStore, build_api_key_service
 from tests.integration.conftest import login_session_client, reset_client_session
 
 if TYPE_CHECKING:
@@ -84,7 +84,7 @@ async def test_concurrent_rotations_of_one_key_have_a_single_winner(
     test_user: m.User,
 ) -> None:
     """Two rotations that both read the same live key yield exactly one replacement and one conflict."""
-    api_key_service = build_api_key_service(SQLAlchemyAPIKeyStore(config.alchemy), token_bytes(32))
+    api_key_service = build_api_key_service(APIKeyStore(config.alchemy), token_bytes(32))
     subject_id = str(test_user.id)
     issued = await api_key_service.issue(subject_id=subject_id)
 

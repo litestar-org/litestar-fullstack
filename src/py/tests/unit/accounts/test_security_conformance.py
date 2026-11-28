@@ -36,14 +36,14 @@ from app.domain.accounts.controllers import (
     UserController,
 )
 from app.domain.accounts.security import (
-    SQLAlchemyAPIKeyStore,
-    SQLAlchemyMFALoginChallengeService,
-    SQLAlchemyMFAService,
-    SQLAlchemyOAuthAccountStore,
-    SQLAlchemyOAuthTransactionStore,
-    SQLAlchemyPasskeyStore,
-    SQLAlchemySecurityBackend,
-    SQLAlchemyStepUpService,
+    AccountStore,
+    APIKeyStore,
+    MFAChallengeStore,
+    MFAFactorStore,
+    OAuthAccountStore,
+    OAuthTransactionStore,
+    PasskeyStore,
+    StepUpGrantStore,
     build_csrf_config,
     build_oauth_protector,
     build_rate_limiter,
@@ -107,16 +107,16 @@ async def test_unified_security_conformance_suites(tmp_path: Path) -> None:
             pool.append(cfg)
         return pool
 
-    backend_iter = iter([SQLAlchemySecurityBackend(c, clock=lambda: DEFAULT_NOW) for c in await make_pool("b", 8)])
-    mfa_iter = iter([SQLAlchemyMFAService(c) for c in await make_pool("mfa", 8)])
-    chal_iter = iter([SQLAlchemyMFALoginChallengeService(c) for c in await make_pool("chal", 8)])
-    step_iter = iter([SQLAlchemyStepUpService(c) for c in await make_pool("step", 8)])
-    pk_iter = iter([SQLAlchemyPasskeyStore(c) for c in await make_pool("pk", 8)])
-    pk_chal_iter = iter([SQLAlchemyPasskeyStore(c) for c in await make_pool("pkc", 8)])
+    backend_iter = iter([AccountStore(c, clock=lambda: DEFAULT_NOW) for c in await make_pool("b", 8)])
+    mfa_iter = iter([MFAFactorStore(c) for c in await make_pool("mfa", 8)])
+    chal_iter = iter([MFAChallengeStore(c) for c in await make_pool("chal", 8)])
+    step_iter = iter([StepUpGrantStore(c) for c in await make_pool("step", 8)])
+    pk_iter = iter([PasskeyStore(c) for c in await make_pool("pk", 8)])
+    pk_chal_iter = iter([PasskeyStore(c) for c in await make_pool("pkc", 8)])
     protector = build_oauth_protector(settings)
-    otx_iter = iter([SQLAlchemyOAuthTransactionStore(c, protector) for c in await make_pool("otx", 8)])
-    oacc_iter = iter([SQLAlchemyOAuthAccountStore(c, protector) for c in await make_pool("oacc", 8)])
-    api_iter = iter([SQLAlchemyAPIKeyStore(c) for c in await make_pool("api", 8)])
+    otx_iter = iter([OAuthTransactionStore(c, protector) for c in await make_pool("otx", 8)])
+    oacc_iter = iter([OAuthAccountStore(c, protector) for c in await make_pool("oacc", 8)])
+    api_iter = iter([APIKeyStore(c) for c in await make_pool("api", 8)])
 
     db_rate = await _make_db(tmp_path, "conf_rate.sqlite3")
     configs.append(db_rate)

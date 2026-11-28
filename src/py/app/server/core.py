@@ -29,7 +29,7 @@ from litestar_security.context import Principal
 from app import config
 from app.__metadata__ import __version__
 from app.db import models as m
-from app.domain.accounts.security import AuditSecurityEventSink, sanitize_event_details
+from app.domain.accounts.security import AuditLogEventSink, sanitize_event_details
 from app.lib.email import AppEmailService
 from app.lib.exceptions import (
     ApplicationClientError,
@@ -37,6 +37,7 @@ from app.lib.exceptions import (
     exception_to_http_response,
 )
 from app.lib.settings import AppSettings, get_settings, provide_app_settings
+from app.lib.storage import register_storage_backend
 from app.server import plugins
 
 if TYPE_CHECKING:
@@ -55,9 +56,9 @@ logger = structlog.get_logger(__name__)
 
 
 def build_mcp_audit_hooks(
-    sink: AuditSecurityEventSink,
+    sink: AuditLogEventSink,
 ) -> tuple[BeforeToolCallHook, AfterToolCallHook]:
-    """Build observability-only MCP tool call hooks writing redacted telemetry to ``AuditSecurityEventSink``.
+    """Build observability-only MCP tool call hooks writing redacted telemetry to ``AuditLogEventSink``.
 
     Returns:
         Pair of ``(before_tool_call, after_tool_call)`` async hook callables.
@@ -181,13 +182,14 @@ class ApplicationCore(InitPluginProtocol, CLIPluginProtocol):
         cli.add_command(user_management_group)
 
     def on_app_init(self, app_config: AppConfig) -> AppConfig:
-        """Configure OpenAPI, CORS, proxy headers, first-party plugins, DI, and exception handlers.
+        """Configure object storage, OpenAPI, CORS, proxy headers, first-party plugins, DI, and exception handlers.
 
         Returns:
             Updated Litestar ``AppConfig``.
         """
         settings = get_settings()
         self.app_slug = settings.app.slug
+        register_storage_backend(settings.storage)
         app_config.debug = settings.app.DEBUG
         app_config.cors_config = config.cors
         app_config.openapi_config = OpenAPIConfig(
@@ -205,7 +207,7 @@ class ApplicationCore(InitPluginProtocol, CLIPluginProtocol):
             )
         )
         self._enable_local_auth(app_config)
-        self._trust_proxy_headers(app_config, settings.server.LITESTAR_TRUSTED_PROXIES)
+        self._trust_proxy_headers(app_config, settings.server.trusted_proxy_networks())
         self._register_dependencies(app_config)
         self._register_exception_handlers(app_config)
         return app_config
@@ -216,7 +218,7 @@ class ApplicationCore(InitPluginProtocol, CLIPluginProtocol):
         mcp_config = self.mcp_config or config.mcp
         if mcp_config.before_tool_call is not None or mcp_config.after_tool_call is not None:
             return mcp_config
-        before_hook, after_hook = build_mcp_audit_hooks(AuditSecurityEventSink(config.alchemy))
+        before_hook, after_hook = build_mcp_audit_hooks(AuditLogEventSink(config.alchemy))
         return replace(mcp_config, before_tool_call=before_hook, after_tool_call=after_hook)
 
     def _enable_local_auth(self, app_config: AppConfig) -> None:

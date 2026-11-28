@@ -54,13 +54,13 @@ from sqlalchemy.exc import OperationalError
 from app.db import models as m
 from app.domain.accounts.security import (
     APIKeyIdentityResolver,
-    SQLAlchemyAPIKeyStore,
-    SQLAlchemyMFALoginChallengeService,
-    SQLAlchemyMFAService,
-    SQLAlchemyOAuthAccountStore,
-    SQLAlchemyOAuthTransactionStore,
-    SQLAlchemyPasskeyStore,
-    SQLAlchemyStepUpService,
+    APIKeyStore,
+    MFAChallengeStore,
+    MFAFactorStore,
+    OAuthAccountStore,
+    OAuthTransactionStore,
+    PasskeyStore,
+    StepUpGrantStore,
     build_api_key_service,
     build_oauth_protector,
     build_secret_protector,
@@ -149,48 +149,48 @@ async def test_mfa_step_up_passkey_oauth_and_api_key_store_conformance(tmp_path:
     try:
         api_cfgs = iter(await prepare("api_key", 2))
         await assert_api_key_store_conformance(
-            lambda: SQLAlchemyAPIKeyStore(next(api_cfgs)),
+            lambda: APIKeyStore(next(api_cfgs)),
             identifiers=_uuid_identifier,
         )
 
         mfa_cfgs = iter(await prepare("mfa", 2))
         await assert_mfa_store_conformance(
-            lambda: SQLAlchemyMFAService(next(mfa_cfgs)),
+            lambda: MFAFactorStore(next(mfa_cfgs)),
             identifiers=_uuid_identifier,
         )
 
         mfa_login_cfgs = iter(await prepare("mfa_login", 2))
         await assert_mfa_login_challenge_store_conformance(
-            lambda: SQLAlchemyMFALoginChallengeService(next(mfa_login_cfgs)),
+            lambda: MFAChallengeStore(next(mfa_login_cfgs)),
             identifiers=_uuid_identifier,
         )
 
         step_up_cfgs = iter(await prepare("step_up", 6))
         await assert_step_up_store_conformance(
-            lambda: SQLAlchemyStepUpService(next(step_up_cfgs)),
+            lambda: StepUpGrantStore(next(step_up_cfgs)),
             identifiers=_uuid_identifier,
         )
 
         passkey_cfgs = iter(await prepare("passkey", 2))
         await assert_passkey_store_conformance(
-            lambda: SQLAlchemyPasskeyStore(next(passkey_cfgs)),
+            lambda: PasskeyStore(next(passkey_cfgs)),
             identifiers=_uuid_identifier,
         )
 
         webauthn_cfgs = iter(await prepare("webauthn", 2))
         await assert_webauthn_challenge_store_conformance(
-            lambda: SQLAlchemyPasskeyStore(next(webauthn_cfgs)),
+            lambda: PasskeyStore(next(webauthn_cfgs)),
             identifiers=_uuid_identifier,
         )
 
         oauth_tx_cfgs = iter(await prepare("oauth_tx", 2))
         await assert_oauth_transaction_store_conformance(
-            lambda: SQLAlchemyOAuthTransactionStore(next(oauth_tx_cfgs), protector),
+            lambda: OAuthTransactionStore(next(oauth_tx_cfgs), protector),
         )
 
         oauth_acc_cfgs = iter(await prepare("oauth_acc", 2))
         await assert_oauth_account_store_conformance(
-            lambda: SQLAlchemyOAuthAccountStore(next(oauth_acc_cfgs), protector),
+            lambda: OAuthAccountStore(next(oauth_acc_cfgs), protector),
             identifiers=_uuid_identifier,
         )
     finally:
@@ -223,7 +223,7 @@ async def test_totp_activation_commits_its_audit_event_only_on_success(tmp_path:
     try:
         await _seed_conformance_users(cfg)
         account_id = _uuid_identifier("conformance-account", 0)
-        store = SQLAlchemyMFAService(cfg)
+        store = MFAFactorStore(cfg)
         recovery_code = RecoveryCodeDigest(account_id=account_id, pepper_version="v1", digest=b"r" * 32)
 
         def event(event_id: str) -> SecurityEvent:
@@ -301,7 +301,7 @@ async def test_single_use_mfa_records_have_exactly_one_concurrent_winner(tmp_pat
         await _seed_conformance_users(cfg)
         account_id = _uuid_identifier("conformance-account", 0)
 
-        mfa_store = SQLAlchemyMFAService(cfg)
+        mfa_store = MFAFactorStore(cfg)
         recovery_code = RecoveryCodeDigest(account_id=account_id, pepper_version="v1", digest=b"r" * 32)
         await mfa_store.replace_recovery_codes(account_id, (recovery_code,), now=DEFAULT_NOW)
         consumed = await asyncio.gather(
@@ -309,7 +309,7 @@ async def test_single_use_mfa_records_have_exactly_one_concurrent_winner(tmp_pat
         )
         assert consumed.count(True) == 1
 
-        step_up_store = SQLAlchemyStepUpService(cfg)
+        step_up_store = StepUpGrantStore(cfg)
         await step_up_store.put(
             StepUpGrantState(
                 grant_digest=b"g" * 32,
@@ -338,7 +338,7 @@ async def test_single_use_mfa_records_have_exactly_one_concurrent_winner(tmp_pat
         )
         assert sum(grant is not None for grant in grants) == 1
 
-        challenge_store = SQLAlchemyMFALoginChallengeService(cfg)
+        challenge_store = MFAChallengeStore(cfg)
         await challenge_store.put(
             MFALoginChallenge(
                 challenge_digest=b"c" * 32,
@@ -365,7 +365,7 @@ async def test_concurrent_recovery_code_replacements_leave_exactly_one_set(tmp_p
     try:
         await _seed_conformance_users(cfg)
         account_id = _uuid_identifier("conformance-account", 0)
-        store = SQLAlchemyMFAService(cfg)
+        store = MFAFactorStore(cfg)
         replacements = [
             tuple(
                 RecoveryCodeDigest(account_id=account_id, pepper_version="v1", digest=bytes([contender, code]) * 16)
@@ -393,7 +393,7 @@ async def test_mfa_login_challenge_atomic_burn_and_oauth_ciphertext(tmp_path: Pa
         await _seed_conformance_users(cfg)
         account_id = _uuid_identifier("conformance-account", 0)
 
-        challenge_store = SQLAlchemyMFALoginChallengeService(cfg)
+        challenge_store = MFAChallengeStore(cfg)
         challenge = MFALoginChallenge(
             challenge_digest=b"c" * 32,
             account_id=account_id,
@@ -409,7 +409,7 @@ async def test_mfa_login_challenge_atomic_burn_and_oauth_ciphertext(tmp_path: Pa
         )
         assert sum(item is not None for item in (r1, r2)) == 1
 
-        tx_store = SQLAlchemyOAuthTransactionStore(cfg, protector)
+        tx_store = OAuthTransactionStore(cfg, protector)
         raw_verifier = "pkce-verifier-plaintext-never-stored-raw-1234567890"
         tx = OAuthTransaction(
             state_digest=b"s" * 32,
@@ -429,7 +429,7 @@ async def test_mfa_login_challenge_atomic_burn_and_oauth_ciphertext(tmp_path: Pa
             assert tx_row is not None
             assert raw_verifier.encode("utf-8") not in tx_row.protected_payload
 
-        acc_store = SQLAlchemyOAuthAccountStore(cfg, protector)
+        acc_store = OAuthAccountStore(cfg, protector)
         raw_token = "gho_plaintext_access_token_never_stored_raw"
         linked = await acc_store.link(
             account_id,
@@ -481,7 +481,7 @@ async def test_a_failed_write_is_not_reported_as_a_duplicate(tmp_path: Path) -> 
         account_id = _uuid_identifier("conformance-account", 0)
         await _make_read_only(cfg, "auth_passkey", "auth_api_key", "user_account_oauth")
 
-        oauth_accounts = SQLAlchemyOAuthAccountStore(cfg, protector)
+        oauth_accounts = OAuthAccountStore(cfg, protector)
         identity = ProviderIdentity(
             provider="github",
             issuer="https://github.com",
@@ -499,7 +499,7 @@ async def test_a_failed_write_is_not_reported_as_a_duplicate(tmp_path: Path) -> 
             expires_at=grant.expires_at,
         )
         failed_writes = {
-            "passkey": SQLAlchemyPasskeyStore(cfg).add_credential(
+            "passkey": PasskeyStore(cfg).add_credential(
                 PasskeyCredential(
                     credential_id=b"p" * 16,
                     account_id=account_id,
@@ -520,7 +520,7 @@ async def test_a_failed_write_is_not_reported_as_a_duplicate(tmp_path: Path) -> 
                     outcome="success",
                 ),
             ),
-            "API key": SQLAlchemyAPIKeyStore(cfg).create(
+            "API key": APIKeyStore(cfg).create(
                 APIKeyState(key_id="a2tra2tra2tra2tr", subject_id=account_id, digest=b"d" * 32)
             ),
             "OAuth link": oauth_accounts.link(account_id, identity, grant, tokens, now=DEFAULT_NOW),
@@ -562,7 +562,7 @@ async def test_api_key_service_and_identity_resolver(tmp_path: Path) -> None:
             active_id = str(active_user.id)
             inactive_id = str(inactive_user.id)
 
-        store = SQLAlchemyAPIKeyStore(cfg)
+        store = APIKeyStore(cfg)
         pepper = derive_subkey("api-key-test-secret", API_KEY_PEPPER_INFO)
         service = build_api_key_service(store, pepper)
         issued = await service.issue(subject_id=active_id)

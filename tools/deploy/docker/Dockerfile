@@ -77,7 +77,7 @@ RUN mkdir -p src/py/app/server/static/web src/py/app/server/static/email
 RUN cd src/js/templates && bun run build
 
 RUN --mount=type=cache,id=uv-cache,target=/root/.cache/uv \
-    uv sync ${UV_INSTALL_ARGS} --frozen --no-editable --no-build \
+    uv sync ${UV_INSTALL_ARGS} --frozen --no-build \
     && app assets generate-types \
     && app assets build \
     && uv build --wheel --clear

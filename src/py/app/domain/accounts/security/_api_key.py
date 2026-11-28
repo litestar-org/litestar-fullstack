@@ -35,13 +35,13 @@ _UNKNOWN_SUBJECT = "API-key subject does not exist"
 
 __all__ = (
     "APIKeyIdentityResolver",
-    "SQLAlchemyAPIKeyStore",
+    "APIKeyStore",
     "build_api_key_service",
 )
 
 
-class SQLAlchemyAPIKeyStore:
-    """``APIKeyStore`` on Advanced Alchemy services storing only peppered digests, prefixes, and rotation lineage."""
+class APIKeyStore:
+    """Stores API keys as peppered digests with their prefixes, rotation lineage, and last-used times."""
 
     __slots__ = ("_alchemy_config",)
 
@@ -199,12 +199,12 @@ class APIKeyIdentityResolver:
 
 
 def build_api_key_service(
-    store: SQLAlchemyAPIKeyStore,
+    store: APIKeyStore,
     pepper: bytes,
     *,
     prefix: str = "lsk",
 ) -> APIKeyService:
-    """Construct an ``APIKeyService`` backed by ``SQLAlchemyAPIKeyStore``.
+    """Construct an ``APIKeyService`` backed by ``APIKeyStore``.
 
     Returns:
         Configured ``APIKeyService`` instance.

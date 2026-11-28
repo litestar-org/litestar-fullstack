@@ -1,8 +1,8 @@
 """initial
 
-Revision ID: f0f75b4997fc
-Revises:
-Create Date: 2026-11-24 18:34:52.302029
+Revision ID: 35c8b934d863
+Revises: 
+Create Date: 2026-11-28 20:26:27.382148
 
 """
 import warnings
@@ -41,7 +41,7 @@ sa.EncryptedText = EncryptedText  # pyright: ignore
 sa.StoredObject = StoredObject  # pyright: ignore
 sa.PasswordHash = PasswordHash  # pyright: ignore
 
-revision = 'f0f75b4997fc'
+revision = '35c8b934d863'
 down_revision = None
 branch_labels = None
 depends_on = None
@@ -85,8 +85,8 @@ def schema_upgrades() -> None:
     sa.Column('principal_id', sa.String(length=128), nullable=False),
     sa.Column('security_epoch', sa.Integer(), nullable=False),
     sa.Column('purpose', sa.String(length=128), nullable=False),
-    sa.Column('methods', sa.JSON().with_variant(postgresql.JSONB(astext_type=Text()), 'cockroachdb').with_variant(sa.ORA_JSONB(), 'oracle').with_variant(postgresql.JSONB(astext_type=Text()), 'postgresql'), nullable=False),
-    sa.Column('traits', sa.JSON().with_variant(postgresql.JSONB(astext_type=Text()), 'cockroachdb').with_variant(sa.ORA_JSONB(), 'oracle').with_variant(postgresql.JSONB(astext_type=Text()), 'postgresql'), nullable=False),
+    sa.Column('methods', sa.JSON().with_variant(postgresql.JSONB(astext_type=sa.Text()), 'cockroachdb').with_variant(sa.ORA_JSONB(), 'oracle').with_variant(postgresql.JSONB(astext_type=sa.Text()), 'postgresql'), nullable=False),
+    sa.Column('traits', sa.JSON().with_variant(postgresql.JSONB(astext_type=sa.Text()), 'cockroachdb').with_variant(sa.ORA_JSONB(), 'oracle').with_variant(postgresql.JSONB(astext_type=sa.Text()), 'postgresql'), nullable=False),
     sa.Column('authenticated_at', sa.DateTimeUTC(timezone=True), nullable=False),
     sa.Column('expires_at', sa.DateTimeUTC(timezone=True), nullable=False),
     sa.Column('revoked_at', sa.DateTimeUTC(timezone=True), nullable=True),
@@ -116,8 +116,8 @@ def schema_upgrades() -> None:
     op.create_table('queue_task',
     sa.Column('id', sa.GUID(length=16), nullable=False),
     sa.Column('task_name', sa.String(length=500), nullable=False),
-    sa.Column('task_args', sa.JSON().with_variant(postgresql.JSONB(astext_type=Text()), 'cockroachdb').with_variant(sa.ORA_JSONB(), 'oracle').with_variant(postgresql.JSONB(astext_type=Text()), 'postgresql'), nullable=False),
-    sa.Column('task_kwargs', sa.JSON().with_variant(postgresql.JSONB(astext_type=Text()), 'cockroachdb').with_variant(sa.ORA_JSONB(), 'oracle').with_variant(postgresql.JSONB(astext_type=Text()), 'postgresql'), nullable=False),
+    sa.Column('task_args', sa.JSON().with_variant(postgresql.JSONB(astext_type=sa.Text()), 'cockroachdb').with_variant(sa.ORA_JSONB(), 'oracle').with_variant(postgresql.JSONB(astext_type=sa.Text()), 'postgresql'), nullable=False),
+    sa.Column('task_kwargs', sa.JSON().with_variant(postgresql.JSONB(astext_type=sa.Text()), 'cockroachdb').with_variant(sa.ORA_JSONB(), 'oracle').with_variant(postgresql.JSONB(astext_type=sa.Text()), 'postgresql'), nullable=False),
     sa.Column('queue', sa.String(length=255), nullable=False),
     sa.Column('execution_backend', sa.String(length=255), nullable=False),
     sa.Column('execution_profile', sa.String(length=255), nullable=True),
@@ -134,10 +134,10 @@ def schema_upgrades() -> None:
     sa.Column('completed_at', sa.DateTime(timezone=True), nullable=True),
     sa.Column('heartbeat_at', sa.DateTime(timezone=True), nullable=True),
     sa.Column('dispatch_checked_at', sa.DateTime(timezone=True).with_variant(mysql.DATETIME(fsp=6), 'mariadb').with_variant(mysql.DATETIME(fsp=6), 'mysql').with_variant(oracle.TIMESTAMP(timezone=True), 'oracle'), nullable=True),
-    sa.Column('result', sa.JSON().with_variant(postgresql.JSONB(astext_type=Text()), 'cockroachdb').with_variant(sa.ORA_JSONB(), 'oracle').with_variant(postgresql.JSONB(astext_type=Text()), 'postgresql'), nullable=True),
+    sa.Column('result', sa.JSON().with_variant(postgresql.JSONB(astext_type=sa.Text()), 'cockroachdb').with_variant(sa.ORA_JSONB(), 'oracle').with_variant(postgresql.JSONB(astext_type=sa.Text()), 'postgresql'), nullable=True),
     sa.Column('error', sa.Text(), nullable=True),
     sa.Column('task_key', sa.String(length=500), nullable=True),
-    sa.Column('metadata', sa.JSON().with_variant(postgresql.JSONB(astext_type=Text()), 'cockroachdb').with_variant(sa.ORA_JSONB(), 'oracle').with_variant(postgresql.JSONB(astext_type=Text()), 'postgresql'), nullable=False),
+    sa.Column('metadata', sa.JSON().with_variant(postgresql.JSONB(astext_type=sa.Text()), 'cockroachdb').with_variant(sa.ORA_JSONB(), 'oracle').with_variant(postgresql.JSONB(astext_type=sa.Text()), 'postgresql'), nullable=False),
     sa.Column('sa_orm_sentinel', sa.Integer(), nullable=True),
     sa.Column('created_at', sa.DateTimeUTC(timezone=True), nullable=False),
     sa.Column('updated_at', sa.DateTimeUTC(timezone=True), nullable=False),
@@ -171,7 +171,7 @@ def schema_upgrades() -> None:
     sa.Column('scope_key', sa.String(length=500), nullable=True),
     sa.Column('actor', sa.String(length=500), nullable=True),
     sa.Column('entity', sa.String(length=500), nullable=True),
-    sa.Column('detail_json', sa.JSON().with_variant(postgresql.JSONB(astext_type=Text()), 'cockroachdb').with_variant(sa.ORA_JSONB(), 'oracle').with_variant(postgresql.JSONB(astext_type=Text()), 'postgresql'), nullable=False),
+    sa.Column('detail_json', sa.JSON().with_variant(postgresql.JSONB(astext_type=sa.Text()), 'cockroachdb').with_variant(sa.ORA_JSONB(), 'oracle').with_variant(postgresql.JSONB(astext_type=sa.Text()), 'postgresql'), nullable=False),
     sa.Column('progress_current', sa.Float(), nullable=True),
     sa.Column('progress_total', sa.Float(), nullable=True),
     sa.Column('progress_percent', sa.Float(), nullable=True),
@@ -256,7 +256,7 @@ def schema_upgrades() -> None:
     sa.Column('username', sa.String(length=30), nullable=True),
     sa.Column('phone', sa.String(length=20), nullable=True),
     sa.Column('hashed_password', sa.String(length=255), nullable=True),
-    sa.Column('avatar_url', sa.String(length=500), nullable=True),
+    sa.Column('avatar', sa.StoredObject(backend='uploads'), nullable=True),
     sa.Column('is_active', sa._OracleAwareBoolean(), nullable=False),
     sa.Column('is_superuser', sa._OracleAwareBoolean(), nullable=False),
     sa.Column('is_verified', sa._OracleAwareBoolean(), nullable=False),
@@ -285,7 +285,7 @@ def schema_upgrades() -> None:
     sa.Column('target_type', sa.String(length=50), nullable=True),
     sa.Column('target_id', sa.String(length=36), nullable=True),
     sa.Column('target_label', sa.String(length=255), nullable=True),
-    sa.Column('details', sa.JSON().with_variant(postgresql.JSONB(astext_type=Text()), 'cockroachdb').with_variant(sa.ORA_JSONB(), 'oracle').with_variant(postgresql.JSONB(astext_type=Text()), 'postgresql'), nullable=True),
+    sa.Column('details', sa.JSON().with_variant(postgresql.JSONB(astext_type=sa.Text()), 'cockroachdb').with_variant(sa.ORA_JSONB(), 'oracle').with_variant(postgresql.JSONB(astext_type=sa.Text()), 'postgresql'), nullable=True),
     sa.Column('ip_address', sa.String(length=45), nullable=True),
     sa.Column('user_agent', sa.String(length=500), nullable=True),
     sa.Column('sa_orm_sentinel', sa.Integer(), nullable=True),
@@ -308,8 +308,8 @@ def schema_upgrades() -> None:
     sa.Column('name', sa.String(length=120), nullable=False),
     sa.Column('key_prefix', sa.String(length=32), nullable=False),
     sa.Column('key_hash', sa.String(length=128), nullable=False),
-    sa.Column('scopes', sa.JSON().with_variant(postgresql.JSONB(astext_type=Text()), 'cockroachdb').with_variant(sa.ORA_JSONB(), 'oracle').with_variant(postgresql.JSONB(astext_type=Text()), 'postgresql'), nullable=False),
-    sa.Column('restrictions', sa.JSON().with_variant(postgresql.JSONB(astext_type=Text()), 'cockroachdb').with_variant(sa.ORA_JSONB(), 'oracle').with_variant(postgresql.JSONB(astext_type=Text()), 'postgresql'), nullable=True),
+    sa.Column('scopes', sa.JSON().with_variant(postgresql.JSONB(astext_type=sa.Text()), 'cockroachdb').with_variant(sa.ORA_JSONB(), 'oracle').with_variant(postgresql.JSONB(astext_type=sa.Text()), 'postgresql'), nullable=False),
+    sa.Column('restrictions', sa.JSON().with_variant(postgresql.JSONB(astext_type=sa.Text()), 'cockroachdb').with_variant(sa.ORA_JSONB(), 'oracle').with_variant(postgresql.JSONB(astext_type=sa.Text()), 'postgresql'), nullable=True),
     sa.Column('rotated_from_id', sa.GUID(length=16), nullable=True),
     sa.Column('expires_at', sa.DateTimeUTC(timezone=True), nullable=True),
     sa.Column('revoked_at', sa.DateTimeUTC(timezone=True), nullable=True),
@@ -407,7 +407,7 @@ def schema_upgrades() -> None:
     sa.Column('expected_issuer', sa.String(length=500), nullable=True),
     sa.Column('redirect_uri', sa.Text(), nullable=False),
     sa.Column('return_to', sa.Text(), nullable=True),
-    sa.Column('requested_scopes', sa.JSON().with_variant(postgresql.JSONB(astext_type=Text()), 'cockroachdb').with_variant(sa.ORA_JSONB(), 'oracle').with_variant(postgresql.JSONB(astext_type=Text()), 'postgresql'), nullable=False),
+    sa.Column('requested_scopes', sa.JSON().with_variant(postgresql.JSONB(astext_type=sa.Text()), 'cockroachdb').with_variant(sa.ORA_JSONB(), 'oracle').with_variant(postgresql.JSONB(astext_type=sa.Text()), 'postgresql'), nullable=False),
     sa.Column('protected_payload', sa.LargeBinary(), nullable=False),
     sa.Column('key_version', sa.String(length=64), nullable=False),
     sa.Column('user_id', sa.GUID(length=16), nullable=True),
@@ -465,9 +465,9 @@ def schema_upgrades() -> None:
     sa.Column('purpose', sa.String(length=64), nullable=False),
     sa.Column('user_id', sa.GUID(length=16), nullable=True),
     sa.Column('rp_id', sa.String(length=255), nullable=False),
-    sa.Column('origins', sa.JSON().with_variant(postgresql.JSONB(astext_type=Text()), 'cockroachdb').with_variant(sa.ORA_JSONB(), 'oracle').with_variant(postgresql.JSONB(astext_type=Text()), 'postgresql'), nullable=False),
+    sa.Column('origins', sa.JSON().with_variant(postgresql.JSONB(astext_type=sa.Text()), 'cockroachdb').with_variant(sa.ORA_JSONB(), 'oracle').with_variant(postgresql.JSONB(astext_type=sa.Text()), 'postgresql'), nullable=False),
     sa.Column('user_verification', sa.String(length=32), nullable=False),
-    sa.Column('algorithms', sa.JSON().with_variant(postgresql.JSONB(astext_type=Text()), 'cockroachdb').with_variant(sa.ORA_JSONB(), 'oracle').with_variant(postgresql.JSONB(astext_type=Text()), 'postgresql'), nullable=False),
+    sa.Column('algorithms', sa.JSON().with_variant(postgresql.JSONB(astext_type=sa.Text()), 'cockroachdb').with_variant(sa.ORA_JSONB(), 'oracle').with_variant(postgresql.JSONB(astext_type=sa.Text()), 'postgresql'), nullable=False),
     sa.Column('expires_at', sa.DateTimeUTC(timezone=True), nullable=False),
     sa.Column('consumed_at', sa.DateTimeUTC(timezone=True), nullable=True),
     sa.Column('sa_orm_sentinel', sa.Integer(), nullable=True),
@@ -521,7 +521,7 @@ def schema_upgrades() -> None:
     sa.Column('last_seen_at', sa.DateTimeUTC(timezone=True), nullable=False),
     sa.Column('expires_at', sa.DateTimeUTC(timezone=True), nullable=False),
     sa.Column('revoked_at', sa.DateTimeUTC(timezone=True), nullable=True),
-    sa.Column('display_metadata', sa.JSON().with_variant(postgresql.JSONB(astext_type=Text()), 'cockroachdb').with_variant(sa.ORA_JSONB(), 'oracle').with_variant(postgresql.JSONB(astext_type=Text()), 'postgresql'), nullable=True),
+    sa.Column('display_metadata', sa.JSON().with_variant(postgresql.JSONB(astext_type=sa.Text()), 'cockroachdb').with_variant(sa.ORA_JSONB(), 'oracle').with_variant(postgresql.JSONB(astext_type=sa.Text()), 'postgresql'), nullable=True),
     sa.Column('sa_orm_sentinel', sa.Integer(), nullable=True),
     sa.Column('created_at', sa.DateTimeUTC(timezone=True), nullable=False),
     sa.Column('updated_at', sa.DateTimeUTC(timezone=True), nullable=False),
@@ -589,9 +589,9 @@ def schema_upgrades() -> None:
     sa.Column('protected_tokens', sa.LargeBinary(), nullable=True),
     sa.Column('key_version', sa.String(length=64), nullable=True),
     sa.Column('token_version', sa.Integer(), nullable=False),
-    sa.Column('scopes', sa.JSON().with_variant(postgresql.JSONB(astext_type=Text()), 'cockroachdb').with_variant(sa.ORA_JSONB(), 'oracle').with_variant(postgresql.JSONB(astext_type=Text()), 'postgresql'), nullable=True),
+    sa.Column('scopes', sa.JSON().with_variant(postgresql.JSONB(astext_type=sa.Text()), 'cockroachdb').with_variant(sa.ORA_JSONB(), 'oracle').with_variant(postgresql.JSONB(astext_type=sa.Text()), 'postgresql'), nullable=True),
     sa.Column('token_expires_at', sa.DateTimeUTC(timezone=True), nullable=True),
-    sa.Column('provider_user_data', sa.JSON().with_variant(postgresql.JSONB(astext_type=Text()), 'cockroachdb').with_variant(sa.ORA_JSONB(), 'oracle').with_variant(postgresql.JSONB(astext_type=Text()), 'postgresql'), nullable=True),
+    sa.Column('provider_user_data', sa.JSON().with_variant(postgresql.JSONB(astext_type=sa.Text()), 'cockroachdb').with_variant(sa.ORA_JSONB(), 'oracle').with_variant(postgresql.JSONB(astext_type=sa.Text()), 'postgresql'), nullable=True),
     sa.Column('last_login_at', sa.DateTimeUTC(timezone=True), nullable=True),
     sa.Column('sa_orm_sentinel', sa.Integer(), nullable=True),
     sa.Column('created_at', sa.DateTimeUTC(timezone=True), nullable=False),

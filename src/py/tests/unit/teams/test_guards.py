@@ -16,7 +16,7 @@ from litestar_security.context import CredentialRestrictions
 
 from app.db import models as m
 from app.domain.accounts.security import (
-    SQLAlchemyAPIKeyStore,
+    APIKeyStore,
     build_api_key_service,
     build_csrf_config,
     build_security_config,
@@ -138,7 +138,7 @@ async def test_team_role_guards_and_least_privilege_api_key_matrix(tmp_path: Pat
     team_id, owner, admin, member, outsider, invitee = await _seed_team_roles(db_cfg)
 
     key_svc = build_api_key_service(
-        SQLAlchemyAPIKeyStore(db_cfg),
+        APIKeyStore(db_cfg),
         derive_subkey(settings.app.SECRET_KEY, API_KEY_PEPPER_INFO),
     )
     issued = await key_svc.issue(

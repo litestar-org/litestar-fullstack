@@ -5,7 +5,7 @@ from __future__ import annotations
 import asyncio
 import os
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, cast
 
 os.environ.update(
     {
@@ -26,6 +26,7 @@ os.environ.update(
 
 import pytest
 from advanced_alchemy.base import UUIDv7AuditBase
+from advanced_alchemy.extensions.litestar import AsyncSessionConfig, SQLAlchemyAsyncConfig
 from litestar_autowire import clear_autowire_cache
 from litestar_email import EmailConfig, EmailService, InMemoryBackend
 from sqlalchemy import URL, text
@@ -45,6 +46,7 @@ pytest_plugins = [
     "tests.data_fixtures",
     "pytest_databases.docker",
     "pytest_databases.docker.postgres",
+    "pytest_databases.docker.rustfs",
 ]
 
 pytestmark = pytest.mark.anyio
@@ -115,6 +117,12 @@ def postgres_template_setup() -> Callable[[PostgresService], None]:
     return _setup_template
 
 
+@pytest.fixture(scope="session")
+def rustfs_image() -> str:
+    """Run the RustFS release the local infrastructure compose file pins."""
+    return "rustfs/rustfs:1.0.4"
+
+
 @pytest.fixture(name="engine", scope="session")
 def fx_engine(postgres_service: PostgresService) -> Generator[AsyncEngine, None, None]:
     """Create a session-scoped asyncpg engine bound to the cloned PostgreSQL worker database."""
@@ -135,8 +143,16 @@ def fx_engine(postgres_service: PostgresService) -> Generator[AsyncEngine, None,
 
 @pytest.fixture(name="sessionmaker", scope="session")
 def fx_sessionmaker(engine: AsyncEngine) -> async_sessionmaker[AsyncSession]:
-    """Create an async sessionmaker factory bound to the worker PostgreSQL engine."""
-    return async_sessionmaker(bind=engine, expire_on_commit=False)
+    """Create an async sessionmaker bound to the worker PostgreSQL engine with the application's session listeners.
+
+    Building it through ``SQLAlchemyAsyncConfig`` attaches the same Advanced Alchemy listeners the application
+    uses, including the one that writes and deletes stored ``FileObject`` values on commit.
+    """
+    alchemy_config = SQLAlchemyAsyncConfig(
+        engine_instance=engine,
+        session_config=AsyncSessionConfig(expire_on_commit=False),
+    )
+    return cast("async_sessionmaker[AsyncSession]", alchemy_config.create_session_maker())
 
 
 @pytest.fixture(name="db_schema", scope="session")

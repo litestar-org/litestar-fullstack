@@ -1,4 +1,4 @@
-"""Persistence adapter for ``litestar-security`` WebAuthn passkeys and ceremony challenges."""
+"""Store for WebAuthn passkeys and their ceremony challenges."""
 
 from __future__ import annotations
 
@@ -14,7 +14,7 @@ from litestar_security.accounts import (
 )
 
 from app.db import models as m
-from app.domain.accounts.security._event import security_audit_record
+from app.domain.accounts.security._audit import security_audit_record
 from app.domain.accounts.services import (
     PasskeyChallengeService,
     PasskeyService,
@@ -28,11 +28,11 @@ if TYPE_CHECKING:
 
     from advanced_alchemy.extensions.litestar import SQLAlchemyAsyncConfig
 
-__all__ = ("SQLAlchemyPasskeyStore",)
+__all__ = ("PasskeyStore",)
 
 
-class SQLAlchemyPasskeyStore:
-    """Adapter implementing both ``PasskeyStore`` and ``WebAuthnChallengeStore`` on Advanced Alchemy services."""
+class PasskeyStore:
+    """Stores passkey credentials and the single-use WebAuthn challenges for registering and signing in with them."""
 
     __slots__ = ("_alchemy_config",)
 

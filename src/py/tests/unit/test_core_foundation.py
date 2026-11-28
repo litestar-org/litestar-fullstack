@@ -5,7 +5,7 @@ from __future__ import annotations
 import importlib
 import sqlite3
 import sys
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, cast
 
 import pytest
 from advanced_alchemy.alembic.commands import AlembicCommands
@@ -218,6 +218,17 @@ def test_initial_alembic_migration_upgrade_downgrade_upgrade(tmp_path: Path) -> 
     assert "refresh_token" not in table_names
 
 
+def test_wildcard_trusted_proxies_expand_to_private_networks() -> None:
+    server = ServerSettings(LITESTAR_TRUSTED_PROXIES=["*", " 203.0.113.10 ", "10.0.0.0/8"])
+
+    networks = server.trusted_proxy_networks()
+
+    assert "*" not in networks
+    assert networks.count("10.0.0.0/8") == 1
+    assert {"127.0.0.0/8", "100.64.0.0/10", "fc00::/7", "203.0.113.10"} <= set(networks)
+    assert ServerSettings().trusted_proxy_networks() == []
+
+
 def test_blank_env_strings_do_not_produce_empty_entries(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("LITESTAR_TRUSTED_PROXIES", "")
     monkeypatch.setenv("MCP_ALLOWED_ORIGINS", "")
@@ -357,7 +368,7 @@ async def echo_task(value: str) -> str:
             assert len(InMemoryBackend.outbox) == 1
 
         settings = get_settings()
-        monkeypatch.setattr(settings.server, "LITESTAR_TRUSTED_PROXIES", ["127.0.0.1"])
+        monkeypatch.setattr(settings.server, "LITESTAR_TRUSTED_PROXIES", ["*"])
         app_with_proxy = Litestar(
             plugins=[
                 ApplicationCore(
@@ -367,10 +378,15 @@ async def echo_task(value: str) -> str:
                 )
             ]
         )
-        assert any(
-            getattr(getattr(mw, "func", None), "__name__", None) == "wrap_asgi_with_proxy_headers"
+        proxy_middleware = [
+            mw
             for mw in app_with_proxy.middleware
-        )
+            if getattr(getattr(mw, "func", None), "__name__", None) == "wrap_asgi_with_proxy_headers"
+        ]
+        assert len(proxy_middleware) == 1
+        trusted_hosts = cast("Any", proxy_middleware[0]).keywords["trusted_hosts"]
+        assert "*" not in trusted_hosts
+        assert "fc00::/7" in trusted_hosts
     finally:
         clear_autowire_cache()
         InMemoryBackend.outbox.clear()

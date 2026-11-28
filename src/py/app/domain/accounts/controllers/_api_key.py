@@ -12,7 +12,7 @@ from litestar_security.providers.api_key import APIKeyService, IssuedAPIKey
 
 from app.db import models as m
 from app.domain.accounts.schemas import APIKeyCreate, APIKeyIssued, APIKeyItem, PasswordConfirmation
-from app.domain.accounts.security import SQLAlchemyAPIKeyStore, build_api_key_service, confirm_authentication
+from app.domain.accounts.security import APIKeyStore, build_api_key_service, confirm_authentication
 from app.domain.accounts.services import APIKeyRecordService
 
 _SECRET_PREFIX_LENGTH = 12
@@ -128,16 +128,16 @@ class ApiKeyController(SecureController):
         await api_key_service.revoke(key_id)
 
     @staticmethod
-    def _api_key_components(request: Request[Any, Any, Any]) -> tuple[SQLAlchemyAPIKeyStore, APIKeyService]:
+    def _api_key_components(request: Request[Any, Any, Any]) -> tuple[APIKeyStore, APIKeyService]:
         api_key_config = cast("SecurityPlugin[m.User]", request.app.plugins.get(SecurityPlugin)).config.api_key
-        if api_key_config is None or not isinstance(api_key_config.store, SQLAlchemyAPIKeyStore):
+        if api_key_config is None or not isinstance(api_key_config.store, APIKeyStore):
             raise HTTPException(status_code=503, detail="API key authentication is not configured.")
         store = api_key_config.store
         return store, build_api_key_service(store, api_key_config.pepper, prefix=api_key_config.prefix)
 
     @staticmethod
     async def _describe_issued(
-        store: SQLAlchemyAPIKeyStore,
+        store: APIKeyStore,
         issued: IssuedAPIKey,
         *,
         name: str,

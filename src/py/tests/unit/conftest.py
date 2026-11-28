@@ -5,14 +5,46 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 import pytest
+from advanced_alchemy.types.file_object import storages
+from advanced_alchemy.types.file_object.backends.obstore import ObstoreBackend
 from litestar import Litestar, get
 from litestar.datastructures import State
 from litestar.enums import ScopeType
+from obstore.store import MemoryStore
+
+from app.lib.storage import STORAGE_BACKEND_KEY
 
 if TYPE_CHECKING:
+    from collections.abc import Generator
+
+    from advanced_alchemy.types.file_object import StorageBackend
     from litestar.types import HTTPResponseBodyEvent, HTTPResponseStartEvent, HTTPScope
 
 pytestmark = pytest.mark.anyio
+
+
+@pytest.fixture
+def no_upload_storage() -> Generator[None, None, None]:
+    """Leave no upload storage backend registered for the test, restoring any previous one afterwards."""
+    previous: StorageBackend | None = (
+        storages.get_backend(STORAGE_BACKEND_KEY) if storages.is_registered(STORAGE_BACKEND_KEY) else None
+    )
+    storages.unregister_backend(STORAGE_BACKEND_KEY)
+    try:
+        yield
+    finally:
+        storages.unregister_backend(STORAGE_BACKEND_KEY)
+        if previous is not None:
+            storages.register_backend(previous)
+
+
+@pytest.fixture
+def memory_upload_storage(no_upload_storage: None) -> MemoryStore:
+    """Register an in-memory upload storage backend for the test."""
+    _ = no_upload_storage
+    store = MemoryStore()
+    storages.register_backend(ObstoreBackend(key=STORAGE_BACKEND_KEY, fs=store))
+    return store
 
 
 @pytest.fixture

@@ -19,8 +19,8 @@ from sqlalchemy import select
 from app.db import models as m
 from app.domain.accounts.controllers import ProfileController
 from app.domain.accounts.security import (
-    AuditSecurityEventSink,
-    SQLAlchemyAPIKeyStore,
+    APIKeyStore,
+    AuditLogEventSink,
     build_api_key_service,
     build_csrf_config,
     build_security_config,
@@ -49,7 +49,7 @@ async def _build_mcp_app(
     tmp_path: Path,
     name: str,
     *,
-    sink: AuditSecurityEventSink | None = None,
+    sink: AuditLogEventSink | None = None,
 ) -> tuple[Litestar, SQLAlchemyAsyncConfig, Settings]:
     db_cfg = DatabaseSettings(URL=f"sqlite+aiosqlite:///{tmp_path / name}").get_config()
     async with db_cfg.get_engine().begin() as conn:
@@ -66,7 +66,7 @@ async def _build_mcp_app(
         execution_backend="local",
         worker=WorkerConfig(placement="external"),
     )
-    before_hook, after_hook = build_mcp_audit_hooks(sink or AuditSecurityEventSink(db_cfg))
+    before_hook, after_hook = build_mcp_audit_hooks(sink or AuditLogEventSink(db_cfg))
     mcp_cfg = settings.mcp.get_config(
         auth=required("api-key"),
         before_tool_call=before_hook,
@@ -113,7 +113,7 @@ async def test_mcp_auth_catalog_openapi_isolation_audit_and_bounds(tmp_path: Pat
     user = await _seed_user(db_cfg, email="mcp-user@example.com")
 
     key_svc = build_api_key_service(
-        SQLAlchemyAPIKeyStore(db_cfg),
+        APIKeyStore(db_cfg),
         derive_subkey(settings.app.SECRET_KEY, API_KEY_PEPPER_INFO),
     )
     issued = await key_svc.issue(
@@ -224,7 +224,7 @@ async def test_mcp_auth_catalog_openapi_isolation_audit_and_bounds(tmp_path: Pat
 
 
 async def test_mcp_audit_hook_errors_are_swallowed(tmp_path: Path) -> None:
-    class _BrokenSink(AuditSecurityEventSink):
+    class _BrokenSink(AuditLogEventSink):
         async def emit(self, event: Any) -> None:
             _ = event
             msg = "sink exploded"
@@ -234,7 +234,7 @@ async def test_mcp_audit_hook_errors_are_swallowed(tmp_path: Path) -> None:
     app, db_cfg, settings = await _build_mcp_app(tmp_path, "mcp_broken_sink.sqlite3", sink=_BrokenSink(unused_db))
     user = await _seed_user(db_cfg, email="mcp-broken@example.com")
     issued = await build_api_key_service(
-        SQLAlchemyAPIKeyStore(db_cfg),
+        APIKeyStore(db_cfg),
         derive_subkey(settings.app.SECRET_KEY, API_KEY_PEPPER_INFO),
     ).issue(
         subject_id=str(user.id),

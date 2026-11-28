@@ -26,10 +26,19 @@ from app.domain.accounts.services._session import (
     UserSessionService,
 )
 from app.domain.accounts.services._statements import is_constraint_violation
-from app.domain.accounts.services._user import PASSWORD_POLICY, UserService
+from app.domain.accounts.services._user import (
+    AVATAR_MAX_BYTES,
+    AVATAR_UNAVAILABLE_DETAIL,
+    PASSWORD_POLICY,
+    UserService,
+    detect_image_type,
+    validate_avatar,
+)
 from app.domain.accounts.services._user_role import UserRoleService
 
 __all__ = (
+    "AVATAR_MAX_BYTES",
+    "AVATAR_UNAVAILABLE_DETAIL",
     "PASSWORD_POLICY",
     "APIKeyRecordService",
     "AccountSecurityServices",
@@ -52,5 +61,7 @@ __all__ = (
     "UserRoleService",
     "UserService",
     "UserSessionService",
+    "detect_image_type",
     "is_constraint_violation",
+    "validate_avatar",
 )

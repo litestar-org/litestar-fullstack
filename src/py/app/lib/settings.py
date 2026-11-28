@@ -426,7 +426,6 @@ class ViteSettings:
     DEV_MODE: bool = field(default_factory=get_env("VITE_DEV_MODE", False))
     BUNDLE_DIR: Path = field(default_factory=get_env("VITE_BUNDLE_DIR", STATIC_DIR))
     ASSET_URL: str = field(default_factory=get_env("ASSET_URL", "/static/"))
-    TRUSTED_PROXIES: str | None = field(default_factory=get_env("LITESTAR_TRUSTED_PROXIES", None))
 
     def get_config(self, base_dir: Path = BASE_DIR.parent.parent) -> ViteConfig:
         """Build ``ViteConfig`` with SPA mode and full TypeGen including AsyncAPI channels.
@@ -438,7 +437,7 @@ class ViteSettings:
         return ViteConfig(
             mode="spa",
             dev_mode=self.DEV_MODE,
-            runtime=RuntimeConfig(executor="bun", trusted_proxies=self.TRUSTED_PROXIES),
+            runtime=RuntimeConfig(executor="bun", trusted_proxies=None),
             paths=PathConfig(
                 root=js_home,
                 bundle_dir=self.BUNDLE_DIR,
@@ -454,6 +453,19 @@ class ViteSettings:
         )
 
 
+PRIVATE_PROXY_NETWORKS: Final[tuple[str, ...]] = (
+    "127.0.0.0/8",
+    "10.0.0.0/8",  # NOSONAR - RFC 1918 private range
+    "172.16.0.0/12",  # NOSONAR - RFC 1918 private range
+    "192.168.0.0/16",  # NOSONAR - RFC 1918 private range
+    "100.64.0.0/10",  # NOSONAR - RFC 6598 shared address space
+    "169.254.0.0/16",  # NOSONAR - RFC 3927 link-local range
+    "::1/128",
+    "fc00::/7",
+    "fe80::/10",
+)
+
+
 @dataclass
 class ServerSettings:
     """ASGI server and proxy header configuration."""
@@ -465,6 +477,21 @@ class ServerSettings:
     RELOAD: bool = field(default_factory=get_env("LITESTAR_RELOAD", False))
     RELOAD_DIRS: list[str] = field(default_factory=get_env("LITESTAR_RELOAD_DIRS", [f"{BASE_DIR}"]))
     LITESTAR_TRUSTED_PROXIES: list[str] = field(default_factory=get_env("LITESTAR_TRUSTED_PROXIES", [], list[str]))
+
+    def trusted_proxy_networks(self) -> list[str]:
+        """Return the proxy addresses whose forwarding headers are trusted.
+
+        ``*`` expands to loopback, private, shared, and link-local networks rather than every
+        address, so a client cannot choose its own address by sending ``X-Forwarded-For``.
+
+        Returns:
+            Deduplicated proxy addresses and CIDR networks.
+        """
+        networks: list[str] = []
+        for entry in self.LITESTAR_TRUSTED_PROXIES:
+            candidates = PRIVATE_PROXY_NETWORKS if entry.strip() == "*" else (entry.strip(),)
+            networks.extend(network for network in candidates if network and network not in networks)
+        return networks
 
 
 @dataclass
@@ -507,6 +534,28 @@ class EmailSettings:
             from_email=self.FROM_EMAIL,
             from_name=self.FROM_NAME,
         )
+
+
+@dataclass
+class StorageSettings:
+    """S3-compatible object storage for user uploads.
+
+    Storage stays off until the bucket, endpoint, and both keys are set; there are no built-in defaults
+    for any of them.
+    """
+
+    S3_ENDPOINT: str = field(default_factory=get_env("STORAGE_S3_ENDPOINT", ""))
+    S3_ACCESS_KEY: str = field(default_factory=get_env("STORAGE_S3_ACCESS_KEY", ""))
+    S3_SECRET_KEY: str = field(default_factory=get_env("STORAGE_S3_SECRET_KEY", ""), repr=False)
+    S3_BUCKET: str = field(default_factory=get_env("STORAGE_S3_BUCKET", ""))
+    S3_REGION: str = field(default_factory=get_env("STORAGE_S3_REGION", "auto"))
+    S3_ALLOW_HTTP: bool = field(default_factory=get_env("STORAGE_S3_ALLOW_HTTP", False))
+    S3_VIRTUAL_HOSTED_STYLE: bool = field(default_factory=get_env("STORAGE_S3_VIRTUAL_HOSTED_STYLE", False))
+
+    @property
+    def is_configured(self) -> bool:
+        """Whether the bucket, endpoint, access key, and secret key are all set."""
+        return all((self.S3_BUCKET, self.S3_ENDPOINT, self.S3_ACCESS_KEY, self.S3_SECRET_KEY))
 
 
 @dataclass
@@ -664,6 +713,7 @@ class Settings:
     mcp: MCPSettings = field(default_factory=MCPSettings)
     log: LogSettings = field(default_factory=LogSettings)
     email: EmailSettings = field(default_factory=EmailSettings)
+    storage: StorageSettings = field(default_factory=StorageSettings)
 
     @classmethod
     @lru_cache(maxsize=1, typed=True)
@@ -688,6 +738,7 @@ class Settings:
             mcp = MCPSettings()
             log = LogSettings()
             email = EmailSettings()
+            storage = StorageSettings()
         except Exception as exc:  # noqa: BLE001
             logger.fatal("Could not load settings. %s", exc)
             sys.exit(1)
@@ -701,6 +752,7 @@ class Settings:
             mcp=mcp,
             log=log,
             email=email,
+            storage=storage,
         )
 
 

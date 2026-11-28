@@ -1,12 +1,16 @@
 from __future__ import annotations
 
 from datetime import UTC, date, datetime
+from pathlib import PurePosixPath
 from typing import TYPE_CHECKING
 
 from advanced_alchemy.base import UUIDv7AuditBase
 from advanced_alchemy.types import Bool, DateTimeUTC
+from advanced_alchemy.types.file_object import FileObject, StoredObject
 from sqlalchemy import Integer, String, inspect
 from sqlalchemy.orm import Mapped, column_property, mapped_column, relationship
+
+from app.lib.storage import STORAGE_BACKEND_KEY
 
 if TYPE_CHECKING:
     from app.db.models._oauth_account import UserOAuthAccount
@@ -22,7 +26,7 @@ class User(UUIDv7AuditBase):
 
     __tablename__ = "user_account"
     __table_args__ = {"comment": "User accounts for application access"}
-    __pii_columns__ = {"name", "email", "username", "phone", "avatar_url"}
+    __pii_columns__ = {"name", "email", "username", "phone", "avatar"}
 
     email: Mapped[str] = mapped_column(unique=True, index=True, nullable=False)
     name: Mapped[str | None] = mapped_column(nullable=True, default=None)
@@ -42,7 +46,10 @@ class User(UUIDv7AuditBase):
 
     The hash itself stays deferred, so this is the way to ask without loading it.
     """
-    avatar_url: Mapped[str | None] = mapped_column(String(length=500), nullable=True, default=None)
+    avatar: Mapped[FileObject | None] = mapped_column(
+        StoredObject(backend=STORAGE_BACKEND_KEY), nullable=True, default=None
+    )
+    """Uploaded profile picture; the metadata lives in this column and the bytes in object storage."""
     is_active: Mapped[bool] = mapped_column(Bool, default=True, nullable=False)
     is_superuser: Mapped[bool] = mapped_column(Bool, default=False, nullable=False)
     is_verified: Mapped[bool] = mapped_column(Bool, default=False, nullable=False)
@@ -97,6 +104,13 @@ class User(UUIDv7AuditBase):
         cascade=_OWNED_CASCADE,
         uselist=True,
     )
+
+    @property
+    def avatar_url(self) -> str | None:
+        """Path the user fetches their own avatar from, versioned by upload so a replacement is never cached."""
+        if self.avatar is None:
+            return None
+        return f"/api/me/avatar?v={PurePosixPath(self.avatar.path).stem}"
 
     @property
     def has_mfa(self) -> bool:

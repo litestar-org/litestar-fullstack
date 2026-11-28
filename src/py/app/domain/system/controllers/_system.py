@@ -14,6 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.domain.system import schemas as s
 from app.lib.settings import get_settings
+from app.lib.storage import storage_available
 
 logger = structlog.get_logger(__name__)
 
@@ -68,13 +69,14 @@ class SystemController(PublicController):
         opt={CSRF_REQUIRED_OPT_KEY: True},
     )
     async def get_auth_config(self) -> s.PublicAuthConfig:
-        """Return enabled OAuth providers, authentication capability flags, and the registration verification policy."""
+        """Return enabled OAuth providers, account capability flags, and the registration verification policy."""
         settings = get_settings()
         return s.PublicAuthConfig(
             github_enabled=settings.app.github_oauth_enabled,
             passkeys_enabled=True,
             mfa_enabled=True,
             email_verification_required=settings.security.REGISTRATION_REQUIRE_VERIFICATION,
+            avatar_uploads_enabled=storage_available(),
         )
 
     @staticmethod

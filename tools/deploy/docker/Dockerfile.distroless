@@ -70,7 +70,7 @@ RUN mkdir -p src/py/app/server/static/web src/py/app/server/static/email
 
 RUN cd src/js/templates && bun run build
 
-RUN uv sync ${UV_INSTALL_ARGS} --frozen --no-editable --no-build \
+RUN uv sync ${UV_INSTALL_ARGS} --frozen --no-build \
     && app assets generate-types \
     && app assets build \
     && uv build --wheel --clear

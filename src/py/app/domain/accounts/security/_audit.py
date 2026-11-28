@@ -33,7 +33,7 @@ _SENSITIVE_KEY_TOKENS = frozenset(
     }
 )
 
-__all__ = ("AuditSecurityEventSink", "sanitize_event_details", "security_audit_record")
+__all__ = ("AuditLogEventSink", "sanitize_event_details", "security_audit_record")
 
 
 def sanitize_event_details(payload: Any) -> Any:
@@ -94,8 +94,8 @@ def security_audit_record(event: SecurityEvent) -> m.AuditLog:
     )
 
 
-class AuditSecurityEventSink:
-    """``SecurityEventSink`` writing redacted security telemetry to ``AuditLog``."""
+class AuditLogEventSink:
+    """Writes ``litestar-security`` events to the audit log with sensitive details redacted."""
 
     __slots__ = ("_alchemy_config", "_strict")
 

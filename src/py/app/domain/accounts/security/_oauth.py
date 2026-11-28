@@ -1,4 +1,4 @@
-"""Persistence adapters for ``litestar-security`` OAuth transactions and linked accounts."""
+"""Stores for in-flight OAuth sign-ins and linked provider accounts."""
 
 from __future__ import annotations
 
@@ -44,8 +44,8 @@ if TYPE_CHECKING:
     from app.lib.settings import Settings
 
 __all__ = (
-    "SQLAlchemyOAuthAccountStore",
-    "SQLAlchemyOAuthTransactionStore",
+    "OAuthAccountStore",
+    "OAuthTransactionStore",
     "build_oauth_protector",
     "deserialize_oauth_tokens",
     "oauth_account_aad",
@@ -115,8 +115,8 @@ def deserialize_oauth_tokens(raw: bytes) -> ProviderTokenSet:
     )
 
 
-class SQLAlchemyOAuthTransactionStore:
-    """``OAuthTransactionStore`` adapter keeping PKCE verifiers and nonces encrypted with AES-GCM."""
+class OAuthTransactionStore:
+    """Stores in-flight OAuth sign-ins, keeping PKCE verifiers and nonces encrypted with AES-GCM."""
 
     __slots__ = ("_alchemy_config", "_protector")
 
@@ -189,8 +189,8 @@ class SQLAlchemyOAuthTransactionStore:
         return f"oauth_tx|{provider}|{state_hash}".encode()
 
 
-class SQLAlchemyOAuthAccountStore:
-    """``OAuthAccountStore`` adapter persisting linked OAuth identities and encrypted provider tokens."""
+class OAuthAccountStore:
+    """Stores OAuth provider accounts linked to users, with their provider tokens encrypted."""
 
     __slots__ = ("_alchemy_config", "_protector")
 

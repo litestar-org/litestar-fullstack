@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
+from pathlib import PurePosixPath
 from typing import TYPE_CHECKING
 from uuid import UUID
 
@@ -10,24 +11,39 @@ import msgspec
 import pytest
 from advanced_alchemy.base import UUIDv7AuditBase
 from advanced_alchemy.filters import FilterGroup, LimitOffsetFilter, OrderByFilter, SearchFilter
-from litestar.exceptions import ClientException, PermissionDeniedException
+from litestar.exceptions import ClientException, PermissionDeniedException, ServiceUnavailableException
 from litestar_security.accounts import Argon2PasswordHasher
 from sqlalchemy.orm import undefer_group
 
 from app.db import models as m
 from app.domain.accounts.deps import USER_LOAD_OPTIONS, RoleFilterSet, UserFilterSet
 from app.domain.accounts.schemas import APIKeyCreate, APIKeyIssued, APIKeyItem, User
-from app.domain.accounts.services import AccountServices, RoleService, UserService
+from app.domain.accounts.services import (
+    AVATAR_MAX_BYTES,
+    AccountServices,
+    RoleService,
+    UserService,
+    detect_image_type,
+    validate_avatar,
+)
 from app.lib.settings import DatabaseSettings
 
 if TYPE_CHECKING:
     from pathlib import Path
 
     from advanced_alchemy.extensions.litestar import SQLAlchemyAsyncConfig
+    from obstore.store import MemoryStore
 
 pytestmark = pytest.mark.anyio
 
 _HASHER = Argon2PasswordHasher()
+_PNG = bytes.fromhex(
+    "89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4"
+    "890000000d49444154789c6300010000000500010d0a2db40000000049454e44ae426082"
+)
+_JPEG = b"\xff\xd8\xff\xe0\x00\x10JFIF\x00"
+_GIF = b"GIF89a\x01\x00\x01\x00\x00\x00\x00;"
+_WEBP = b"RIFF\x1a\x00\x00\x00WEBPVP8 "
 
 
 async def _init_db(tmp_path: Path, name: str) -> SQLAlchemyAsyncConfig:
@@ -273,3 +289,98 @@ def test_filter_sets_and_api_key_schemas_camel_case() -> None:
     ).decode()
     assert '"lastUsedAt":null' in item_json
     assert '"revokedAt":null' in item_json
+
+
+@pytest.mark.parametrize(
+    ("data", "expected"),
+    [
+        (_PNG, "image/png"),
+        (_JPEG, "image/jpeg"),
+        (_GIF, "image/gif"),
+        (b"GIF87a\x01\x00", "image/gif"),
+        (_WEBP, "image/webp"),
+        (b'<svg xmlns="http://www.w3.org/2000/svg"/>', None),
+        (b"RIFF\x1a\x00\x00\x00WAVEfmt ", None),
+        (b"%PDF-1.7", None),
+        (b"", None),
+    ],
+)
+def test_avatar_images_are_identified_by_magic_bytes(data: bytes, expected: str | None) -> None:
+    assert detect_image_type(data) == expected
+
+
+def test_avatar_validation_rejects_oversize_and_non_image_uploads() -> None:
+    assert validate_avatar(_PNG + b"\x00" * (AVATAR_MAX_BYTES - len(_PNG))) == "image/png"
+
+    with pytest.raises(ClientException) as too_large:
+        validate_avatar(_PNG + b"\x00" * (AVATAR_MAX_BYTES + 1 - len(_PNG)))
+    assert too_large.value.status_code == 413
+
+    with pytest.raises(ClientException) as not_an_image:
+        validate_avatar(b"not an image")
+    assert not_an_image.value.status_code == 400
+
+
+def _stored_keys(store: MemoryStore) -> set[str]:
+    return {meta["path"] for meta in store.list().collect()}
+
+
+async def test_avatar_upload_replace_and_removal_keep_exactly_the_current_image(
+    tmp_path: Path, memory_upload_storage: MemoryStore
+) -> None:
+    alchemy_config = await _init_db(tmp_path, "users_avatar.sqlite3")
+    async with alchemy_config.get_session() as db_session:
+        users = UserService(session=db_session)
+        user = await users.create({"email": "ada@example.com", "name": "Ada"}, auto_commit=True)
+        assert user.avatar_url is None
+
+        user = await users.upload_avatar(user, _PNG)
+        assert user.avatar is not None
+        first_key = user.avatar.path
+        assert first_key.startswith(f"avatars/{user.id}/")
+        assert first_key.endswith(".png")
+        assert user.avatar.content_type == "image/png"
+        assert user.avatar_url == f"/api/me/avatar?v={PurePosixPath(first_key).stem}"
+        assert _stored_keys(memory_upload_storage) == {first_key}
+        assert bytes(memory_upload_storage.get(first_key).bytes()) == _PNG
+
+        user = await users.upload_avatar(user, _GIF)
+        assert user.avatar is not None
+        second_key = user.avatar.path
+        assert second_key != first_key
+        assert second_key.endswith(".gif")
+        assert _stored_keys(memory_upload_storage) == {second_key}
+
+        user = await users.remove_avatar(user)
+        assert user.avatar is None
+        assert user.avatar_url is None
+        assert _stored_keys(memory_upload_storage) == set()
+
+
+async def test_deleting_a_user_deletes_their_stored_avatar(tmp_path: Path, memory_upload_storage: MemoryStore) -> None:
+    alchemy_config = await _init_db(tmp_path, "users_avatar_delete.sqlite3")
+    async with alchemy_config.get_session() as db_session:
+        users = UserService(session=db_session)
+        user = await users.create({"email": "grace@example.com", "name": "Grace"}, auto_commit=True)
+        user = await users.upload_avatar(user, _JPEG)
+        assert len(_stored_keys(memory_upload_storage)) == 1
+
+        await users.delete(user.id, auto_commit=True)
+
+        assert _stored_keys(memory_upload_storage) == set()
+
+
+@pytest.mark.usefixtures("no_upload_storage")
+async def test_avatar_upload_without_storage_is_unavailable_after_validation(tmp_path: Path) -> None:
+    alchemy_config = await _init_db(tmp_path, "users_avatar_unconfigured.sqlite3")
+    async with alchemy_config.get_session() as db_session:
+        users = UserService(session=db_session)
+        user = await users.create({"email": "linus@example.com", "name": "Linus"}, auto_commit=True)
+
+        with pytest.raises(ClientException) as invalid:
+            await users.upload_avatar(user, b"<svg/>")
+        assert invalid.value.status_code == 400
+
+        with pytest.raises(ServiceUnavailableException):
+            await users.upload_avatar(user, _PNG)
+        assert user.avatar is None

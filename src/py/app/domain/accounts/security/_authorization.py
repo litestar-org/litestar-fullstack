@@ -38,8 +38,8 @@ _SIGN_OUT_ROUTE = "local.session.logout"
 __all__ = (
     "APPLICATION_ACCESS_REQUIRED",
     "TEAM_ROLE_EXPANSION",
-    "AppAuthorizationResolver",
     "ApplicationAccessRouter",
+    "RoleResolver",
     "SelfSubjectPredicate",
     "require_application_access",
     "requires_self_or_superuser",
@@ -47,8 +47,8 @@ __all__ = (
 )
 
 
-class AppAuthorizationResolver:
-    """Zero-I/O ``AuthorizationResolver`` expanding global and additive hierarchical team roles."""
+class RoleResolver:
+    """Resolves a principal's global roles and team roles (with role inheritance) without database queries."""
 
     __slots__ = ()
 

@@ -81,13 +81,34 @@ ensure_database() {
     log_ok "PostgreSQL provisioned"
 }
 
-configure_service_config() {
-    local service="$1"
-    local dockerfile="$2"
-    local config_file="$3"
-    railway environment edit --service-config "${service}" build.builder DOCKERFILE 2>/dev/null || true
-    railway environment edit --service-config "${service}" build.dockerfilePath "${dockerfile}" 2>/dev/null || true
-    railway environment edit --service-config "${service}" deploy.configFile "${config_file}" 2>/dev/null || true
+configure_app_service() {
+    local svc="${APP_SERVICE_NAME}"
+    railway environment edit -m "Configure ${svc}" \
+        --service-config "${svc}" build.dockerfilePath "tools/deploy/docker/Dockerfile.distroless" \
+        --service-config "${svc}" deploy.preDeployCommand '["app database upgrade --no-prompt"]' \
+        --service-config "${svc}" deploy.healthcheckPath "/health" \
+        --service-config "${svc}" deploy.healthcheckTimeout 60 \
+        --service-config "${svc}" deploy.restartPolicyType "ON_FAILURE" \
+        --service-config "${svc}" deploy.restartPolicyMaxRetries 5 \
+        --service-config "${svc}" deploy.sleepApplication false \
+        --service-config "${svc}" deploy.overlapSeconds 15 \
+        --service-config "${svc}" deploy.drainingSeconds 15 \
+        --service-config "${svc}" deploy.limitOverride.containers.cpu 1 \
+        --service-config "${svc}" deploy.limitOverride.containers.memoryBytes 1000000000
+    log_ok "Configured build and deploy settings for ${svc}"
+}
+
+configure_worker_service() {
+    local svc="${WORKER_SERVICE_NAME}"
+    railway environment edit -m "Configure ${svc}" \
+        --service-config "${svc}" build.dockerfilePath "tools/deploy/docker/Dockerfile.worker" \
+        --service-config "${svc}" deploy.restartPolicyType "ON_FAILURE" \
+        --service-config "${svc}" deploy.restartPolicyMaxRetries 5 \
+        --service-config "${svc}" deploy.sleepApplication false \
+        --service-config "${svc}" deploy.drainingSeconds 30 \
+        --service-config "${svc}" deploy.limitOverride.containers.cpu 1 \
+        --service-config "${svc}" deploy.limitOverride.containers.memoryBytes 1000000000
+    log_ok "Configured build and deploy settings for ${svc}"
 }
 
 configure_app_env() {
@@ -110,19 +131,21 @@ configure_app_env() {
         "SQLALCHEMY_LOG_LEVEL=30"
         "QUEUES_PLACEMENT=${placement}"
         "QUEUES_TERMINAL_RETENTION_SECONDS=604800"
-        'LITESTAR_PORT=${{PORT}}'
-        'DATABASE_URL=${{Postgres.DATABASE_PRIVATE_URL}}'
+        "PORT=8000"
+        "LITESTAR_PORT=8000"
+        'DATABASE_URL=${{Postgres.DATABASE_URL}}'
         'APP_URL=https://${{RAILWAY_PUBLIC_DOMAIN}}'
+        'ALLOWED_CORS_ORIGINS=https://${{RAILWAY_PUBLIC_DOMAIN}}'
     )
 
     if ! grep -q '^SECRET_KEY=' <<< "${existing}"; then
         local secret_key
-        secret_key="$(openssl rand -base64 32 | tr -d '=' | tr '+/' '-_')"
+        secret_key="$(openssl rand -base64 48 | tr -d '=\n' | tr '+/' '-_')"
         args+=("SECRET_KEY=${secret_key}" "EMAIL_BACKEND=console")
     fi
 
     railway variable set "${args[@]}"
-    log_ok "Configured ${APP_SERVICE_NAME} (QUEUES_PLACEMENT=${placement}, private Postgres URL)"
+    log_ok "Configured ${APP_SERVICE_NAME} (QUEUES_PLACEMENT=${placement})"
 }
 
 configure_worker_env() {
@@ -137,7 +160,7 @@ configure_worker_env() {
         "SQLALCHEMY_LOG_LEVEL=30" \
         "QUEUES_PLACEMENT=external" \
         "QUEUES_TERMINAL_RETENTION_SECONDS=604800" \
-        'DATABASE_URL=${{Postgres.DATABASE_PRIVATE_URL}}'
+        'DATABASE_URL=${{Postgres.DATABASE_URL}}'
     log_ok "Configured ${WORKER_SERVICE_NAME}"
 }
 
@@ -167,20 +190,14 @@ main() {
         ensure_service "${APP_SERVICE_NAME}"
         railway service link "${APP_SERVICE_NAME}" 2>/dev/null || true
         if ! railway domain --json 2>/dev/null | grep -q 'railway.app'; then
-            railway domain
+            railway domain --port 8000
         fi
-        configure_service_config \
-            "${APP_SERVICE_NAME}" \
-            "tools/deploy/docker/Dockerfile.distroless" \
-            "tools/deploy/railway/railway.app.json"
+        configure_app_service
         configure_app_env
 
         if [[ "${DEDICATED_WORKER}" = true ]]; then
             ensure_service "${WORKER_SERVICE_NAME}"
-            configure_service_config \
-                "${WORKER_SERVICE_NAME}" \
-                "tools/deploy/docker/Dockerfile.worker" \
-                "tools/deploy/railway/railway.worker.json"
+            configure_worker_service
             configure_worker_env
         fi
     fi
