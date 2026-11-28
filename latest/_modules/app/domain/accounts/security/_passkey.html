@@ -64,6 +64,7 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l2"><a class="reference internal" href="../../../../../usage/development.html">Development</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../../../usage/startup.html">Starting the Server</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../../../usage/security.html">Security &amp; Authentication</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../../../usage/object-storage.html">Object Storage</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../../../usage/queues-and-mcp.html">Queues, AsyncAPI &amp; MCP Server</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../../../usage/deployment.html">Deployment</a></li>
 </ul>
@@ -164,7 +165,7 @@ data-aria-dark="Switch to auto color mode">
       <div class="relative min-w-0 max-w-6xl px-6 pb-6 pt-8 xl:px-12">
   <article class="yue" role="main">
           <h1>Source code for app.domain.accounts.security._passkey</h1><div class="highlight"><pre>
-<span></span><span data-line="1"><span class="sd">"""Persistence adapter for ``litestar-security`` WebAuthn passkeys and ceremony challenges."""</span>
+<span></span><span data-line="1"><span class="sd">"""Store for WebAuthn passkeys and their ceremony challenges."""</span>
 </span><span data-line="2">
 </span><span data-line="3"><span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 </span><span data-line="4">
@@ -180,7 +181,7 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="14"><span class="p">)</span>
 </span><span data-line="15">
 </span><span data-line="16"><span class="kn">from</span><span class="w"> </span><span class="nn">app.db</span><span class="w"> </span><span class="kn">import</span> <span class="n">models</span> <span class="k">as</span> <span class="n">m</span>
-</span><span data-line="17"><span class="kn">from</span><span class="w"> </span><span class="nn">app.domain.accounts.security._event</span><span class="w"> </span><span class="kn">import</span> <span class="n">security_audit_record</span>
+</span><span data-line="17"><span class="kn">from</span><span class="w"> </span><span class="nn">app.domain.accounts.security._audit</span><span class="w"> </span><span class="kn">import</span> <span class="n">security_audit_record</span>
 </span><span data-line="18"><span class="kn">from</span><span class="w"> </span><span class="nn">app.domain.accounts.services</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
 </span><span data-line="19">    <span class="n">PasskeyChallengeService</span><span class="p">,</span>
 </span><span data-line="20">    <span class="n">PasskeyService</span><span class="p">,</span>
@@ -194,25 +195,25 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="28">
 </span><span data-line="29">    <span class="kn">from</span><span class="w"> </span><span class="nn">advanced_alchemy.extensions.litestar</span><span class="w"> </span><span class="kn">import</span> <span class="n">SQLAlchemyAsyncConfig</span>
 </span><span data-line="30">
-</span><span data-line="31"><span class="n">__all__</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"SQLAlchemyPasskeyStore"</span><span class="p">,)</span>
+</span><span data-line="31"><span class="n">__all__</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"PasskeyStore"</span><span class="p">,)</span>
 </span><span data-line="32">
 </span><span data-line="33">
-<div class="viewcode-block" id="SQLAlchemyPasskeyStore">
-<a class="viewcode-back" href="../../../../../api/domain/accounts/security.html#app.domain.accounts.security.SQLAlchemyPasskeyStore">[docs]</a>
-</span><span data-line="34"><span class="k">class</span><span class="w"> </span><span class="nc">SQLAlchemyPasskeyStore</span><span class="p">:</span>
-</span><span data-line="35"><span class="w">    </span><span class="sd">"""Adapter implementing both ``PasskeyStore`` and ``WebAuthnChallengeStore`` on Advanced Alchemy services."""</span>
+<div class="viewcode-block" id="PasskeyStore">
+<a class="viewcode-back" href="../../../../../api/domain/accounts/security.html#app.domain.accounts.security.PasskeyStore">[docs]</a>
+</span><span data-line="34"><span class="k">class</span><span class="w"> </span><span class="nc">PasskeyStore</span><span class="p">:</span>
+</span><span data-line="35"><span class="w">    </span><span class="sd">"""Stores passkey credentials and the single-use WebAuthn challenges for registering and signing in with them."""</span>
 </span><span data-line="36">
 </span><span data-line="37">    <span class="vm">__slots__</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"_alchemy_config"</span><span class="p">,)</span>
 </span><span data-line="38">
-<div class="viewcode-block" id="SQLAlchemyPasskeyStore.__init__">
-<a class="viewcode-back" href="../../../../../api/domain/accounts/security.html#app.domain.accounts.security.SQLAlchemyPasskeyStore.__init__">[docs]</a>
+<div class="viewcode-block" id="PasskeyStore.__init__">
+<a class="viewcode-back" href="../../../../../api/domain/accounts/security.html#app.domain.accounts.security.PasskeyStore.__init__">[docs]</a>
 </span><span data-line="39">    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">alchemy_config</span><span class="p">:</span> <span class="n">SQLAlchemyAsyncConfig</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
 </span><span data-line="40"><span class="w">        </span><span class="sd">"""Initialize the passkey and WebAuthn challenge store."""</span>
 </span><span data-line="41">        <span class="bp">self</span><span class="o">.</span><span class="n">_alchemy_config</span> <span class="o">=</span> <span class="n">alchemy_config</span></div>
 
 </span><span data-line="42">
-<div class="viewcode-block" id="SQLAlchemyPasskeyStore.add_credential">
-<a class="viewcode-back" href="../../../../../api/domain/accounts/security.html#app.domain.accounts.security.SQLAlchemyPasskeyStore.add_credential">[docs]</a>
+<div class="viewcode-block" id="PasskeyStore.add_credential">
+<a class="viewcode-back" href="../../../../../api/domain/accounts/security.html#app.domain.accounts.security.PasskeyStore.add_credential">[docs]</a>
 </span><span data-line="43">    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">add_credential</span><span class="p">(</span>
 </span><span data-line="44">        <span class="bp">self</span><span class="p">,</span>
 </span><span data-line="45">        <span class="n">credential</span><span class="p">:</span> <span class="n">PasskeyCredential</span><span class="p">,</span>
@@ -242,8 +243,8 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="69">        <span class="k">return</span> <span class="kc">True</span></div>
 
 </span><span data-line="70">
-<div class="viewcode-block" id="SQLAlchemyPasskeyStore.get_credential">
-<a class="viewcode-back" href="../../../../../api/domain/accounts/security.html#app.domain.accounts.security.SQLAlchemyPasskeyStore.get_credential">[docs]</a>
+<div class="viewcode-block" id="PasskeyStore.get_credential">
+<a class="viewcode-back" href="../../../../../api/domain/accounts/security.html#app.domain.accounts.security.PasskeyStore.get_credential">[docs]</a>
 </span><span data-line="71">    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">get_credential</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">credential_id</span><span class="p">:</span> <span class="nb">bytes</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">PasskeyCredential</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
 </span><span data-line="72"><span class="w">        </span><span class="sd">"""Load one passkey credential by raw credential identifier bytes.</span>
 </span><span data-line="73">
@@ -255,8 +256,8 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="79">            <span class="k">return</span> <span class="n">passkeys</span><span class="o">.</span><span class="n">to_credential</span><span class="p">(</span><span class="n">passkey</span><span class="p">)</span> <span class="k">if</span> <span class="n">passkey</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="kc">None</span></div>
 
 </span><span data-line="80">
-<div class="viewcode-block" id="SQLAlchemyPasskeyStore.list_credentials">
-<a class="viewcode-back" href="../../../../../api/domain/accounts/security.html#app.domain.accounts.security.SQLAlchemyPasskeyStore.list_credentials">[docs]</a>
+<div class="viewcode-block" id="PasskeyStore.list_credentials">
+<a class="viewcode-back" href="../../../../../api/domain/accounts/security.html#app.domain.accounts.security.PasskeyStore.list_credentials">[docs]</a>
 </span><span data-line="81">    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">list_credentials</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">account_id</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">PasskeyCredential</span><span class="p">,</span> <span class="o">...</span><span class="p">]:</span>
 </span><span data-line="82"><span class="w">        </span><span class="sd">"""List all passkey credentials owned by an account.</span>
 </span><span data-line="83">
@@ -272,8 +273,8 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="93">            <span class="p">)</span></div>
 
 </span><span data-line="94">
-<div class="viewcode-block" id="SQLAlchemyPasskeyStore.record_assertion">
-<a class="viewcode-back" href="../../../../../api/domain/accounts/security.html#app.domain.accounts.security.SQLAlchemyPasskeyStore.record_assertion">[docs]</a>
+<div class="viewcode-block" id="PasskeyStore.record_assertion">
+<a class="viewcode-back" href="../../../../../api/domain/accounts/security.html#app.domain.accounts.security.PasskeyStore.record_assertion">[docs]</a>
 </span><span data-line="95">    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">record_assertion</span><span class="p">(</span>
 </span><span data-line="96">        <span class="bp">self</span><span class="p">,</span>
 </span><span data-line="97">        <span class="n">credential_id</span><span class="p">:</span> <span class="nb">bytes</span><span class="p">,</span>
@@ -309,8 +310,8 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="127">        <span class="k">return</span> <span class="n">PasskeyAssertionStatus</span><span class="o">.</span><span class="n">CLONE_RISK</span> <span class="k">if</span> <span class="n">clone_risk</span> <span class="k">else</span> <span class="n">PasskeyAssertionStatus</span><span class="o">.</span><span class="n">RECORDED</span></div>
 
 </span><span data-line="128">
-<div class="viewcode-block" id="SQLAlchemyPasskeyStore.rename_credential">
-<a class="viewcode-back" href="../../../../../api/domain/accounts/security.html#app.domain.accounts.security.SQLAlchemyPasskeyStore.rename_credential">[docs]</a>
+<div class="viewcode-block" id="PasskeyStore.rename_credential">
+<a class="viewcode-back" href="../../../../../api/domain/accounts/security.html#app.domain.accounts.security.PasskeyStore.rename_credential">[docs]</a>
 </span><span data-line="129">    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">rename_credential</span><span class="p">(</span>
 </span><span data-line="130">        <span class="bp">self</span><span class="p">,</span>
 </span><span data-line="131">        <span class="n">account_id</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
@@ -336,16 +337,16 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="151">            <span class="k">return</span> <span class="n">passkeys</span><span class="o">.</span><span class="n">to_credential</span><span class="p">(</span><span class="k">await</span> <span class="n">passkeys</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">passkey</span><span class="p">,</span> <span class="n">auto_commit</span><span class="o">=</span><span class="kc">True</span><span class="p">))</span></div>
 
 </span><span data-line="152">
-<div class="viewcode-block" id="SQLAlchemyPasskeyStore.put">
-<a class="viewcode-back" href="../../../../../api/domain/accounts/security.html#app.domain.accounts.security.SQLAlchemyPasskeyStore.put">[docs]</a>
+<div class="viewcode-block" id="PasskeyStore.put">
+<a class="viewcode-back" href="../../../../../api/domain/accounts/security.html#app.domain.accounts.security.PasskeyStore.put">[docs]</a>
 </span><span data-line="153">    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">put</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">challenge</span><span class="p">:</span> <span class="n">WebAuthnChallenge</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
 </span><span data-line="154"><span class="w">        </span><span class="sd">"""Persist a single-use WebAuthn ceremony challenge."""</span>
 </span><span data-line="155">        <span class="k">async</span> <span class="k">with</span> <span class="n">PasskeyChallengeService</span><span class="o">.</span><span class="n">new</span><span class="p">(</span><span class="n">config</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_alchemy_config</span><span class="p">)</span> <span class="k">as</span> <span class="n">passkey_challenges</span><span class="p">:</span>
 </span><span data-line="156">            <span class="k">await</span> <span class="n">passkey_challenges</span><span class="o">.</span><span class="n">create</span><span class="p">(</span><span class="n">challenge</span><span class="p">,</span> <span class="n">auto_commit</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span></div>
 
 </span><span data-line="157">
-<div class="viewcode-block" id="SQLAlchemyPasskeyStore.consume">
-<a class="viewcode-back" href="../../../../../api/domain/accounts/security.html#app.domain.accounts.security.SQLAlchemyPasskeyStore.consume">[docs]</a>
+<div class="viewcode-block" id="PasskeyStore.consume">
+<a class="viewcode-back" href="../../../../../api/domain/accounts/security.html#app.domain.accounts.security.PasskeyStore.consume">[docs]</a>
 </span><span data-line="158">    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">consume</span><span class="p">(</span>
 </span><span data-line="159">        <span class="bp">self</span><span class="p">,</span>
 </span><span data-line="160">        <span class="n">challenge_digest</span><span class="p">:</span> <span class="nb">bytes</span><span class="p">,</span>

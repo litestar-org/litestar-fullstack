@@ -64,6 +64,7 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l2"><a class="reference internal" href="development.html">Development</a></li>
 <li class="toctree-l2"><a class="reference internal" href="startup.html">Starting the Server</a></li>
 <li class="toctree-l2"><a class="reference internal" href="security.html">Security &amp; Authentication</a></li>
+<li class="toctree-l2"><a class="reference internal" href="object-storage.html">Object Storage</a></li>
 <li class="toctree-l2"><a class="reference internal" href="queues-and-mcp.html">Queues, AsyncAPI &amp; MCP Server</a></li>
 <li class="toctree-l2 current"><a class="current reference internal" href="#">Deployment</a></li>
 </ul>
@@ -185,13 +186,16 @@ background queues all persist in PostgreSQL tables.</p>
 <section id="railway">
 <h2>Railway<a class="headerlink" href="#railway" title="Link to this heading">#</a></h2>
 <p><code class="docutils literal notranslate"><span class="pre">tools/deploy/railway/deploy.sh</span></code> provisions a cost-effective single-service deployment by default:
-PostgreSQL connected over Railway’s private network (<code class="docutils literal notranslate"><span class="pre">DATABASE_PRIVATE_URL</span></code> for zero egress cost)
-plus one distroless API service running <code class="docutils literal notranslate"><span class="pre">QUEUES_PLACEMENT=asgi</span></code> (embedding the <code class="docutils literal notranslate"><span class="pre">litestar-queues</span></code>
-worker inside the ASGI lifespan with automatic terminal-task pruning via
-<code class="docutils literal notranslate"><span class="pre">QUEUES_TERMINAL_RETENTION_SECONDS=604800</span></code>). <code class="docutils literal notranslate"><span class="pre">railway.app.json</span></code> runs
-<code class="docutils literal notranslate"><span class="pre">app</span> <span class="pre">database</span> <span class="pre">upgrade</span> <span class="pre">--no-prompt</span></code> as a <code class="docutils literal notranslate"><span class="pre">preDeployCommand</span></code> before traffic cutover and scopes
-rebuilds with <code class="docutils literal notranslate"><span class="pre">watchPatterns</span></code>. Pass <code class="docutils literal notranslate"><span class="pre">--dedicated-worker</span></code> to <code class="docutils literal notranslate"><span class="pre">deploy.sh</span></code> when scaling horizontally
-with <code class="docutils literal notranslate"><span class="pre">railway.worker.json</span></code> and <code class="docutils literal notranslate"><span class="pre">QUEUES_PLACEMENT=external</span></code>.</p>
+a private PostgreSQL service (no public TCP proxy; the app connects through <code class="docutils literal notranslate"><span class="pre">${{Postgres.DATABASE_URL}}</span></code>
+on Railway’s private network) plus one distroless API service running <code class="docutils literal notranslate"><span class="pre">QUEUES_PLACEMENT=asgi</span></code>
+(embedding the <code class="docutils literal notranslate"><span class="pre">litestar-queues</span></code> worker inside the ASGI lifespan with automatic terminal-task
+pruning via <code class="docutils literal notranslate"><span class="pre">QUEUES_TERMINAL_RETENTION_SECONDS=604800</span></code>). The script sets each service’s build and
+deploy settings directly, including <code class="docutils literal notranslate"><span class="pre">app</span> <span class="pre">database</span> <span class="pre">upgrade</span> <span class="pre">--no-prompt</span></code> as the pre-deploy command
+before traffic cutover and <code class="docutils literal notranslate"><span class="pre">/health</span></code> as the healthcheck. Pass <code class="docutils literal notranslate"><span class="pre">--dedicated-worker</span></code> when scaling
+horizontally with <code class="docutils literal notranslate"><span class="pre">Dockerfile.worker</span></code> and <code class="docutils literal notranslate"><span class="pre">QUEUES_PLACEMENT=external</span></code>.</p>
+<p><code class="docutils literal notranslate"><span class="pre">LITESTAR_TRUSTED_PROXIES=*</span></code> trusts forwarding headers only from loopback, private, shared, and
+link-local networks, which covers Railway’s edge and Docker networks without letting a client set its
+own <code class="docutils literal notranslate"><span class="pre">X-Forwarded-For</span></code> address. <code class="docutils literal notranslate"><span class="pre">ALLOWED_CORS_ORIGINS</span></code> is pinned to the public domain.</p>
 </section>
 <section id="kubernetes">
 <h2>Kubernetes<a class="headerlink" href="#kubernetes" title="Link to this heading">#</a></h2>

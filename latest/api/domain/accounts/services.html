@@ -64,6 +64,7 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l2"><a class="reference internal" href="../../../usage/development.html">Development</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../usage/startup.html">Starting the Server</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../usage/security.html">Security &amp; Authentication</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../usage/object-storage.html">Object Storage</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../usage/queues-and-mcp.html">Queues, AsyncAPI &amp; MCP Server</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../usage/deployment.html">Deployment</a></li>
 </ul>
@@ -287,6 +288,8 @@ data-aria-dark="Switch to auto color mode">
 <li><a class="reference internal" href="#app.domain.accounts.services.UserService.hash_password"><code class="docutils literal notranslate"><span class="pre">UserService.hash_password()</span></code></a></li>
 <li><a class="reference internal" href="#app.domain.accounts.services.UserService.set_password"><code class="docutils literal notranslate"><span class="pre">UserService.set_password()</span></code></a></li>
 <li><a class="reference internal" href="#app.domain.accounts.services.UserService.update_password"><code class="docutils literal notranslate"><span class="pre">UserService.update_password()</span></code></a></li>
+<li><a class="reference internal" href="#app.domain.accounts.services.UserService.upload_avatar"><code class="docutils literal notranslate"><span class="pre">UserService.upload_avatar()</span></code></a></li>
+<li><a class="reference internal" href="#app.domain.accounts.services.UserService.remove_avatar"><code class="docutils literal notranslate"><span class="pre">UserService.remove_avatar()</span></code></a></li>
 <li><a class="reference internal" href="#app.domain.accounts.services.UserService.repository_type"><code class="docutils literal notranslate"><span class="pre">UserService.repository_type</span></code></a></li>
 </ul>
 </li>
@@ -304,7 +307,9 @@ data-aria-dark="Switch to auto color mode">
 <li><a class="reference internal" href="#app.domain.accounts.services.UserSessionService.repository_type"><code class="docutils literal notranslate"><span class="pre">UserSessionService.repository_type</span></code></a></li>
 </ul>
 </li>
+<li><a class="reference internal" href="#app.domain.accounts.services.detect_image_type"><code class="docutils literal notranslate"><span class="pre">detect_image_type()</span></code></a></li>
 <li><a class="reference internal" href="#app.domain.accounts.services.is_constraint_violation"><code class="docutils literal notranslate"><span class="pre">is_constraint_violation()</span></code></a></li>
+<li><a class="reference internal" href="#app.domain.accounts.services.validate_avatar"><code class="docutils literal notranslate"><span class="pre">validate_avatar()</span></code></a></li>
 </ul>
 </div><div id="ethical-ad-placement" data-ea-publisher="readthedocs"></div></div>
   </aside>
@@ -2001,6 +2006,39 @@ as the <code class="docutils literal notranslate"><span class="pre">ClientExcept
 </dl>
 </dd></dl>
 
+<dl class="py method">
+<dt class="sig sig-object py" id="app.domain.accounts.services.UserService.upload_avatar">
+<span class="property"><span class="k"><span class="pre">async</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">upload_avatar</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">user</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">User</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">data</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#bytes" title="(in Python v3.15)"><span class="pre">bytes</span></a></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">User</span></span></span><a class="reference internal" href="../../../_modules/app/domain/accounts/services/_user.html#UserService.upload_avatar"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#app.domain.accounts.services.UserService.upload_avatar" title="Link to this definition">#</a></dt>
+<dd><p>Store a new avatar image for <code class="docutils literal notranslate"><span class="pre">user</span></code> and commit, replacing any previous one.</p>
+<p>The image is written to object storage under a server-generated key before the row is committed;
+the previous image is deleted once the commit succeeds, and the new one is deleted if it fails.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>user</strong> – Account loaded by this service.</p></li>
+<li><p><strong>data</strong> – Raw image bytes.</p></li>
+</ul>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>The updated user.</p>
+</dd>
+<dt class="field-odd">Raises<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>ServiceUnavailableException</strong> – If no upload storage backend is registered.</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="app.domain.accounts.services.UserService.remove_avatar">
+<span class="property"><span class="k"><span class="pre">async</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">remove_avatar</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">user</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">User</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">User</span></span></span><a class="reference internal" href="../../../_modules/app/domain/accounts/services/_user.html#UserService.remove_avatar"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#app.domain.accounts.services.UserService.remove_avatar" title="Link to this definition">#</a></dt>
+<dd><p>Clear <code class="docutils literal notranslate"><span class="pre">user</span></code>’s avatar and commit; the stored image is deleted once the commit succeeds.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Returns<span class="colon">:</span></dt>
+<dd class="field-odd"><p>The updated user.</p>
+</dd>
+</dl>
+</dd></dl>
+
 <dl class="py attribute">
 <dt class="sig sig-object py" id="app.domain.accounts.services.UserService.repository_type">
 <span class="sig-name descname"><span class="pre">repository_type</span></span><a class="headerlink" href="#app.domain.accounts.services.UserService.repository_type" title="Link to this definition">#</a></dt>
@@ -2163,6 +2201,18 @@ revoked, or owned by another user.</p>
 </dd></dl>
 
 <dl class="py function">
+<dt class="sig sig-object py" id="app.domain.accounts.services.detect_image_type">
+<span class="sig-prename descclassname"><span class="pre">app.domain.accounts.services.</span></span><span class="sig-name descname"><span class="pre">detect_image_type</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">data</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#bytes" title="(in Python v3.15)"><span class="pre">bytes</span></a></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><span class="pre">None</span></a></span></span><a class="reference internal" href="../../../_modules/app/domain/accounts/services/_user.html#detect_image_type"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#app.domain.accounts.services.detect_image_type" title="Link to this definition">#</a></dt>
+<dd><p>Identify a JPEG, PNG, GIF, or WebP image from its leading magic bytes.</p>
+<p>The client’s filename and <code class="docutils literal notranslate"><span class="pre">Content-Type</span></code> are never consulted, so a renamed file or an SVG is rejected.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Returns<span class="colon">:</span></dt>
+<dd class="field-odd"><p>The image’s content type, or <code class="docutils literal notranslate"><span class="pre">None</span></code> when the bytes are not one of the accepted formats.</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
 <dt class="sig sig-object py" id="app.domain.accounts.services.is_constraint_violation">
 <span class="sig-prename descclassname"><span class="pre">app.domain.accounts.services.</span></span><span class="sig-name descname"><span class="pre">is_constraint_violation</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">error</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">IntegrityError</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><span class="pre">bool</span></a></span></span><a class="reference internal" href="../../../_modules/app/domain/accounts/services/_statements.html#is_constraint_violation"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#app.domain.accounts.services.is_constraint_violation" title="Link to this definition">#</a></dt>
 <dd><p>Tell whether an Advanced Alchemy <code class="docutils literal notranslate"><span class="pre">IntegrityError</span></code> reports a row the database refused to store.</p>
@@ -2172,6 +2222,21 @@ so callers answering “duplicate” or “conflict” check here first and re-r
 <dl class="field-list simple">
 <dt class="field-odd">Returns<span class="colon">:</span></dt>
 <dd class="field-odd"><p><code class="docutils literal notranslate"><span class="pre">True</span></code> when a unique, foreign key, not-null, or check constraint rejected the statement.</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="app.domain.accounts.services.validate_avatar">
+<span class="sig-prename descclassname"><span class="pre">app.domain.accounts.services.</span></span><span class="sig-name descname"><span class="pre">validate_avatar</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">data</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#bytes" title="(in Python v3.15)"><span class="pre">bytes</span></a></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a></span></span><a class="reference internal" href="../../../_modules/app/domain/accounts/services/_user.html#validate_avatar"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#app.domain.accounts.services.validate_avatar" title="Link to this definition">#</a></dt>
+<dd><p>Check an avatar upload’s size and format.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Returns<span class="colon">:</span></dt>
+<dd class="field-odd"><p>The content type detected from the image’s magic bytes.</p>
+</dd>
+<dt class="field-even">Raises<span class="colon">:</span></dt>
+<dd class="field-even"><p><strong>ClientException</strong> – With status 413 when the image exceeds <code class="docutils literal notranslate"><span class="pre">AVATAR_MAX_BYTES</span></code>, or 400 when it is
+    empty or not a JPEG, PNG, GIF, or WebP image.</p>
 </dd>
 </dl>
 </dd></dl>

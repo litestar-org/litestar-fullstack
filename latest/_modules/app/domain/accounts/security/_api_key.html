@@ -64,6 +64,7 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l2"><a class="reference internal" href="../../../../../usage/development.html">Development</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../../../usage/startup.html">Starting the Server</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../../../usage/security.html">Security &amp; Authentication</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../../../usage/object-storage.html">Object Storage</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../../../usage/queues-and-mcp.html">Queues, AsyncAPI &amp; MCP Server</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../../../usage/deployment.html">Deployment</a></li>
 </ul>
@@ -201,27 +202,27 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="35">
 </span><span data-line="36"><span class="n">__all__</span> <span class="o">=</span> <span class="p">(</span>
 </span><span data-line="37">    <span class="s2">"APIKeyIdentityResolver"</span><span class="p">,</span>
-</span><span data-line="38">    <span class="s2">"SQLAlchemyAPIKeyStore"</span><span class="p">,</span>
+</span><span data-line="38">    <span class="s2">"APIKeyStore"</span><span class="p">,</span>
 </span><span data-line="39">    <span class="s2">"build_api_key_service"</span><span class="p">,</span>
 </span><span data-line="40"><span class="p">)</span>
 </span><span data-line="41">
 </span><span data-line="42">
-<div class="viewcode-block" id="SQLAlchemyAPIKeyStore">
-<a class="viewcode-back" href="../../../../../api/domain/accounts/security.html#app.domain.accounts.security.SQLAlchemyAPIKeyStore">[docs]</a>
-</span><span data-line="43"><span class="k">class</span><span class="w"> </span><span class="nc">SQLAlchemyAPIKeyStore</span><span class="p">:</span>
-</span><span data-line="44"><span class="w">    </span><span class="sd">"""``APIKeyStore`` on Advanced Alchemy services storing only peppered digests, prefixes, and rotation lineage."""</span>
+<div class="viewcode-block" id="APIKeyStore">
+<a class="viewcode-back" href="../../../../../api/domain/accounts/security.html#app.domain.accounts.security.APIKeyStore">[docs]</a>
+</span><span data-line="43"><span class="k">class</span><span class="w"> </span><span class="nc">APIKeyStore</span><span class="p">:</span>
+</span><span data-line="44"><span class="w">    </span><span class="sd">"""Stores API keys as peppered digests with their prefixes, rotation lineage, and last-used times."""</span>
 </span><span data-line="45">
 </span><span data-line="46">    <span class="vm">__slots__</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"_alchemy_config"</span><span class="p">,)</span>
 </span><span data-line="47">
-<div class="viewcode-block" id="SQLAlchemyAPIKeyStore.__init__">
-<a class="viewcode-back" href="../../../../../api/domain/accounts/security.html#app.domain.accounts.security.SQLAlchemyAPIKeyStore.__init__">[docs]</a>
+<div class="viewcode-block" id="APIKeyStore.__init__">
+<a class="viewcode-back" href="../../../../../api/domain/accounts/security.html#app.domain.accounts.security.APIKeyStore.__init__">[docs]</a>
 </span><span data-line="48">    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">alchemy_config</span><span class="p">:</span> <span class="n">SQLAlchemyAsyncConfig</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
 </span><span data-line="49"><span class="w">        </span><span class="sd">"""Initialize the API key store."""</span>
 </span><span data-line="50">        <span class="bp">self</span><span class="o">.</span><span class="n">_alchemy_config</span> <span class="o">=</span> <span class="n">alchemy_config</span></div>
 
 </span><span data-line="51">
-<div class="viewcode-block" id="SQLAlchemyAPIKeyStore.get">
-<a class="viewcode-back" href="../../../../../api/domain/accounts/security.html#app.domain.accounts.security.SQLAlchemyAPIKeyStore.get">[docs]</a>
+<div class="viewcode-block" id="APIKeyStore.get">
+<a class="viewcode-back" href="../../../../../api/domain/accounts/security.html#app.domain.accounts.security.APIKeyStore.get">[docs]</a>
 </span><span data-line="52">    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">get</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">key_id</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">APIKeyState</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
 </span><span data-line="53"><span class="w">        </span><span class="sd">"""Load one API key state record by opaque ``key_id``.</span>
 </span><span data-line="54">
@@ -233,8 +234,8 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="60">            <span class="k">return</span> <span class="n">api_keys</span><span class="o">.</span><span class="n">to_state</span><span class="p">(</span><span class="n">api_key</span><span class="p">)</span> <span class="k">if</span> <span class="n">api_key</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="kc">None</span></div>
 
 </span><span data-line="61">
-<div class="viewcode-block" id="SQLAlchemyAPIKeyStore.create">
-<a class="viewcode-back" href="../../../../../api/domain/accounts/security.html#app.domain.accounts.security.SQLAlchemyAPIKeyStore.create">[docs]</a>
+<div class="viewcode-block" id="APIKeyStore.create">
+<a class="viewcode-back" href="../../../../../api/domain/accounts/security.html#app.domain.accounts.security.APIKeyStore.create">[docs]</a>
 </span><span data-line="62">    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">create</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">record</span><span class="p">:</span> <span class="n">APIKeyState</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
 </span><span data-line="63"><span class="w">        </span><span class="sd">"""Persist a new digest-only API key record.</span>
 </span><span data-line="64">
@@ -250,8 +251,8 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="74">                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="n">_UNKNOWN_SUBJECT</span><span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">error</span></div>
 
 </span><span data-line="75">
-<div class="viewcode-block" id="SQLAlchemyAPIKeyStore.rotate">
-<a class="viewcode-back" href="../../../../../api/domain/accounts/security.html#app.domain.accounts.security.SQLAlchemyAPIKeyStore.rotate">[docs]</a>
+<div class="viewcode-block" id="APIKeyStore.rotate">
+<a class="viewcode-back" href="../../../../../api/domain/accounts/security.html#app.domain.accounts.security.APIKeyStore.rotate">[docs]</a>
 </span><span data-line="76">    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">rotate</span><span class="p">(</span>
 </span><span data-line="77">        <span class="bp">self</span><span class="p">,</span>
 </span><span data-line="78">        <span class="o">*</span><span class="p">,</span>
@@ -278,8 +279,8 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="99">            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="n">_ROTATION_CONFLICT</span><span class="p">)</span></div>
 
 </span><span data-line="100">
-<div class="viewcode-block" id="SQLAlchemyAPIKeyStore.revoke">
-<a class="viewcode-back" href="../../../../../api/domain/accounts/security.html#app.domain.accounts.security.SQLAlchemyAPIKeyStore.revoke">[docs]</a>
+<div class="viewcode-block" id="APIKeyStore.revoke">
+<a class="viewcode-back" href="../../../../../api/domain/accounts/security.html#app.domain.accounts.security.APIKeyStore.revoke">[docs]</a>
 </span><span data-line="101">    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">revoke</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">key_id</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">now</span><span class="p">:</span> <span class="n">datetime</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
 </span><span data-line="102"><span class="w">        </span><span class="sd">"""Stop an existing API key from working now, ending any rotation overlap it still has.</span>
 </span><span data-line="103">
@@ -293,8 +294,8 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="111">            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="n">_UNKNOWN_KEY</span><span class="p">)</span></div>
 
 </span><span data-line="112">
-<div class="viewcode-block" id="SQLAlchemyAPIKeyStore.list_for_user">
-<a class="viewcode-back" href="../../../../../api/domain/accounts/security.html#app.domain.accounts.security.SQLAlchemyAPIKeyStore.list_for_user">[docs]</a>
+<div class="viewcode-block" id="APIKeyStore.list_for_user">
+<a class="viewcode-back" href="../../../../../api/domain/accounts/security.html#app.domain.accounts.security.APIKeyStore.list_for_user">[docs]</a>
 </span><span data-line="113">    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">list_for_user</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">user_id</span><span class="p">:</span> <span class="n">UUID</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">m</span><span class="o">.</span><span class="n">APIKey</span><span class="p">]:</span>
 </span><span data-line="114"><span class="w">        </span><span class="sd">"""List all API keys owned by a user ordered newest first.</span>
 </span><span data-line="115">
@@ -305,8 +306,8 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="120">            <span class="k">return</span> <span class="nb">list</span><span class="p">(</span><span class="k">await</span> <span class="n">api_keys</span><span class="o">.</span><span class="n">list</span><span class="p">(</span><span class="n">m</span><span class="o">.</span><span class="n">APIKey</span><span class="o">.</span><span class="n">user_id</span> <span class="o">==</span> <span class="n">user_id</span><span class="p">,</span> <span class="n">order_by</span><span class="o">=</span><span class="n">m</span><span class="o">.</span><span class="n">APIKey</span><span class="o">.</span><span class="n">created_at</span><span class="o">.</span><span class="n">desc</span><span class="p">()))</span></div>
 
 </span><span data-line="121">
-<div class="viewcode-block" id="SQLAlchemyAPIKeyStore.get_for_user">
-<a class="viewcode-back" href="../../../../../api/domain/accounts/security.html#app.domain.accounts.security.SQLAlchemyAPIKeyStore.get_for_user">[docs]</a>
+<div class="viewcode-block" id="APIKeyStore.get_for_user">
+<a class="viewcode-back" href="../../../../../api/domain/accounts/security.html#app.domain.accounts.security.APIKeyStore.get_for_user">[docs]</a>
 </span><span data-line="122">    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">get_for_user</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">user_id</span><span class="p">:</span> <span class="n">UUID</span><span class="p">,</span> <span class="n">key_id</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">m</span><span class="o">.</span><span class="n">APIKey</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
 </span><span data-line="123"><span class="w">        </span><span class="sd">"""Fetch one API key owned by ``user_id``.</span>
 </span><span data-line="124">
@@ -317,8 +318,8 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="129">            <span class="k">return</span> <span class="k">await</span> <span class="n">api_keys</span><span class="o">.</span><span class="n">get_one_or_none</span><span class="p">(</span><span class="n">m</span><span class="o">.</span><span class="n">APIKey</span><span class="o">.</span><span class="n">user_id</span> <span class="o">==</span> <span class="n">user_id</span><span class="p">,</span> <span class="n">m</span><span class="o">.</span><span class="n">APIKey</span><span class="o">.</span><span class="n">key_id</span> <span class="o">==</span> <span class="n">key_id</span><span class="p">)</span></div>
 
 </span><span data-line="130">
-<div class="viewcode-block" id="SQLAlchemyAPIKeyStore.update_metadata">
-<a class="viewcode-back" href="../../../../../api/domain/accounts/security.html#app.domain.accounts.security.SQLAlchemyAPIKeyStore.update_metadata">[docs]</a>
+<div class="viewcode-block" id="APIKeyStore.update_metadata">
+<a class="viewcode-back" href="../../../../../api/domain/accounts/security.html#app.domain.accounts.security.APIKeyStore.update_metadata">[docs]</a>
 </span><span data-line="131">    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">update_metadata</span><span class="p">(</span>
 </span><span data-line="132">        <span class="bp">self</span><span class="p">,</span>
 </span><span data-line="133">        <span class="n">key_id</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
@@ -340,15 +341,15 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="149">            <span class="k">return</span> <span class="k">await</span> <span class="n">api_keys</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">api_key</span><span class="p">,</span> <span class="n">auto_commit</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span></div>
 
 </span><span data-line="150">
-<div class="viewcode-block" id="SQLAlchemyAPIKeyStore.record">
-<a class="viewcode-back" href="../../../../../api/domain/accounts/security.html#app.domain.accounts.security.SQLAlchemyAPIKeyStore.record">[docs]</a>
+<div class="viewcode-block" id="APIKeyStore.record">
+<a class="viewcode-back" href="../../../../../api/domain/accounts/security.html#app.domain.accounts.security.APIKeyStore.record">[docs]</a>
 </span><span data-line="151">    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">record</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">key_id</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">used_at</span><span class="p">:</span> <span class="n">datetime</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
 </span><span data-line="152"><span class="w">        </span><span class="sd">"""Persist one coalesced API-key usage timestamp."""</span>
 </span><span data-line="153">        <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">record_usage</span><span class="p">({</span><span class="n">key_id</span><span class="p">:</span> <span class="n">used_at</span><span class="p">})</span></div>
 
 </span><span data-line="154">
-<div class="viewcode-block" id="SQLAlchemyAPIKeyStore.record_usage">
-<a class="viewcode-back" href="../../../../../api/domain/accounts/security.html#app.domain.accounts.security.SQLAlchemyAPIKeyStore.record_usage">[docs]</a>
+<div class="viewcode-block" id="APIKeyStore.record_usage">
+<a class="viewcode-back" href="../../../../../api/domain/accounts/security.html#app.domain.accounts.security.APIKeyStore.record_usage">[docs]</a>
 </span><span data-line="155">    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">record_usage</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">updates</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">datetime</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
 </span><span data-line="156"><span class="w">        </span><span class="sd">"""Batch-update ``last_used_at`` timestamps for verified API keys."""</span>
 </span><span data-line="157">        <span class="k">if</span> <span class="ow">not</span> <span class="n">updates</span><span class="p">:</span>
@@ -409,12 +410,12 @@ data-aria-dark="Switch to auto color mode">
 <div class="viewcode-block" id="build_api_key_service">
 <a class="viewcode-back" href="../../../../../api/domain/accounts/security.html#app.domain.accounts.security.build_api_key_service">[docs]</a>
 </span><span data-line="201"><span class="k">def</span><span class="w"> </span><span class="nf">build_api_key_service</span><span class="p">(</span>
-</span><span data-line="202">    <span class="n">store</span><span class="p">:</span> <span class="n">SQLAlchemyAPIKeyStore</span><span class="p">,</span>
+</span><span data-line="202">    <span class="n">store</span><span class="p">:</span> <span class="n">APIKeyStore</span><span class="p">,</span>
 </span><span data-line="203">    <span class="n">pepper</span><span class="p">:</span> <span class="nb">bytes</span><span class="p">,</span>
 </span><span data-line="204">    <span class="o">*</span><span class="p">,</span>
 </span><span data-line="205">    <span class="n">prefix</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"lsk"</span><span class="p">,</span>
 </span><span data-line="206"><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">APIKeyService</span><span class="p">:</span>
-</span><span data-line="207"><span class="w">    </span><span class="sd">"""Construct an ``APIKeyService`` backed by ``SQLAlchemyAPIKeyStore``.</span>
+</span><span data-line="207"><span class="w">    </span><span class="sd">"""Construct an ``APIKeyService`` backed by ``APIKeyStore``.</span>
 </span><span data-line="208">
 </span><span data-line="209"><span class="sd">    Returns:</span>
 </span><span data-line="210"><span class="sd">        Configured ``APIKeyService`` instance.</span>

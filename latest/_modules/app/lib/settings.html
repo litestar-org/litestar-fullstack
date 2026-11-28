@@ -64,6 +64,7 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l2"><a class="reference internal" href="../../../usage/development.html">Development</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../usage/startup.html">Starting the Server</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../usage/security.html">Security &amp; Authentication</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../usage/object-storage.html">Object Storage</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../usage/queues-and-mcp.html">Queues, AsyncAPI &amp; MCP Server</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../usage/deployment.html">Deployment</a></li>
 </ul>
@@ -624,328 +625,386 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="426">    <span class="n">DEV_MODE</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="n">get_env</span><span class="p">(</span><span class="s2">"VITE_DEV_MODE"</span><span class="p">,</span> <span class="kc">False</span><span class="p">))</span>
 </span><span data-line="427">    <span class="n">BUNDLE_DIR</span><span class="p">:</span> <span class="n">Path</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="n">get_env</span><span class="p">(</span><span class="s2">"VITE_BUNDLE_DIR"</span><span class="p">,</span> <span class="n">STATIC_DIR</span><span class="p">))</span>
 </span><span data-line="428">    <span class="n">ASSET_URL</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="n">get_env</span><span class="p">(</span><span class="s2">"ASSET_URL"</span><span class="p">,</span> <span class="s2">"/static/"</span><span class="p">))</span>
-</span><span data-line="429">    <span class="n">TRUSTED_PROXIES</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="n">get_env</span><span class="p">(</span><span class="s2">"LITESTAR_TRUSTED_PROXIES"</span><span class="p">,</span> <span class="kc">None</span><span class="p">))</span>
-</span><span data-line="430">
+</span><span data-line="429">
 <div class="viewcode-block" id="ViteSettings.get_config">
 <a class="viewcode-back" href="../../../api/lib/settings.html#app.lib.settings.ViteSettings.get_config">[docs]</a>
-</span><span data-line="431">    <span class="k">def</span><span class="w"> </span><span class="nf">get_config</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">base_dir</span><span class="p">:</span> <span class="n">Path</span> <span class="o">=</span> <span class="n">BASE_DIR</span><span class="o">.</span><span class="n">parent</span><span class="o">.</span><span class="n">parent</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ViteConfig</span><span class="p">:</span>
-</span><span data-line="432"><span class="w">        </span><span class="sd">"""Build ``ViteConfig`` with SPA mode and full TypeGen including AsyncAPI channels.</span>
-</span><span data-line="433">
-</span><span data-line="434"><span class="sd">        Returns:</span>
-</span><span data-line="435"><span class="sd">            Configured ``ViteConfig`` instance.</span>
-</span><span data-line="436"><span class="sd">        """</span>
-</span><span data-line="437">        <span class="n">js_home</span> <span class="o">=</span> <span class="n">base_dir</span> <span class="o">/</span> <span class="s2">"js"</span> <span class="o">/</span> <span class="s2">"web"</span>
-</span><span data-line="438">        <span class="k">return</span> <span class="n">ViteConfig</span><span class="p">(</span>
-</span><span data-line="439">            <span class="n">mode</span><span class="o">=</span><span class="s2">"spa"</span><span class="p">,</span>
-</span><span data-line="440">            <span class="n">dev_mode</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">DEV_MODE</span><span class="p">,</span>
-</span><span data-line="441">            <span class="n">runtime</span><span class="o">=</span><span class="n">RuntimeConfig</span><span class="p">(</span><span class="n">executor</span><span class="o">=</span><span class="s2">"bun"</span><span class="p">,</span> <span class="n">trusted_proxies</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">TRUSTED_PROXIES</span><span class="p">),</span>
-</span><span data-line="442">            <span class="n">paths</span><span class="o">=</span><span class="n">PathConfig</span><span class="p">(</span>
-</span><span data-line="443">                <span class="n">root</span><span class="o">=</span><span class="n">js_home</span><span class="p">,</span>
-</span><span data-line="444">                <span class="n">bundle_dir</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">BUNDLE_DIR</span><span class="p">,</span>
-</span><span data-line="445">                <span class="n">asset_url</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">ASSET_URL</span><span class="p">,</span>
-</span><span data-line="446">            <span class="p">),</span>
-</span><span data-line="447">            <span class="n">types</span><span class="o">=</span><span class="n">TypeGenConfig</span><span class="p">(</span>
-</span><span data-line="448">                <span class="n">output</span><span class="o">=</span><span class="n">Path</span><span class="p">(</span><span class="s2">"src/lib/generated"</span><span class="p">),</span>
-</span><span data-line="449">                <span class="n">generate_sdk</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
-</span><span data-line="450">                <span class="n">generate_routes</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
-</span><span data-line="451">                <span class="n">generate_schemas</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
-</span><span data-line="452">                <span class="n">generate_channels</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
-</span><span data-line="453">            <span class="p">),</span>
-</span><span data-line="454">        <span class="p">)</span></div>
+</span><span data-line="430">    <span class="k">def</span><span class="w"> </span><span class="nf">get_config</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">base_dir</span><span class="p">:</span> <span class="n">Path</span> <span class="o">=</span> <span class="n">BASE_DIR</span><span class="o">.</span><span class="n">parent</span><span class="o">.</span><span class="n">parent</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ViteConfig</span><span class="p">:</span>
+</span><span data-line="431"><span class="w">        </span><span class="sd">"""Build ``ViteConfig`` with SPA mode and full TypeGen including AsyncAPI channels.</span>
+</span><span data-line="432">
+</span><span data-line="433"><span class="sd">        Returns:</span>
+</span><span data-line="434"><span class="sd">            Configured ``ViteConfig`` instance.</span>
+</span><span data-line="435"><span class="sd">        """</span>
+</span><span data-line="436">        <span class="n">js_home</span> <span class="o">=</span> <span class="n">base_dir</span> <span class="o">/</span> <span class="s2">"js"</span> <span class="o">/</span> <span class="s2">"web"</span>
+</span><span data-line="437">        <span class="k">return</span> <span class="n">ViteConfig</span><span class="p">(</span>
+</span><span data-line="438">            <span class="n">mode</span><span class="o">=</span><span class="s2">"spa"</span><span class="p">,</span>
+</span><span data-line="439">            <span class="n">dev_mode</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">DEV_MODE</span><span class="p">,</span>
+</span><span data-line="440">            <span class="n">runtime</span><span class="o">=</span><span class="n">RuntimeConfig</span><span class="p">(</span><span class="n">executor</span><span class="o">=</span><span class="s2">"bun"</span><span class="p">,</span> <span class="n">trusted_proxies</span><span class="o">=</span><span class="kc">None</span><span class="p">),</span>
+</span><span data-line="441">            <span class="n">paths</span><span class="o">=</span><span class="n">PathConfig</span><span class="p">(</span>
+</span><span data-line="442">                <span class="n">root</span><span class="o">=</span><span class="n">js_home</span><span class="p">,</span>
+</span><span data-line="443">                <span class="n">bundle_dir</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">BUNDLE_DIR</span><span class="p">,</span>
+</span><span data-line="444">                <span class="n">asset_url</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">ASSET_URL</span><span class="p">,</span>
+</span><span data-line="445">            <span class="p">),</span>
+</span><span data-line="446">            <span class="n">types</span><span class="o">=</span><span class="n">TypeGenConfig</span><span class="p">(</span>
+</span><span data-line="447">                <span class="n">output</span><span class="o">=</span><span class="n">Path</span><span class="p">(</span><span class="s2">"src/lib/generated"</span><span class="p">),</span>
+</span><span data-line="448">                <span class="n">generate_sdk</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+</span><span data-line="449">                <span class="n">generate_routes</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+</span><span data-line="450">                <span class="n">generate_schemas</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+</span><span data-line="451">                <span class="n">generate_channels</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+</span><span data-line="452">            <span class="p">),</span>
+</span><span data-line="453">        <span class="p">)</span></div>
 </div>
 
+</span><span data-line="454">
 </span><span data-line="455">
-</span><span data-line="456">
+</span><span data-line="456"><span class="n">PRIVATE_PROXY_NETWORKS</span><span class="p">:</span> <span class="n">Final</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]]</span> <span class="o">=</span> <span class="p">(</span>
+</span><span data-line="457">    <span class="s2">"127.0.0.0/8"</span><span class="p">,</span>
+</span><span data-line="458">    <span class="s2">"10.0.0.0/8"</span><span class="p">,</span>  <span class="c1"># NOSONAR - RFC 1918 private range</span>
+</span><span data-line="459">    <span class="s2">"172.16.0.0/12"</span><span class="p">,</span>  <span class="c1"># NOSONAR - RFC 1918 private range</span>
+</span><span data-line="460">    <span class="s2">"192.168.0.0/16"</span><span class="p">,</span>  <span class="c1"># NOSONAR - RFC 1918 private range</span>
+</span><span data-line="461">    <span class="s2">"100.64.0.0/10"</span><span class="p">,</span>  <span class="c1"># NOSONAR - RFC 6598 shared address space</span>
+</span><span data-line="462">    <span class="s2">"169.254.0.0/16"</span><span class="p">,</span>  <span class="c1"># NOSONAR - RFC 3927 link-local range</span>
+</span><span data-line="463">    <span class="s2">"::1/128"</span><span class="p">,</span>
+</span><span data-line="464">    <span class="s2">"fc00::/7"</span><span class="p">,</span>
+</span><span data-line="465">    <span class="s2">"fe80::/10"</span><span class="p">,</span>
+</span><span data-line="466"><span class="p">)</span>
+</span><span data-line="467">
+</span><span data-line="468">
 <div class="viewcode-block" id="ServerSettings">
 <a class="viewcode-back" href="../../../api/lib/settings.html#app.lib.settings.ServerSettings">[docs]</a>
-</span><span data-line="457"><span class="nd">@dataclass</span>
-</span><span data-line="458"><span class="k">class</span><span class="w"> </span><span class="nc">ServerSettings</span><span class="p">:</span>
-</span><span data-line="459"><span class="w">    </span><span class="sd">"""ASGI server and proxy header configuration."""</span>
-</span><span data-line="460">
-</span><span data-line="461">    <span class="n">APP_LOC</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"app.server.asgi:create_app"</span>
-</span><span data-line="462">    <span class="n">HOST</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="n">get_env</span><span class="p">(</span><span class="s2">"LITESTAR_HOST"</span><span class="p">,</span> <span class="s2">"0.0.0.0"</span><span class="p">))</span>  <span class="c1"># noqa: S104</span>
-</span><span data-line="463">    <span class="n">PORT</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="n">get_env</span><span class="p">(</span><span class="s2">"LITESTAR_PORT"</span><span class="p">,</span> <span class="mi">8000</span><span class="p">))</span>
-</span><span data-line="464">    <span class="n">KEEPALIVE</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="n">get_env</span><span class="p">(</span><span class="s2">"LITESTAR_KEEPALIVE"</span><span class="p">,</span> <span class="mi">65</span><span class="p">))</span>
-</span><span data-line="465">    <span class="n">RELOAD</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="n">get_env</span><span class="p">(</span><span class="s2">"LITESTAR_RELOAD"</span><span class="p">,</span> <span class="kc">False</span><span class="p">))</span>
-</span><span data-line="466">    <span class="n">RELOAD_DIRS</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="n">get_env</span><span class="p">(</span><span class="s2">"LITESTAR_RELOAD_DIRS"</span><span class="p">,</span> <span class="p">[</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">BASE_DIR</span><span class="si">}</span><span class="s2">"</span><span class="p">]))</span>
-</span><span data-line="467">    <span class="n">LITESTAR_TRUSTED_PROXIES</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="n">get_env</span><span class="p">(</span><span class="s2">"LITESTAR_TRUSTED_PROXIES"</span><span class="p">,</span> <span class="p">[],</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]))</span></div>
+</span><span data-line="469"><span class="nd">@dataclass</span>
+</span><span data-line="470"><span class="k">class</span><span class="w"> </span><span class="nc">ServerSettings</span><span class="p">:</span>
+</span><span data-line="471"><span class="w">    </span><span class="sd">"""ASGI server and proxy header configuration."""</span>
+</span><span data-line="472">
+</span><span data-line="473">    <span class="n">APP_LOC</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"app.server.asgi:create_app"</span>
+</span><span data-line="474">    <span class="n">HOST</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="n">get_env</span><span class="p">(</span><span class="s2">"LITESTAR_HOST"</span><span class="p">,</span> <span class="s2">"0.0.0.0"</span><span class="p">))</span>  <span class="c1"># noqa: S104</span>
+</span><span data-line="475">    <span class="n">PORT</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="n">get_env</span><span class="p">(</span><span class="s2">"LITESTAR_PORT"</span><span class="p">,</span> <span class="mi">8000</span><span class="p">))</span>
+</span><span data-line="476">    <span class="n">KEEPALIVE</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="n">get_env</span><span class="p">(</span><span class="s2">"LITESTAR_KEEPALIVE"</span><span class="p">,</span> <span class="mi">65</span><span class="p">))</span>
+</span><span data-line="477">    <span class="n">RELOAD</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="n">get_env</span><span class="p">(</span><span class="s2">"LITESTAR_RELOAD"</span><span class="p">,</span> <span class="kc">False</span><span class="p">))</span>
+</span><span data-line="478">    <span class="n">RELOAD_DIRS</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="n">get_env</span><span class="p">(</span><span class="s2">"LITESTAR_RELOAD_DIRS"</span><span class="p">,</span> <span class="p">[</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">BASE_DIR</span><span class="si">}</span><span class="s2">"</span><span class="p">]))</span>
+</span><span data-line="479">    <span class="n">LITESTAR_TRUSTED_PROXIES</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="n">get_env</span><span class="p">(</span><span class="s2">"LITESTAR_TRUSTED_PROXIES"</span><span class="p">,</span> <span class="p">[],</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]))</span>
+</span><span data-line="480">
+<div class="viewcode-block" id="ServerSettings.trusted_proxy_networks">
+<a class="viewcode-back" href="../../../api/lib/settings.html#app.lib.settings.ServerSettings.trusted_proxy_networks">[docs]</a>
+</span><span data-line="481">    <span class="k">def</span><span class="w"> </span><span class="nf">trusted_proxy_networks</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+</span><span data-line="482"><span class="w">        </span><span class="sd">"""Return the proxy addresses whose forwarding headers are trusted.</span>
+</span><span data-line="483">
+</span><span data-line="484"><span class="sd">        ``*`` expands to loopback, private, shared, and link-local networks rather than every</span>
+</span><span data-line="485"><span class="sd">        address, so a client cannot choose its own address by sending ``X-Forwarded-For``.</span>
+</span><span data-line="486">
+</span><span data-line="487"><span class="sd">        Returns:</span>
+</span><span data-line="488"><span class="sd">            Deduplicated proxy addresses and CIDR networks.</span>
+</span><span data-line="489"><span class="sd">        """</span>
+</span><span data-line="490">        <span class="n">networks</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
+</span><span data-line="491">        <span class="k">for</span> <span class="n">entry</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">LITESTAR_TRUSTED_PROXIES</span><span class="p">:</span>
+</span><span data-line="492">            <span class="n">candidates</span> <span class="o">=</span> <span class="n">PRIVATE_PROXY_NETWORKS</span> <span class="k">if</span> <span class="n">entry</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span> <span class="o">==</span> <span class="s2">"*"</span> <span class="k">else</span> <span class="p">(</span><span class="n">entry</span><span class="o">.</span><span class="n">strip</span><span class="p">(),)</span>
+</span><span data-line="493">            <span class="n">networks</span><span class="o">.</span><span class="n">extend</span><span class="p">(</span><span class="n">network</span> <span class="k">for</span> <span class="n">network</span> <span class="ow">in</span> <span class="n">candidates</span> <span class="k">if</span> <span class="n">network</span> <span class="ow">and</span> <span class="n">network</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">networks</span><span class="p">)</span>
+</span><span data-line="494">        <span class="k">return</span> <span class="n">networks</span></div>
+</div>
 
-</span><span data-line="468">
-</span><span data-line="469">
+</span><span data-line="495">
+</span><span data-line="496">
 <div class="viewcode-block" id="EmailSettings">
 <a class="viewcode-back" href="../../../api/lib/settings.html#app.lib.settings.EmailSettings">[docs]</a>
-</span><span data-line="470"><span class="nd">@dataclass</span>
-</span><span data-line="471"><span class="k">class</span><span class="w"> </span><span class="nc">EmailSettings</span><span class="p">:</span>
-</span><span data-line="472"><span class="w">    </span><span class="sd">"""Transactional email backend configuration."""</span>
-</span><span data-line="473">
-</span><span data-line="474">    <span class="n">BACKEND</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="n">get_env</span><span class="p">(</span><span class="s2">"EMAIL_BACKEND"</span><span class="p">,</span> <span class="s2">"console"</span><span class="p">))</span>
-</span><span data-line="475">    <span class="n">FROM_EMAIL</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="n">get_env</span><span class="p">(</span><span class="s2">"EMAIL_FROM_ADDRESS"</span><span class="p">,</span> <span class="s2">"noreply@localhost"</span><span class="p">))</span>
-</span><span data-line="476">    <span class="n">FROM_NAME</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="n">get_env</span><span class="p">(</span><span class="s2">"EMAIL_FROM_NAME"</span><span class="p">,</span> <span class="s2">"Litestar App"</span><span class="p">))</span>
-</span><span data-line="477">    <span class="n">SMTP_HOST</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="n">get_env</span><span class="p">(</span><span class="s2">"EMAIL_SMTP_HOST"</span><span class="p">,</span> <span class="s2">"localhost"</span><span class="p">))</span>
-</span><span data-line="478">    <span class="n">SMTP_PORT</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="n">get_env</span><span class="p">(</span><span class="s2">"EMAIL_SMTP_PORT"</span><span class="p">,</span> <span class="mi">587</span><span class="p">,</span> <span class="nb">int</span><span class="p">))</span>
-</span><span data-line="479">    <span class="n">SMTP_USER</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="n">get_env</span><span class="p">(</span><span class="s2">"EMAIL_SMTP_USER"</span><span class="p">,</span> <span class="s2">""</span><span class="p">))</span>
-</span><span data-line="480">    <span class="n">SMTP_PASSWORD</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="n">get_env</span><span class="p">(</span><span class="s2">"EMAIL_SMTP_PASSWORD"</span><span class="p">,</span> <span class="s2">""</span><span class="p">))</span>
-</span><span data-line="481">    <span class="n">USE_TLS</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="n">get_env</span><span class="p">(</span><span class="s2">"EMAIL_USE_TLS"</span><span class="p">,</span> <span class="kc">True</span><span class="p">))</span>
-</span><span data-line="482">    <span class="n">USE_SSL</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="n">get_env</span><span class="p">(</span><span class="s2">"EMAIL_USE_SSL"</span><span class="p">,</span> <span class="kc">False</span><span class="p">))</span>
-</span><span data-line="483">    <span class="n">TIMEOUT</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="n">get_env</span><span class="p">(</span><span class="s2">"EMAIL_TIMEOUT"</span><span class="p">,</span> <span class="mi">30</span><span class="p">,</span> <span class="nb">int</span><span class="p">))</span>
-</span><span data-line="484">    <span class="n">RESEND_API_KEY</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="n">get_env</span><span class="p">(</span><span class="s2">"RESEND_API_KEY"</span><span class="p">,</span> <span class="s2">""</span><span class="p">))</span>
-</span><span data-line="485">
+</span><span data-line="497"><span class="nd">@dataclass</span>
+</span><span data-line="498"><span class="k">class</span><span class="w"> </span><span class="nc">EmailSettings</span><span class="p">:</span>
+</span><span data-line="499"><span class="w">    </span><span class="sd">"""Transactional email backend configuration."""</span>
+</span><span data-line="500">
+</span><span data-line="501">    <span class="n">BACKEND</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="n">get_env</span><span class="p">(</span><span class="s2">"EMAIL_BACKEND"</span><span class="p">,</span> <span class="s2">"console"</span><span class="p">))</span>
+</span><span data-line="502">    <span class="n">FROM_EMAIL</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="n">get_env</span><span class="p">(</span><span class="s2">"EMAIL_FROM_ADDRESS"</span><span class="p">,</span> <span class="s2">"noreply@localhost"</span><span class="p">))</span>
+</span><span data-line="503">    <span class="n">FROM_NAME</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="n">get_env</span><span class="p">(</span><span class="s2">"EMAIL_FROM_NAME"</span><span class="p">,</span> <span class="s2">"Litestar App"</span><span class="p">))</span>
+</span><span data-line="504">    <span class="n">SMTP_HOST</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="n">get_env</span><span class="p">(</span><span class="s2">"EMAIL_SMTP_HOST"</span><span class="p">,</span> <span class="s2">"localhost"</span><span class="p">))</span>
+</span><span data-line="505">    <span class="n">SMTP_PORT</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="n">get_env</span><span class="p">(</span><span class="s2">"EMAIL_SMTP_PORT"</span><span class="p">,</span> <span class="mi">587</span><span class="p">,</span> <span class="nb">int</span><span class="p">))</span>
+</span><span data-line="506">    <span class="n">SMTP_USER</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="n">get_env</span><span class="p">(</span><span class="s2">"EMAIL_SMTP_USER"</span><span class="p">,</span> <span class="s2">""</span><span class="p">))</span>
+</span><span data-line="507">    <span class="n">SMTP_PASSWORD</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="n">get_env</span><span class="p">(</span><span class="s2">"EMAIL_SMTP_PASSWORD"</span><span class="p">,</span> <span class="s2">""</span><span class="p">))</span>
+</span><span data-line="508">    <span class="n">USE_TLS</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="n">get_env</span><span class="p">(</span><span class="s2">"EMAIL_USE_TLS"</span><span class="p">,</span> <span class="kc">True</span><span class="p">))</span>
+</span><span data-line="509">    <span class="n">USE_SSL</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="n">get_env</span><span class="p">(</span><span class="s2">"EMAIL_USE_SSL"</span><span class="p">,</span> <span class="kc">False</span><span class="p">))</span>
+</span><span data-line="510">    <span class="n">TIMEOUT</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="n">get_env</span><span class="p">(</span><span class="s2">"EMAIL_TIMEOUT"</span><span class="p">,</span> <span class="mi">30</span><span class="p">,</span> <span class="nb">int</span><span class="p">))</span>
+</span><span data-line="511">    <span class="n">RESEND_API_KEY</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="n">get_env</span><span class="p">(</span><span class="s2">"RESEND_API_KEY"</span><span class="p">,</span> <span class="s2">""</span><span class="p">))</span>
+</span><span data-line="512">
 <div class="viewcode-block" id="EmailSettings.get_config">
 <a class="viewcode-back" href="../../../api/lib/settings.html#app.lib.settings.EmailSettings.get_config">[docs]</a>
-</span><span data-line="486">    <span class="k">def</span><span class="w"> </span><span class="nf">get_config</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">EmailConfig</span><span class="p">:</span>
-</span><span data-line="487"><span class="w">        </span><span class="sd">"""Build ``EmailConfig`` for ``litestar-email``.</span>
-</span><span data-line="488">
-</span><span data-line="489"><span class="sd">        Returns:</span>
-</span><span data-line="490"><span class="sd">            Configured ``EmailConfig`` instance.</span>
-</span><span data-line="491"><span class="sd">        """</span>
-</span><span data-line="492">        <span class="n">backend</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">SMTPConfig</span> <span class="o">|</span> <span class="n">ResendConfig</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">BACKEND</span>
-</span><span data-line="493">        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">BACKEND</span> <span class="o">==</span> <span class="s2">"smtp"</span><span class="p">:</span>
-</span><span data-line="494">            <span class="n">backend</span> <span class="o">=</span> <span class="n">SMTPConfig</span><span class="p">(</span>
-</span><span data-line="495">                <span class="n">host</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">SMTP_HOST</span><span class="p">,</span>
-</span><span data-line="496">                <span class="n">port</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">SMTP_PORT</span><span class="p">,</span>
-</span><span data-line="497">                <span class="n">username</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">SMTP_USER</span><span class="p">,</span>
-</span><span data-line="498">                <span class="n">password</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">SMTP_PASSWORD</span><span class="p">,</span>
-</span><span data-line="499">                <span class="n">use_tls</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">USE_TLS</span><span class="p">,</span>
-</span><span data-line="500">                <span class="n">use_ssl</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">USE_SSL</span><span class="p">,</span>
-</span><span data-line="501">                <span class="n">timeout</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">TIMEOUT</span><span class="p">,</span>
-</span><span data-line="502">            <span class="p">)</span>
-</span><span data-line="503">        <span class="k">elif</span> <span class="bp">self</span><span class="o">.</span><span class="n">BACKEND</span> <span class="o">==</span> <span class="s2">"resend"</span><span class="p">:</span>
-</span><span data-line="504">            <span class="n">backend</span> <span class="o">=</span> <span class="n">ResendConfig</span><span class="p">(</span><span class="n">api_key</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">RESEND_API_KEY</span><span class="p">)</span>
-</span><span data-line="505">        <span class="k">return</span> <span class="n">EmailConfig</span><span class="p">(</span>
-</span><span data-line="506">            <span class="n">backend</span><span class="o">=</span><span class="n">backend</span><span class="p">,</span>
-</span><span data-line="507">            <span class="n">from_email</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">FROM_EMAIL</span><span class="p">,</span>
-</span><span data-line="508">            <span class="n">from_name</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">FROM_NAME</span><span class="p">,</span>
-</span><span data-line="509">        <span class="p">)</span></div>
+</span><span data-line="513">    <span class="k">def</span><span class="w"> </span><span class="nf">get_config</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">EmailConfig</span><span class="p">:</span>
+</span><span data-line="514"><span class="w">        </span><span class="sd">"""Build ``EmailConfig`` for ``litestar-email``.</span>
+</span><span data-line="515">
+</span><span data-line="516"><span class="sd">        Returns:</span>
+</span><span data-line="517"><span class="sd">            Configured ``EmailConfig`` instance.</span>
+</span><span data-line="518"><span class="sd">        """</span>
+</span><span data-line="519">        <span class="n">backend</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">SMTPConfig</span> <span class="o">|</span> <span class="n">ResendConfig</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">BACKEND</span>
+</span><span data-line="520">        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">BACKEND</span> <span class="o">==</span> <span class="s2">"smtp"</span><span class="p">:</span>
+</span><span data-line="521">            <span class="n">backend</span> <span class="o">=</span> <span class="n">SMTPConfig</span><span class="p">(</span>
+</span><span data-line="522">                <span class="n">host</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">SMTP_HOST</span><span class="p">,</span>
+</span><span data-line="523">                <span class="n">port</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">SMTP_PORT</span><span class="p">,</span>
+</span><span data-line="524">                <span class="n">username</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">SMTP_USER</span><span class="p">,</span>
+</span><span data-line="525">                <span class="n">password</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">SMTP_PASSWORD</span><span class="p">,</span>
+</span><span data-line="526">                <span class="n">use_tls</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">USE_TLS</span><span class="p">,</span>
+</span><span data-line="527">                <span class="n">use_ssl</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">USE_SSL</span><span class="p">,</span>
+</span><span data-line="528">                <span class="n">timeout</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">TIMEOUT</span><span class="p">,</span>
+</span><span data-line="529">            <span class="p">)</span>
+</span><span data-line="530">        <span class="k">elif</span> <span class="bp">self</span><span class="o">.</span><span class="n">BACKEND</span> <span class="o">==</span> <span class="s2">"resend"</span><span class="p">:</span>
+</span><span data-line="531">            <span class="n">backend</span> <span class="o">=</span> <span class="n">ResendConfig</span><span class="p">(</span><span class="n">api_key</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">RESEND_API_KEY</span><span class="p">)</span>
+</span><span data-line="532">        <span class="k">return</span> <span class="n">EmailConfig</span><span class="p">(</span>
+</span><span data-line="533">            <span class="n">backend</span><span class="o">=</span><span class="n">backend</span><span class="p">,</span>
+</span><span data-line="534">            <span class="n">from_email</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">FROM_EMAIL</span><span class="p">,</span>
+</span><span data-line="535">            <span class="n">from_name</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">FROM_NAME</span><span class="p">,</span>
+</span><span data-line="536">        <span class="p">)</span></div>
 </div>
 
-</span><span data-line="510">
-</span><span data-line="511">
+</span><span data-line="537">
+</span><span data-line="538">
+<div class="viewcode-block" id="StorageSettings">
+<a class="viewcode-back" href="../../../api/lib/settings.html#app.lib.settings.StorageSettings">[docs]</a>
+</span><span data-line="539"><span class="nd">@dataclass</span>
+</span><span data-line="540"><span class="k">class</span><span class="w"> </span><span class="nc">StorageSettings</span><span class="p">:</span>
+</span><span data-line="541"><span class="w">    </span><span class="sd">"""S3-compatible object storage for user uploads.</span>
+</span><span data-line="542">
+</span><span data-line="543"><span class="sd">    Storage stays off until the bucket, endpoint, and both keys are set; there are no built-in defaults</span>
+</span><span data-line="544"><span class="sd">    for any of them.</span>
+</span><span data-line="545"><span class="sd">    """</span>
+</span><span data-line="546">
+</span><span data-line="547">    <span class="n">S3_ENDPOINT</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="n">get_env</span><span class="p">(</span><span class="s2">"STORAGE_S3_ENDPOINT"</span><span class="p">,</span> <span class="s2">""</span><span class="p">))</span>
+</span><span data-line="548">    <span class="n">S3_ACCESS_KEY</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="n">get_env</span><span class="p">(</span><span class="s2">"STORAGE_S3_ACCESS_KEY"</span><span class="p">,</span> <span class="s2">""</span><span class="p">))</span>
+</span><span data-line="549">    <span class="n">S3_SECRET_KEY</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="n">get_env</span><span class="p">(</span><span class="s2">"STORAGE_S3_SECRET_KEY"</span><span class="p">,</span> <span class="s2">""</span><span class="p">),</span> <span class="nb">repr</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+</span><span data-line="550">    <span class="n">S3_BUCKET</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="n">get_env</span><span class="p">(</span><span class="s2">"STORAGE_S3_BUCKET"</span><span class="p">,</span> <span class="s2">""</span><span class="p">))</span>
+</span><span data-line="551">    <span class="n">S3_REGION</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="n">get_env</span><span class="p">(</span><span class="s2">"STORAGE_S3_REGION"</span><span class="p">,</span> <span class="s2">"auto"</span><span class="p">))</span>
+</span><span data-line="552">    <span class="n">S3_ALLOW_HTTP</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="n">get_env</span><span class="p">(</span><span class="s2">"STORAGE_S3_ALLOW_HTTP"</span><span class="p">,</span> <span class="kc">False</span><span class="p">))</span>
+</span><span data-line="553">    <span class="n">S3_VIRTUAL_HOSTED_STYLE</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="n">get_env</span><span class="p">(</span><span class="s2">"STORAGE_S3_VIRTUAL_HOSTED_STYLE"</span><span class="p">,</span> <span class="kc">False</span><span class="p">))</span>
+</span><span data-line="554">
+</span><span data-line="555">    <span class="nd">@property</span>
+</span><span data-line="556">    <span class="k">def</span><span class="w"> </span><span class="nf">is_configured</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+</span><span data-line="557"><span class="w">        </span><span class="sd">"""Whether the bucket, endpoint, access key, and secret key are all set."""</span>
+</span><span data-line="558">        <span class="k">return</span> <span class="nb">all</span><span class="p">((</span><span class="bp">self</span><span class="o">.</span><span class="n">S3_BUCKET</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">S3_ENDPOINT</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">S3_ACCESS_KEY</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">S3_SECRET_KEY</span><span class="p">))</span></div>
+
+</span><span data-line="559">
+</span><span data-line="560">
 <div class="viewcode-block" id="AppSettings">
 <a class="viewcode-back" href="../../../api/lib/settings.html#app.lib.settings.AppSettings">[docs]</a>
-</span><span data-line="512"><span class="nd">@dataclass</span>
-</span><span data-line="513"><span class="k">class</span><span class="w"> </span><span class="nc">AppSettings</span><span class="p">:</span>
-</span><span data-line="514"><span class="w">    </span><span class="sd">"""General application metadata, CORS, OAuth, and secret key configuration."""</span>
-</span><span data-line="515">
-</span><span data-line="516">    <span class="n">NAME</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="k">lambda</span><span class="p">:</span> <span class="s2">"Litestar Fullstack Template"</span><span class="p">)</span>
-</span><span data-line="517">    <span class="n">VERSION</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default</span><span class="o">=</span><span class="sa">f</span><span class="s2">"v</span><span class="si">{</span><span class="n">current_version</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-</span><span data-line="518">    <span class="n">CONTACT_NAME</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default</span><span class="o">=</span><span class="s2">"Admin"</span><span class="p">)</span>
-</span><span data-line="519">    <span class="n">CONTACT_EMAIL</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default</span><span class="o">=</span><span class="s2">"admin@localhost"</span><span class="p">)</span>
-</span><span data-line="520">    <span class="n">URL</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="n">get_env</span><span class="p">(</span><span class="s2">"APP_URL"</span><span class="p">,</span> <span class="s2">"http://localhost:8000"</span><span class="p">))</span>
-</span><span data-line="521">    <span class="n">DEBUG</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="n">get_env</span><span class="p">(</span><span class="s2">"LITESTAR_DEBUG"</span><span class="p">,</span> <span class="kc">False</span><span class="p">))</span>
-</span><span data-line="522">    <span class="n">SECRET_KEY</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span>
-</span><span data-line="523">        <span class="n">default_factory</span><span class="o">=</span><span class="n">get_env</span><span class="p">(</span><span class="s2">"SECRET_KEY"</span><span class="p">,</span> <span class="n">binascii</span><span class="o">.</span><span class="n">hexlify</span><span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">urandom</span><span class="p">(</span><span class="mi">32</span><span class="p">))</span><span class="o">.</span><span class="n">decode</span><span class="p">(</span><span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">)),</span>
-</span><span data-line="524">    <span class="p">)</span>
-</span><span data-line="525">    <span class="n">ALLOWED_CORS_ORIGINS</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="n">get_env</span><span class="p">(</span><span class="s2">"ALLOWED_CORS_ORIGINS"</span><span class="p">,</span> <span class="p">[</span><span class="s2">"*"</span><span class="p">],</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]))</span>
-</span><span data-line="526">    <span class="n">COOKIE_SECURE</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="n">get_env</span><span class="p">(</span><span class="s2">"COOKIE_SECURE"</span><span class="p">,</span> <span class="kc">False</span><span class="p">))</span>
-</span><span data-line="527">    <span class="n">STATIC_DIR</span><span class="p">:</span> <span class="n">Path</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="n">get_env</span><span class="p">(</span><span class="s2">"STATIC_DIR"</span><span class="p">,</span> <span class="n">STATIC_DIR</span><span class="p">))</span>
-</span><span data-line="528">    <span class="n">STATIC_URL</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="n">get_env</span><span class="p">(</span><span class="s2">"STATIC_URL"</span><span class="p">,</span> <span class="s2">"/static/web/"</span><span class="p">))</span>
-</span><span data-line="529">    <span class="n">BASE_URL</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
-</span><span data-line="530">    <span class="n">DEV_MODE</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="n">get_env</span><span class="p">(</span><span class="s2">"VITE_DEV_MODE"</span><span class="p">,</span> <span class="kc">False</span><span class="p">))</span>
-</span><span data-line="531">    <span class="n">ENABLE_INSTRUMENTATION</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span>
-</span><span data-line="532">    <span class="n">GITHUB_OAUTH2_CLIENT_ID</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="n">get_env</span><span class="p">(</span><span class="s2">"GITHUB_OAUTH2_CLIENT_ID"</span><span class="p">,</span> <span class="s2">""</span><span class="p">))</span>
-</span><span data-line="533">    <span class="n">GITHUB_OAUTH2_CLIENT_SECRET</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="n">get_env</span><span class="p">(</span><span class="s2">"GITHUB_OAUTH2_CLIENT_SECRET"</span><span class="p">,</span> <span class="s2">""</span><span class="p">))</span>
-</span><span data-line="534">    <span class="n">ENV_SECRETS</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="n">get_env</span><span class="p">(</span><span class="s2">"ENV_SECRETS"</span><span class="p">,</span> <span class="s2">"runtime-secrets"</span><span class="p">))</span>
-</span><span data-line="535">
-</span><span data-line="536">    <span class="nd">@property</span>
-</span><span data-line="537">    <span class="k">def</span><span class="w"> </span><span class="nf">github_oauth_enabled</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-</span><span data-line="538"><span class="w">        </span><span class="sd">"""Whether GitHub OAuth credentials are configured."""</span>
-</span><span data-line="539">        <span class="k">return</span> <span class="nb">bool</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">GITHUB_OAUTH2_CLIENT_ID</span> <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">GITHUB_OAUTH2_CLIENT_SECRET</span><span class="p">)</span>
-</span><span data-line="540">
-</span><span data-line="541">    <span class="nd">@property</span>
-</span><span data-line="542">    <span class="k">def</span><span class="w"> </span><span class="nf">slug</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-</span><span data-line="543"><span class="w">        </span><span class="sd">"""Slugified form of the application name."""</span>
-</span><span data-line="544">        <span class="k">return</span> <span class="n">slugify</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">NAME</span><span class="p">)</span>
-</span><span data-line="545">
+</span><span data-line="561"><span class="nd">@dataclass</span>
+</span><span data-line="562"><span class="k">class</span><span class="w"> </span><span class="nc">AppSettings</span><span class="p">:</span>
+</span><span data-line="563"><span class="w">    </span><span class="sd">"""General application metadata, CORS, OAuth, and secret key configuration."""</span>
+</span><span data-line="564">
+</span><span data-line="565">    <span class="n">NAME</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="k">lambda</span><span class="p">:</span> <span class="s2">"Litestar Fullstack Template"</span><span class="p">)</span>
+</span><span data-line="566">    <span class="n">VERSION</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default</span><span class="o">=</span><span class="sa">f</span><span class="s2">"v</span><span class="si">{</span><span class="n">current_version</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+</span><span data-line="567">    <span class="n">CONTACT_NAME</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default</span><span class="o">=</span><span class="s2">"Admin"</span><span class="p">)</span>
+</span><span data-line="568">    <span class="n">CONTACT_EMAIL</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default</span><span class="o">=</span><span class="s2">"admin@localhost"</span><span class="p">)</span>
+</span><span data-line="569">    <span class="n">URL</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="n">get_env</span><span class="p">(</span><span class="s2">"APP_URL"</span><span class="p">,</span> <span class="s2">"http://localhost:8000"</span><span class="p">))</span>
+</span><span data-line="570">    <span class="n">DEBUG</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="n">get_env</span><span class="p">(</span><span class="s2">"LITESTAR_DEBUG"</span><span class="p">,</span> <span class="kc">False</span><span class="p">))</span>
+</span><span data-line="571">    <span class="n">SECRET_KEY</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span>
+</span><span data-line="572">        <span class="n">default_factory</span><span class="o">=</span><span class="n">get_env</span><span class="p">(</span><span class="s2">"SECRET_KEY"</span><span class="p">,</span> <span class="n">binascii</span><span class="o">.</span><span class="n">hexlify</span><span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">urandom</span><span class="p">(</span><span class="mi">32</span><span class="p">))</span><span class="o">.</span><span class="n">decode</span><span class="p">(</span><span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">)),</span>
+</span><span data-line="573">    <span class="p">)</span>
+</span><span data-line="574">    <span class="n">ALLOWED_CORS_ORIGINS</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="n">get_env</span><span class="p">(</span><span class="s2">"ALLOWED_CORS_ORIGINS"</span><span class="p">,</span> <span class="p">[</span><span class="s2">"*"</span><span class="p">],</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]))</span>
+</span><span data-line="575">    <span class="n">COOKIE_SECURE</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="n">get_env</span><span class="p">(</span><span class="s2">"COOKIE_SECURE"</span><span class="p">,</span> <span class="kc">False</span><span class="p">))</span>
+</span><span data-line="576">    <span class="n">STATIC_DIR</span><span class="p">:</span> <span class="n">Path</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="n">get_env</span><span class="p">(</span><span class="s2">"STATIC_DIR"</span><span class="p">,</span> <span class="n">STATIC_DIR</span><span class="p">))</span>
+</span><span data-line="577">    <span class="n">STATIC_URL</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="n">get_env</span><span class="p">(</span><span class="s2">"STATIC_URL"</span><span class="p">,</span> <span class="s2">"/static/web/"</span><span class="p">))</span>
+</span><span data-line="578">    <span class="n">BASE_URL</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+</span><span data-line="579">    <span class="n">DEV_MODE</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="n">get_env</span><span class="p">(</span><span class="s2">"VITE_DEV_MODE"</span><span class="p">,</span> <span class="kc">False</span><span class="p">))</span>
+</span><span data-line="580">    <span class="n">ENABLE_INSTRUMENTATION</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span>
+</span><span data-line="581">    <span class="n">GITHUB_OAUTH2_CLIENT_ID</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="n">get_env</span><span class="p">(</span><span class="s2">"GITHUB_OAUTH2_CLIENT_ID"</span><span class="p">,</span> <span class="s2">""</span><span class="p">))</span>
+</span><span data-line="582">    <span class="n">GITHUB_OAUTH2_CLIENT_SECRET</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="n">get_env</span><span class="p">(</span><span class="s2">"GITHUB_OAUTH2_CLIENT_SECRET"</span><span class="p">,</span> <span class="s2">""</span><span class="p">))</span>
+</span><span data-line="583">    <span class="n">ENV_SECRETS</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="n">get_env</span><span class="p">(</span><span class="s2">"ENV_SECRETS"</span><span class="p">,</span> <span class="s2">"runtime-secrets"</span><span class="p">))</span>
+</span><span data-line="584">
+</span><span data-line="585">    <span class="nd">@property</span>
+</span><span data-line="586">    <span class="k">def</span><span class="w"> </span><span class="nf">github_oauth_enabled</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+</span><span data-line="587"><span class="w">        </span><span class="sd">"""Whether GitHub OAuth credentials are configured."""</span>
+</span><span data-line="588">        <span class="k">return</span> <span class="nb">bool</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">GITHUB_OAUTH2_CLIENT_ID</span> <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">GITHUB_OAUTH2_CLIENT_SECRET</span><span class="p">)</span>
+</span><span data-line="589">
+</span><span data-line="590">    <span class="nd">@property</span>
+</span><span data-line="591">    <span class="k">def</span><span class="w"> </span><span class="nf">slug</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span data-line="592"><span class="w">        </span><span class="sd">"""Slugified form of the application name."""</span>
+</span><span data-line="593">        <span class="k">return</span> <span class="n">slugify</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">NAME</span><span class="p">)</span>
+</span><span data-line="594">
 <div class="viewcode-block" id="AppSettings.get_cors_config">
 <a class="viewcode-back" href="../../../api/lib/settings.html#app.lib.settings.AppSettings.get_cors_config">[docs]</a>
-</span><span data-line="546">    <span class="k">def</span><span class="w"> </span><span class="nf">get_cors_config</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">CORSConfig</span><span class="p">:</span>
-</span><span data-line="547"><span class="w">        </span><span class="sd">"""Return CORS configuration."""</span>
-</span><span data-line="548">        <span class="k">return</span> <span class="n">CORSConfig</span><span class="p">(</span><span class="n">allow_origins</span><span class="o">=</span><span class="n">cast</span><span class="p">(</span><span class="s2">"list[str]"</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">ALLOWED_CORS_ORIGINS</span><span class="p">),</span> <span class="n">allow_credentials</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span></div>
+</span><span data-line="595">    <span class="k">def</span><span class="w"> </span><span class="nf">get_cors_config</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">CORSConfig</span><span class="p">:</span>
+</span><span data-line="596"><span class="w">        </span><span class="sd">"""Return CORS configuration."""</span>
+</span><span data-line="597">        <span class="k">return</span> <span class="n">CORSConfig</span><span class="p">(</span><span class="n">allow_origins</span><span class="o">=</span><span class="n">cast</span><span class="p">(</span><span class="s2">"list[str]"</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">ALLOWED_CORS_ORIGINS</span><span class="p">),</span> <span class="n">allow_credentials</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span></div>
 
-</span><span data-line="549">
-</span><span data-line="550">    <span class="k">def</span><span class="w"> </span><span class="nf">__post_init__</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="551">        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">ALLOWED_CORS_ORIGINS</span><span class="p">,</span> <span class="nb">str</span><span class="p">):</span>
-</span><span data-line="552">            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">ALLOWED_CORS_ORIGINS</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"["</span><span class="p">)</span> <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">ALLOWED_CORS_ORIGINS</span><span class="o">.</span><span class="n">endswith</span><span class="p">(</span><span class="s2">"]"</span><span class="p">):</span>
-</span><span data-line="553">                <span class="k">try</span><span class="p">:</span>
-</span><span data-line="554">                    <span class="bp">self</span><span class="o">.</span><span class="n">ALLOWED_CORS_ORIGINS</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">ALLOWED_CORS_ORIGINS</span><span class="p">)</span>  <span class="c1"># pyright: ignore[reportConstantRedefinition]</span>
-</span><span data-line="555">                <span class="k">except</span> <span class="p">(</span><span class="ne">SyntaxError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">):</span>
-</span><span data-line="556">                    <span class="n">msg</span> <span class="o">=</span> <span class="s2">"ALLOWED_CORS_ORIGINS is not a valid list representation."</span>
-</span><span data-line="557">                    <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="n">msg</span><span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="kc">None</span>
-</span><span data-line="558">            <span class="k">else</span><span class="p">:</span>
-</span><span data-line="559">                <span class="bp">self</span><span class="o">.</span><span class="n">ALLOWED_CORS_ORIGINS</span> <span class="o">=</span> <span class="p">[</span><span class="n">host</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span> <span class="k">for</span> <span class="n">host</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">ALLOWED_CORS_ORIGINS</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">","</span><span class="p">)]</span>  <span class="c1"># pyright: ignore[reportConstantRedefinition]</span></div>
+</span><span data-line="598">
+</span><span data-line="599">    <span class="k">def</span><span class="w"> </span><span class="nf">__post_init__</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="600">        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">ALLOWED_CORS_ORIGINS</span><span class="p">,</span> <span class="nb">str</span><span class="p">):</span>
+</span><span data-line="601">            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">ALLOWED_CORS_ORIGINS</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"["</span><span class="p">)</span> <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">ALLOWED_CORS_ORIGINS</span><span class="o">.</span><span class="n">endswith</span><span class="p">(</span><span class="s2">"]"</span><span class="p">):</span>
+</span><span data-line="602">                <span class="k">try</span><span class="p">:</span>
+</span><span data-line="603">                    <span class="bp">self</span><span class="o">.</span><span class="n">ALLOWED_CORS_ORIGINS</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">ALLOWED_CORS_ORIGINS</span><span class="p">)</span>  <span class="c1"># pyright: ignore[reportConstantRedefinition]</span>
+</span><span data-line="604">                <span class="k">except</span> <span class="p">(</span><span class="ne">SyntaxError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">):</span>
+</span><span data-line="605">                    <span class="n">msg</span> <span class="o">=</span> <span class="s2">"ALLOWED_CORS_ORIGINS is not a valid list representation."</span>
+</span><span data-line="606">                    <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="n">msg</span><span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="kc">None</span>
+</span><span data-line="607">            <span class="k">else</span><span class="p">:</span>
+</span><span data-line="608">                <span class="bp">self</span><span class="o">.</span><span class="n">ALLOWED_CORS_ORIGINS</span> <span class="o">=</span> <span class="p">[</span><span class="n">host</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span> <span class="k">for</span> <span class="n">host</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">ALLOWED_CORS_ORIGINS</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">","</span><span class="p">)]</span>  <span class="c1"># pyright: ignore[reportConstantRedefinition]</span></div>
 
-</span><span data-line="560">
-</span><span data-line="561">
+</span><span data-line="609">
+</span><span data-line="610">
 <div class="viewcode-block" id="LogSettings">
 <a class="viewcode-back" href="../../../api/lib/settings.html#app.lib.settings.LogSettings">[docs]</a>
-</span><span data-line="562"><span class="nd">@dataclass</span>
-</span><span data-line="563"><span class="k">class</span><span class="w"> </span><span class="nc">LogSettings</span><span class="p">:</span>
-</span><span data-line="564"><span class="w">    </span><span class="sd">"""Structured logging configuration."""</span>
-</span><span data-line="565">
-</span><span data-line="566">    <span class="n">EXCLUDE_PATHS</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="sa">r</span><span class="s2">"\A(?!x)x"</span>
-</span><span data-line="567">    <span class="n">INCLUDE_COMPRESSED_BODY</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span>
-</span><span data-line="568">    <span class="n">LEVEL</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="n">get_env</span><span class="p">(</span><span class="s2">"LOG_LEVEL"</span><span class="p">,</span> <span class="mi">30</span><span class="p">))</span>
-</span><span data-line="569">    <span class="n">OBFUSCATE_COOKIES</span><span class="p">:</span> <span class="nb">set</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span>
-</span><span data-line="570">        <span class="n">default_factory</span><span class="o">=</span><span class="k">lambda</span><span class="p">:</span> <span class="p">{</span>
-</span><span data-line="571">            <span class="s2">"session"</span><span class="p">,</span>
-</span><span data-line="572">            <span class="s2">"XSRF-TOKEN"</span><span class="p">,</span>
-</span><span data-line="573">            <span class="s2">"__Host-app-session"</span><span class="p">,</span>
-</span><span data-line="574">            <span class="s2">"__Host-app-binding"</span><span class="p">,</span>
-</span><span data-line="575">            <span class="s2">"app-session"</span><span class="p">,</span>
-</span><span data-line="576">            <span class="s2">"app-binding"</span><span class="p">,</span>
-</span><span data-line="577">        <span class="p">}</span>
-</span><span data-line="578">    <span class="p">)</span>
-</span><span data-line="579">    <span class="n">OBFUSCATE_HEADERS</span><span class="p">:</span> <span class="nb">set</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="k">lambda</span><span class="p">:</span> <span class="p">{</span><span class="s2">"Authorization"</span><span class="p">,</span> <span class="s2">"X-API-KEY"</span><span class="p">,</span> <span class="s2">"X-XSRF-TOKEN"</span><span class="p">})</span>
-</span><span data-line="580">    <span class="n">REQUEST_FIELDS</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">RequestExtractorField</span><span class="p">]</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span>
-</span><span data-line="581">        <span class="n">default_factory</span><span class="o">=</span><span class="n">get_env</span><span class="p">(</span>
-</span><span data-line="582">            <span class="s2">"LOG_REQUEST_FIELDS"</span><span class="p">,</span>
-</span><span data-line="583">            <span class="p">[</span><span class="s2">"path"</span><span class="p">,</span> <span class="s2">"method"</span><span class="p">,</span> <span class="s2">"query"</span><span class="p">,</span> <span class="s2">"path_params"</span><span class="p">],</span>
-</span><span data-line="584">            <span class="nb">list</span><span class="p">[</span><span class="n">RequestExtractorField</span><span class="p">],</span>
-</span><span data-line="585">        <span class="p">),</span>
-</span><span data-line="586">    <span class="p">)</span>
-</span><span data-line="587">    <span class="n">RESPONSE_FIELDS</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">ResponseExtractorField</span><span class="p">]</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span>
-</span><span data-line="588">        <span class="n">default_factory</span><span class="o">=</span><span class="n">get_env</span><span class="p">(</span>
-</span><span data-line="589">            <span class="s2">"LOG_RESPONSE_FIELDS"</span><span class="p">,</span>
-</span><span data-line="590">            <span class="p">[</span><span class="s2">"status_code"</span><span class="p">],</span>
-</span><span data-line="591">            <span class="n">type_hint</span><span class="o">=</span><span class="nb">list</span><span class="p">[</span><span class="n">ResponseExtractorField</span><span class="p">],</span>
-</span><span data-line="592">        <span class="p">)</span>
-</span><span data-line="593">    <span class="p">)</span>
-</span><span data-line="594">    <span class="n">QUEUES_LEVEL</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="n">get_env</span><span class="p">(</span><span class="s2">"QUEUES_LOG_LEVEL"</span><span class="p">,</span> <span class="mi">30</span><span class="p">))</span>
-</span><span data-line="595">    <span class="n">SQLALCHEMY_LEVEL</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="n">get_env</span><span class="p">(</span><span class="s2">"SQLALCHEMY_LOG_LEVEL"</span><span class="p">,</span> <span class="mi">30</span><span class="p">))</span>
-</span><span data-line="596">    <span class="n">ASGI_ACCESS_LEVEL</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="n">get_env</span><span class="p">(</span><span class="s2">"ASGI_ACCESS_LOG_LEVEL"</span><span class="p">,</span> <span class="mi">30</span><span class="p">))</span>
-</span><span data-line="597">    <span class="n">ASGI_ERROR_LEVEL</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="n">get_env</span><span class="p">(</span><span class="s2">"ASGI_ERROR_LOG_LEVEL"</span><span class="p">,</span> <span class="mi">30</span><span class="p">))</span>
-</span><span data-line="598">
+</span><span data-line="611"><span class="nd">@dataclass</span>
+</span><span data-line="612"><span class="k">class</span><span class="w"> </span><span class="nc">LogSettings</span><span class="p">:</span>
+</span><span data-line="613"><span class="w">    </span><span class="sd">"""Structured logging configuration."""</span>
+</span><span data-line="614">
+</span><span data-line="615">    <span class="n">EXCLUDE_PATHS</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="sa">r</span><span class="s2">"\A(?!x)x"</span>
+</span><span data-line="616">    <span class="n">INCLUDE_COMPRESSED_BODY</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span>
+</span><span data-line="617">    <span class="n">LEVEL</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="n">get_env</span><span class="p">(</span><span class="s2">"LOG_LEVEL"</span><span class="p">,</span> <span class="mi">30</span><span class="p">))</span>
+</span><span data-line="618">    <span class="n">OBFUSCATE_COOKIES</span><span class="p">:</span> <span class="nb">set</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span>
+</span><span data-line="619">        <span class="n">default_factory</span><span class="o">=</span><span class="k">lambda</span><span class="p">:</span> <span class="p">{</span>
+</span><span data-line="620">            <span class="s2">"session"</span><span class="p">,</span>
+</span><span data-line="621">            <span class="s2">"XSRF-TOKEN"</span><span class="p">,</span>
+</span><span data-line="622">            <span class="s2">"__Host-app-session"</span><span class="p">,</span>
+</span><span data-line="623">            <span class="s2">"__Host-app-binding"</span><span class="p">,</span>
+</span><span data-line="624">            <span class="s2">"app-session"</span><span class="p">,</span>
+</span><span data-line="625">            <span class="s2">"app-binding"</span><span class="p">,</span>
+</span><span data-line="626">        <span class="p">}</span>
+</span><span data-line="627">    <span class="p">)</span>
+</span><span data-line="628">    <span class="n">OBFUSCATE_HEADERS</span><span class="p">:</span> <span class="nb">set</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="k">lambda</span><span class="p">:</span> <span class="p">{</span><span class="s2">"Authorization"</span><span class="p">,</span> <span class="s2">"X-API-KEY"</span><span class="p">,</span> <span class="s2">"X-XSRF-TOKEN"</span><span class="p">})</span>
+</span><span data-line="629">    <span class="n">REQUEST_FIELDS</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">RequestExtractorField</span><span class="p">]</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span>
+</span><span data-line="630">        <span class="n">default_factory</span><span class="o">=</span><span class="n">get_env</span><span class="p">(</span>
+</span><span data-line="631">            <span class="s2">"LOG_REQUEST_FIELDS"</span><span class="p">,</span>
+</span><span data-line="632">            <span class="p">[</span><span class="s2">"path"</span><span class="p">,</span> <span class="s2">"method"</span><span class="p">,</span> <span class="s2">"query"</span><span class="p">,</span> <span class="s2">"path_params"</span><span class="p">],</span>
+</span><span data-line="633">            <span class="nb">list</span><span class="p">[</span><span class="n">RequestExtractorField</span><span class="p">],</span>
+</span><span data-line="634">        <span class="p">),</span>
+</span><span data-line="635">    <span class="p">)</span>
+</span><span data-line="636">    <span class="n">RESPONSE_FIELDS</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">ResponseExtractorField</span><span class="p">]</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span>
+</span><span data-line="637">        <span class="n">default_factory</span><span class="o">=</span><span class="n">get_env</span><span class="p">(</span>
+</span><span data-line="638">            <span class="s2">"LOG_RESPONSE_FIELDS"</span><span class="p">,</span>
+</span><span data-line="639">            <span class="p">[</span><span class="s2">"status_code"</span><span class="p">],</span>
+</span><span data-line="640">            <span class="n">type_hint</span><span class="o">=</span><span class="nb">list</span><span class="p">[</span><span class="n">ResponseExtractorField</span><span class="p">],</span>
+</span><span data-line="641">        <span class="p">)</span>
+</span><span data-line="642">    <span class="p">)</span>
+</span><span data-line="643">    <span class="n">QUEUES_LEVEL</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="n">get_env</span><span class="p">(</span><span class="s2">"QUEUES_LOG_LEVEL"</span><span class="p">,</span> <span class="mi">30</span><span class="p">))</span>
+</span><span data-line="644">    <span class="n">SQLALCHEMY_LEVEL</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="n">get_env</span><span class="p">(</span><span class="s2">"SQLALCHEMY_LOG_LEVEL"</span><span class="p">,</span> <span class="mi">30</span><span class="p">))</span>
+</span><span data-line="645">    <span class="n">ASGI_ACCESS_LEVEL</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="n">get_env</span><span class="p">(</span><span class="s2">"ASGI_ACCESS_LOG_LEVEL"</span><span class="p">,</span> <span class="mi">30</span><span class="p">))</span>
+</span><span data-line="646">    <span class="n">ASGI_ERROR_LEVEL</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="n">get_env</span><span class="p">(</span><span class="s2">"ASGI_ERROR_LOG_LEVEL"</span><span class="p">,</span> <span class="mi">30</span><span class="p">))</span>
+</span><span data-line="647">
 <div class="viewcode-block" id="LogSettings.get_structlog_config">
 <a class="viewcode-back" href="../../../api/lib/settings.html#app.lib.settings.LogSettings.get_structlog_config">[docs]</a>
-</span><span data-line="599">    <span class="k">def</span><span class="w"> </span><span class="nf">get_structlog_config</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">StructlogConfig</span><span class="p">:</span>
-</span><span data-line="600"><span class="w">        </span><span class="sd">"""Build Litestar ``StructlogConfig`` with ``litestar_queues`` and Granian loggers.</span>
-</span><span data-line="601">
-</span><span data-line="602"><span class="sd">        Returns:</span>
-</span><span data-line="603"><span class="sd">            Configured ``StructlogConfig`` instance.</span>
-</span><span data-line="604"><span class="sd">        """</span>
-</span><span data-line="605">        <span class="n">as_json</span> <span class="o">=</span> <span class="ow">not</span> <span class="n">is_tty</span><span class="p">()</span>
-</span><span data-line="606">        <span class="k">return</span> <span class="n">StructlogConfig</span><span class="p">(</span>
-</span><span data-line="607">            <span class="n">enable_middleware_logging</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
-</span><span data-line="608">            <span class="n">structlog_logging_config</span><span class="o">=</span><span class="n">StructLoggingConfig</span><span class="p">(</span>
-</span><span data-line="609">                <span class="n">log_exceptions</span><span class="o">=</span><span class="s2">"always"</span><span class="p">,</span>
-</span><span data-line="610">                <span class="n">processors</span><span class="o">=</span><span class="n">structlog_processors</span><span class="p">(</span><span class="n">as_json</span><span class="o">=</span><span class="n">as_json</span><span class="p">),</span>
-</span><span data-line="611">                <span class="n">logger_factory</span><span class="o">=</span><span class="n">default_logger_factory</span><span class="p">(</span><span class="n">as_json</span><span class="o">=</span><span class="n">as_json</span><span class="p">),</span>
-</span><span data-line="612">                <span class="n">exception_logging_handler</span><span class="o">=</span><span class="n">log_server_error</span><span class="p">,</span>
-</span><span data-line="613">                <span class="n">standard_lib_logging_config</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_stdlib_logging_config</span><span class="p">(</span><span class="n">as_json</span><span class="o">=</span><span class="n">as_json</span><span class="p">),</span>
-</span><span data-line="614">            <span class="p">),</span>
-</span><span data-line="615">            <span class="n">middleware_logging_config</span><span class="o">=</span><span class="n">LoggingMiddlewareConfig</span><span class="p">(</span>
-</span><span data-line="616">                <span class="n">request_log_fields</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">REQUEST_FIELDS</span><span class="p">,</span>
-</span><span data-line="617">                <span class="n">response_log_fields</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">RESPONSE_FIELDS</span><span class="p">,</span>
-</span><span data-line="618">                <span class="n">request_cookies_to_obfuscate</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">OBFUSCATE_COOKIES</span><span class="p">,</span>
-</span><span data-line="619">                <span class="n">request_headers_to_obfuscate</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">OBFUSCATE_HEADERS</span><span class="p">,</span>
-</span><span data-line="620">                <span class="n">response_cookies_to_obfuscate</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">OBFUSCATE_COOKIES</span><span class="p">,</span>
-</span><span data-line="621">                <span class="n">response_headers_to_obfuscate</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">OBFUSCATE_HEADERS</span><span class="p">,</span>
-</span><span data-line="622">            <span class="p">),</span>
-</span><span data-line="623">        <span class="p">)</span></div>
+</span><span data-line="648">    <span class="k">def</span><span class="w"> </span><span class="nf">get_structlog_config</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">StructlogConfig</span><span class="p">:</span>
+</span><span data-line="649"><span class="w">        </span><span class="sd">"""Build Litestar ``StructlogConfig`` with ``litestar_queues`` and Granian loggers.</span>
+</span><span data-line="650">
+</span><span data-line="651"><span class="sd">        Returns:</span>
+</span><span data-line="652"><span class="sd">            Configured ``StructlogConfig`` instance.</span>
+</span><span data-line="653"><span class="sd">        """</span>
+</span><span data-line="654">        <span class="n">as_json</span> <span class="o">=</span> <span class="ow">not</span> <span class="n">is_tty</span><span class="p">()</span>
+</span><span data-line="655">        <span class="k">return</span> <span class="n">StructlogConfig</span><span class="p">(</span>
+</span><span data-line="656">            <span class="n">enable_middleware_logging</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
+</span><span data-line="657">            <span class="n">structlog_logging_config</span><span class="o">=</span><span class="n">StructLoggingConfig</span><span class="p">(</span>
+</span><span data-line="658">                <span class="n">log_exceptions</span><span class="o">=</span><span class="s2">"always"</span><span class="p">,</span>
+</span><span data-line="659">                <span class="n">processors</span><span class="o">=</span><span class="n">structlog_processors</span><span class="p">(</span><span class="n">as_json</span><span class="o">=</span><span class="n">as_json</span><span class="p">),</span>
+</span><span data-line="660">                <span class="n">logger_factory</span><span class="o">=</span><span class="n">default_logger_factory</span><span class="p">(</span><span class="n">as_json</span><span class="o">=</span><span class="n">as_json</span><span class="p">),</span>
+</span><span data-line="661">                <span class="n">exception_logging_handler</span><span class="o">=</span><span class="n">log_server_error</span><span class="p">,</span>
+</span><span data-line="662">                <span class="n">standard_lib_logging_config</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_stdlib_logging_config</span><span class="p">(</span><span class="n">as_json</span><span class="o">=</span><span class="n">as_json</span><span class="p">),</span>
+</span><span data-line="663">            <span class="p">),</span>
+</span><span data-line="664">            <span class="n">middleware_logging_config</span><span class="o">=</span><span class="n">LoggingMiddlewareConfig</span><span class="p">(</span>
+</span><span data-line="665">                <span class="n">request_log_fields</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">REQUEST_FIELDS</span><span class="p">,</span>
+</span><span data-line="666">                <span class="n">response_log_fields</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">RESPONSE_FIELDS</span><span class="p">,</span>
+</span><span data-line="667">                <span class="n">request_cookies_to_obfuscate</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">OBFUSCATE_COOKIES</span><span class="p">,</span>
+</span><span data-line="668">                <span class="n">request_headers_to_obfuscate</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">OBFUSCATE_HEADERS</span><span class="p">,</span>
+</span><span data-line="669">                <span class="n">response_cookies_to_obfuscate</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">OBFUSCATE_COOKIES</span><span class="p">,</span>
+</span><span data-line="670">                <span class="n">response_headers_to_obfuscate</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">OBFUSCATE_HEADERS</span><span class="p">,</span>
+</span><span data-line="671">            <span class="p">),</span>
+</span><span data-line="672">        <span class="p">)</span></div>
 
-</span><span data-line="624">
-</span><span data-line="625">    <span class="k">def</span><span class="w"> </span><span class="nf">_stdlib_logging_config</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">as_json</span><span class="p">:</span> <span class="nb">bool</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">LoggingConfig</span><span class="p">:</span>
-</span><span data-line="626">        <span class="n">logger_levels</span> <span class="o">=</span> <span class="p">{</span>
-</span><span data-line="627">            <span class="s2">"litestar_queues"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">QUEUES_LEVEL</span><span class="p">,</span>
-</span><span data-line="628">            <span class="s2">"sqlalchemy.engine"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">SQLALCHEMY_LEVEL</span><span class="p">,</span>
-</span><span data-line="629">            <span class="s2">"sqlalchemy.pool"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">SQLALCHEMY_LEVEL</span><span class="p">,</span>
-</span><span data-line="630">            <span class="s2">"opentelemetry.sdk.metrics._internal"</span><span class="p">:</span> <span class="mi">40</span><span class="p">,</span>
-</span><span data-line="631">            <span class="s2">"httpx"</span><span class="p">:</span> <span class="nb">max</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">LEVEL</span><span class="p">,</span> <span class="n">logging</span><span class="o">.</span><span class="n">WARNING</span><span class="p">),</span>
-</span><span data-line="632">            <span class="s2">"httpcore"</span><span class="p">:</span> <span class="nb">max</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">LEVEL</span><span class="p">,</span> <span class="n">logging</span><span class="o">.</span><span class="n">WARNING</span><span class="p">),</span>
-</span><span data-line="633">            <span class="s2">"_granian"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">ASGI_ERROR_LEVEL</span><span class="p">,</span>
-</span><span data-line="634">            <span class="s2">"granian.server"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">ASGI_ERROR_LEVEL</span><span class="p">,</span>
-</span><span data-line="635">            <span class="s2">"granian.access"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">ASGI_ACCESS_LEVEL</span><span class="p">,</span>
-</span><span data-line="636">        <span class="p">}</span>
-</span><span data-line="637">        <span class="k">return</span> <span class="n">LoggingConfig</span><span class="p">(</span>
-</span><span data-line="638">            <span class="n">log_exceptions</span><span class="o">=</span><span class="s2">"always"</span><span class="p">,</span>
-</span><span data-line="639">            <span class="n">disable_stack_trace</span><span class="o">=</span><span class="p">{</span><span class="mi">404</span><span class="p">,</span> <span class="mi">401</span><span class="p">,</span> <span class="mi">403</span><span class="p">,</span> <span class="n">NotAuthorizedException</span><span class="p">,</span> <span class="n">PermissionDeniedException</span><span class="p">},</span>
-</span><span data-line="640">            <span class="n">root</span><span class="o">=</span><span class="p">{</span><span class="s2">"level"</span><span class="p">:</span> <span class="n">logging</span><span class="o">.</span><span class="n">getLevelName</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">LEVEL</span><span class="p">),</span> <span class="s2">"handlers"</span><span class="p">:</span> <span class="p">[</span><span class="s2">"queue_listener"</span><span class="p">]},</span>
-</span><span data-line="641">            <span class="n">formatters</span><span class="o">=</span><span class="p">{</span>
-</span><span data-line="642">                <span class="s2">"standard"</span><span class="p">:</span> <span class="p">{</span>
-</span><span data-line="643">                    <span class="s2">"()"</span><span class="p">:</span> <span class="n">structlog</span><span class="o">.</span><span class="n">stdlib</span><span class="o">.</span><span class="n">ProcessorFormatter</span><span class="p">,</span>
-</span><span data-line="644">                    <span class="s2">"processors"</span><span class="p">:</span> <span class="n">stdlib_logger_processors</span><span class="p">(</span><span class="n">as_json</span><span class="o">=</span><span class="n">as_json</span><span class="p">),</span>
-</span><span data-line="645">                <span class="p">},</span>
-</span><span data-line="646">            <span class="p">},</span>
-</span><span data-line="647">            <span class="n">loggers</span><span class="o">=</span><span class="p">{</span>
-</span><span data-line="648">                <span class="n">name</span><span class="p">:</span> <span class="p">{</span><span class="s2">"propagate"</span><span class="p">:</span> <span class="kc">False</span><span class="p">,</span> <span class="s2">"level"</span><span class="p">:</span> <span class="n">level</span><span class="p">,</span> <span class="s2">"handlers"</span><span class="p">:</span> <span class="p">[</span><span class="s2">"queue_listener"</span><span class="p">]}</span>
-</span><span data-line="649">                <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">level</span> <span class="ow">in</span> <span class="n">logger_levels</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
-</span><span data-line="650">            <span class="p">},</span>
-</span><span data-line="651">        <span class="p">)</span></div>
+</span><span data-line="673">
+</span><span data-line="674">    <span class="k">def</span><span class="w"> </span><span class="nf">_stdlib_logging_config</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">as_json</span><span class="p">:</span> <span class="nb">bool</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">LoggingConfig</span><span class="p">:</span>
+</span><span data-line="675">        <span class="n">logger_levels</span> <span class="o">=</span> <span class="p">{</span>
+</span><span data-line="676">            <span class="s2">"litestar_queues"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">QUEUES_LEVEL</span><span class="p">,</span>
+</span><span data-line="677">            <span class="s2">"sqlalchemy.engine"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">SQLALCHEMY_LEVEL</span><span class="p">,</span>
+</span><span data-line="678">            <span class="s2">"sqlalchemy.pool"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">SQLALCHEMY_LEVEL</span><span class="p">,</span>
+</span><span data-line="679">            <span class="s2">"opentelemetry.sdk.metrics._internal"</span><span class="p">:</span> <span class="mi">40</span><span class="p">,</span>
+</span><span data-line="680">            <span class="s2">"httpx"</span><span class="p">:</span> <span class="nb">max</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">LEVEL</span><span class="p">,</span> <span class="n">logging</span><span class="o">.</span><span class="n">WARNING</span><span class="p">),</span>
+</span><span data-line="681">            <span class="s2">"httpcore"</span><span class="p">:</span> <span class="nb">max</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">LEVEL</span><span class="p">,</span> <span class="n">logging</span><span class="o">.</span><span class="n">WARNING</span><span class="p">),</span>
+</span><span data-line="682">            <span class="s2">"_granian"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">ASGI_ERROR_LEVEL</span><span class="p">,</span>
+</span><span data-line="683">            <span class="s2">"granian.server"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">ASGI_ERROR_LEVEL</span><span class="p">,</span>
+</span><span data-line="684">            <span class="s2">"granian.access"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">ASGI_ACCESS_LEVEL</span><span class="p">,</span>
+</span><span data-line="685">        <span class="p">}</span>
+</span><span data-line="686">        <span class="k">return</span> <span class="n">LoggingConfig</span><span class="p">(</span>
+</span><span data-line="687">            <span class="n">log_exceptions</span><span class="o">=</span><span class="s2">"always"</span><span class="p">,</span>
+</span><span data-line="688">            <span class="n">disable_stack_trace</span><span class="o">=</span><span class="p">{</span><span class="mi">404</span><span class="p">,</span> <span class="mi">401</span><span class="p">,</span> <span class="mi">403</span><span class="p">,</span> <span class="n">NotAuthorizedException</span><span class="p">,</span> <span class="n">PermissionDeniedException</span><span class="p">},</span>
+</span><span data-line="689">            <span class="n">root</span><span class="o">=</span><span class="p">{</span><span class="s2">"level"</span><span class="p">:</span> <span class="n">logging</span><span class="o">.</span><span class="n">getLevelName</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">LEVEL</span><span class="p">),</span> <span class="s2">"handlers"</span><span class="p">:</span> <span class="p">[</span><span class="s2">"queue_listener"</span><span class="p">]},</span>
+</span><span data-line="690">            <span class="n">formatters</span><span class="o">=</span><span class="p">{</span>
+</span><span data-line="691">                <span class="s2">"standard"</span><span class="p">:</span> <span class="p">{</span>
+</span><span data-line="692">                    <span class="s2">"()"</span><span class="p">:</span> <span class="n">structlog</span><span class="o">.</span><span class="n">stdlib</span><span class="o">.</span><span class="n">ProcessorFormatter</span><span class="p">,</span>
+</span><span data-line="693">                    <span class="s2">"processors"</span><span class="p">:</span> <span class="n">stdlib_logger_processors</span><span class="p">(</span><span class="n">as_json</span><span class="o">=</span><span class="n">as_json</span><span class="p">),</span>
+</span><span data-line="694">                <span class="p">},</span>
+</span><span data-line="695">            <span class="p">},</span>
+</span><span data-line="696">            <span class="n">loggers</span><span class="o">=</span><span class="p">{</span>
+</span><span data-line="697">                <span class="n">name</span><span class="p">:</span> <span class="p">{</span><span class="s2">"propagate"</span><span class="p">:</span> <span class="kc">False</span><span class="p">,</span> <span class="s2">"level"</span><span class="p">:</span> <span class="n">level</span><span class="p">,</span> <span class="s2">"handlers"</span><span class="p">:</span> <span class="p">[</span><span class="s2">"queue_listener"</span><span class="p">]}</span>
+</span><span data-line="698">                <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">level</span> <span class="ow">in</span> <span class="n">logger_levels</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
+</span><span data-line="699">            <span class="p">},</span>
+</span><span data-line="700">        <span class="p">)</span></div>
 
-</span><span data-line="652">
-</span><span data-line="653">
+</span><span data-line="701">
+</span><span data-line="702">
 <div class="viewcode-block" id="Settings">
 <a class="viewcode-back" href="../../../api/lib/settings.html#app.lib.settings.Settings">[docs]</a>
-</span><span data-line="654"><span class="nd">@dataclass</span>
-</span><span data-line="655"><span class="k">class</span><span class="w"> </span><span class="nc">Settings</span><span class="p">:</span>
-</span><span data-line="656"><span class="w">    </span><span class="sd">"""Top-level application settings aggregate."""</span>
-</span><span data-line="657">
-</span><span data-line="658">    <span class="n">app</span><span class="p">:</span> <span class="n">AppSettings</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="n">AppSettings</span><span class="p">)</span>
-</span><span data-line="659">    <span class="n">db</span><span class="p">:</span> <span class="n">DatabaseSettings</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="n">DatabaseSettings</span><span class="p">)</span>
-</span><span data-line="660">    <span class="n">vite</span><span class="p">:</span> <span class="n">ViteSettings</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="n">ViteSettings</span><span class="p">)</span>
-</span><span data-line="661">    <span class="n">server</span><span class="p">:</span> <span class="n">ServerSettings</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="n">ServerSettings</span><span class="p">)</span>
-</span><span data-line="662">    <span class="n">queues</span><span class="p">:</span> <span class="n">QueueSettings</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="n">QueueSettings</span><span class="p">)</span>
-</span><span data-line="663">    <span class="n">security</span><span class="p">:</span> <span class="n">SecuritySettings</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="n">SecuritySettings</span><span class="p">)</span>
-</span><span data-line="664">    <span class="n">mcp</span><span class="p">:</span> <span class="n">MCPSettings</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="n">MCPSettings</span><span class="p">)</span>
-</span><span data-line="665">    <span class="n">log</span><span class="p">:</span> <span class="n">LogSettings</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="n">LogSettings</span><span class="p">)</span>
-</span><span data-line="666">    <span class="n">email</span><span class="p">:</span> <span class="n">EmailSettings</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="n">EmailSettings</span><span class="p">)</span>
-</span><span data-line="667">
+</span><span data-line="703"><span class="nd">@dataclass</span>
+</span><span data-line="704"><span class="k">class</span><span class="w"> </span><span class="nc">Settings</span><span class="p">:</span>
+</span><span data-line="705"><span class="w">    </span><span class="sd">"""Top-level application settings aggregate."""</span>
+</span><span data-line="706">
+</span><span data-line="707">    <span class="n">app</span><span class="p">:</span> <span class="n">AppSettings</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="n">AppSettings</span><span class="p">)</span>
+</span><span data-line="708">    <span class="n">db</span><span class="p">:</span> <span class="n">DatabaseSettings</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="n">DatabaseSettings</span><span class="p">)</span>
+</span><span data-line="709">    <span class="n">vite</span><span class="p">:</span> <span class="n">ViteSettings</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="n">ViteSettings</span><span class="p">)</span>
+</span><span data-line="710">    <span class="n">server</span><span class="p">:</span> <span class="n">ServerSettings</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="n">ServerSettings</span><span class="p">)</span>
+</span><span data-line="711">    <span class="n">queues</span><span class="p">:</span> <span class="n">QueueSettings</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="n">QueueSettings</span><span class="p">)</span>
+</span><span data-line="712">    <span class="n">security</span><span class="p">:</span> <span class="n">SecuritySettings</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="n">SecuritySettings</span><span class="p">)</span>
+</span><span data-line="713">    <span class="n">mcp</span><span class="p">:</span> <span class="n">MCPSettings</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="n">MCPSettings</span><span class="p">)</span>
+</span><span data-line="714">    <span class="n">log</span><span class="p">:</span> <span class="n">LogSettings</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="n">LogSettings</span><span class="p">)</span>
+</span><span data-line="715">    <span class="n">email</span><span class="p">:</span> <span class="n">EmailSettings</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="n">EmailSettings</span><span class="p">)</span>
+</span><span data-line="716">    <span class="n">storage</span><span class="p">:</span> <span class="n">StorageSettings</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="n">StorageSettings</span><span class="p">)</span>
+</span><span data-line="717">
 <div class="viewcode-block" id="Settings.from_env">
 <a class="viewcode-back" href="../../../api/lib/settings.html#app.lib.settings.Settings.from_env">[docs]</a>
-</span><span data-line="668">    <span class="nd">@classmethod</span>
-</span><span data-line="669">    <span class="nd">@lru_cache</span><span class="p">(</span><span class="n">maxsize</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">typed</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
-</span><span data-line="670">    <span class="k">def</span><span class="w"> </span><span class="nf">from_env</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="n">dotenv_filename</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">".env"</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Settings</span><span class="p">:</span>
-</span><span data-line="671"><span class="w">        </span><span class="sd">"""Load settings from optional ``.env`` file and process environment.</span>
-</span><span data-line="672">
-</span><span data-line="673"><span class="sd">        Returns:</span>
-</span><span data-line="674"><span class="sd">            Cached top-level ``Settings`` instance.</span>
-</span><span data-line="675"><span class="sd">        """</span>
-</span><span data-line="676">        <span class="n">logger</span> <span class="o">=</span> <span class="n">structlog</span><span class="o">.</span><span class="n">get_logger</span><span class="p">()</span>
-</span><span data-line="677">        <span class="n">env_file</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">os</span><span class="o">.</span><span class="n">curdir</span><span class="si">}</span><span class="s2">/</span><span class="si">{</span><span class="n">dotenv_filename</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-</span><span data-line="678">        <span class="k">if</span> <span class="n">env_file</span><span class="o">.</span><span class="n">is_file</span><span class="p">():</span>
-</span><span data-line="679">            <span class="n">console</span><span class="o">.</span><span class="n">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"[yellow]Loading environment configuration from </span><span class="si">{</span><span class="n">dotenv_filename</span><span class="si">}</span><span class="s2">[/]"</span><span class="p">)</span>
-</span><span data-line="680">            <span class="n">load_dotenv</span><span class="p">(</span><span class="n">env_file</span><span class="p">,</span> <span class="n">override</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
-</span><span data-line="681">        <span class="k">try</span><span class="p">:</span>
-</span><span data-line="682">            <span class="n">app</span> <span class="o">=</span> <span class="n">AppSettings</span><span class="p">()</span>
-</span><span data-line="683">            <span class="n">db</span> <span class="o">=</span> <span class="n">DatabaseSettings</span><span class="p">()</span>
-</span><span data-line="684">            <span class="n">vite</span> <span class="o">=</span> <span class="n">ViteSettings</span><span class="p">()</span>
-</span><span data-line="685">            <span class="n">server</span> <span class="o">=</span> <span class="n">ServerSettings</span><span class="p">()</span>
-</span><span data-line="686">            <span class="n">queues</span> <span class="o">=</span> <span class="n">QueueSettings</span><span class="p">()</span>
-</span><span data-line="687">            <span class="n">security</span> <span class="o">=</span> <span class="n">SecuritySettings</span><span class="p">()</span>
-</span><span data-line="688">            <span class="n">mcp</span> <span class="o">=</span> <span class="n">MCPSettings</span><span class="p">()</span>
-</span><span data-line="689">            <span class="n">log</span> <span class="o">=</span> <span class="n">LogSettings</span><span class="p">()</span>
-</span><span data-line="690">            <span class="n">email</span> <span class="o">=</span> <span class="n">EmailSettings</span><span class="p">()</span>
-</span><span data-line="691">        <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>  <span class="c1"># noqa: BLE001</span>
-</span><span data-line="692">            <span class="n">logger</span><span class="o">.</span><span class="n">fatal</span><span class="p">(</span><span class="s2">"Could not load settings. </span><span class="si">%s</span><span class="s2">"</span><span class="p">,</span> <span class="n">exc</span><span class="p">)</span>
-</span><span data-line="693">            <span class="n">sys</span><span class="o">.</span><span class="n">exit</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span>
-</span><span data-line="694">        <span class="k">return</span> <span class="n">Settings</span><span class="p">(</span>
-</span><span data-line="695">            <span class="n">app</span><span class="o">=</span><span class="n">app</span><span class="p">,</span>
-</span><span data-line="696">            <span class="n">db</span><span class="o">=</span><span class="n">db</span><span class="p">,</span>
-</span><span data-line="697">            <span class="n">vite</span><span class="o">=</span><span class="n">vite</span><span class="p">,</span>
-</span><span data-line="698">            <span class="n">server</span><span class="o">=</span><span class="n">server</span><span class="p">,</span>
-</span><span data-line="699">            <span class="n">queues</span><span class="o">=</span><span class="n">queues</span><span class="p">,</span>
-</span><span data-line="700">            <span class="n">security</span><span class="o">=</span><span class="n">security</span><span class="p">,</span>
-</span><span data-line="701">            <span class="n">mcp</span><span class="o">=</span><span class="n">mcp</span><span class="p">,</span>
-</span><span data-line="702">            <span class="n">log</span><span class="o">=</span><span class="n">log</span><span class="p">,</span>
-</span><span data-line="703">            <span class="n">email</span><span class="o">=</span><span class="n">email</span><span class="p">,</span>
-</span><span data-line="704">        <span class="p">)</span></div>
+</span><span data-line="718">    <span class="nd">@classmethod</span>
+</span><span data-line="719">    <span class="nd">@lru_cache</span><span class="p">(</span><span class="n">maxsize</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">typed</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+</span><span data-line="720">    <span class="k">def</span><span class="w"> </span><span class="nf">from_env</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="n">dotenv_filename</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">".env"</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Settings</span><span class="p">:</span>
+</span><span data-line="721"><span class="w">        </span><span class="sd">"""Load settings from optional ``.env`` file and process environment.</span>
+</span><span data-line="722">
+</span><span data-line="723"><span class="sd">        Returns:</span>
+</span><span data-line="724"><span class="sd">            Cached top-level ``Settings`` instance.</span>
+</span><span data-line="725"><span class="sd">        """</span>
+</span><span data-line="726">        <span class="n">logger</span> <span class="o">=</span> <span class="n">structlog</span><span class="o">.</span><span class="n">get_logger</span><span class="p">()</span>
+</span><span data-line="727">        <span class="n">env_file</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">os</span><span class="o">.</span><span class="n">curdir</span><span class="si">}</span><span class="s2">/</span><span class="si">{</span><span class="n">dotenv_filename</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+</span><span data-line="728">        <span class="k">if</span> <span class="n">env_file</span><span class="o">.</span><span class="n">is_file</span><span class="p">():</span>
+</span><span data-line="729">            <span class="n">console</span><span class="o">.</span><span class="n">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"[yellow]Loading environment configuration from </span><span class="si">{</span><span class="n">dotenv_filename</span><span class="si">}</span><span class="s2">[/]"</span><span class="p">)</span>
+</span><span data-line="730">            <span class="n">load_dotenv</span><span class="p">(</span><span class="n">env_file</span><span class="p">,</span> <span class="n">override</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+</span><span data-line="731">        <span class="k">try</span><span class="p">:</span>
+</span><span data-line="732">            <span class="n">app</span> <span class="o">=</span> <span class="n">AppSettings</span><span class="p">()</span>
+</span><span data-line="733">            <span class="n">db</span> <span class="o">=</span> <span class="n">DatabaseSettings</span><span class="p">()</span>
+</span><span data-line="734">            <span class="n">vite</span> <span class="o">=</span> <span class="n">ViteSettings</span><span class="p">()</span>
+</span><span data-line="735">            <span class="n">server</span> <span class="o">=</span> <span class="n">ServerSettings</span><span class="p">()</span>
+</span><span data-line="736">            <span class="n">queues</span> <span class="o">=</span> <span class="n">QueueSettings</span><span class="p">()</span>
+</span><span data-line="737">            <span class="n">security</span> <span class="o">=</span> <span class="n">SecuritySettings</span><span class="p">()</span>
+</span><span data-line="738">            <span class="n">mcp</span> <span class="o">=</span> <span class="n">MCPSettings</span><span class="p">()</span>
+</span><span data-line="739">            <span class="n">log</span> <span class="o">=</span> <span class="n">LogSettings</span><span class="p">()</span>
+</span><span data-line="740">            <span class="n">email</span> <span class="o">=</span> <span class="n">EmailSettings</span><span class="p">()</span>
+</span><span data-line="741">            <span class="n">storage</span> <span class="o">=</span> <span class="n">StorageSettings</span><span class="p">()</span>
+</span><span data-line="742">        <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>  <span class="c1"># noqa: BLE001</span>
+</span><span data-line="743">            <span class="n">logger</span><span class="o">.</span><span class="n">fatal</span><span class="p">(</span><span class="s2">"Could not load settings. </span><span class="si">%s</span><span class="s2">"</span><span class="p">,</span> <span class="n">exc</span><span class="p">)</span>
+</span><span data-line="744">            <span class="n">sys</span><span class="o">.</span><span class="n">exit</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span>
+</span><span data-line="745">        <span class="k">return</span> <span class="n">Settings</span><span class="p">(</span>
+</span><span data-line="746">            <span class="n">app</span><span class="o">=</span><span class="n">app</span><span class="p">,</span>
+</span><span data-line="747">            <span class="n">db</span><span class="o">=</span><span class="n">db</span><span class="p">,</span>
+</span><span data-line="748">            <span class="n">vite</span><span class="o">=</span><span class="n">vite</span><span class="p">,</span>
+</span><span data-line="749">            <span class="n">server</span><span class="o">=</span><span class="n">server</span><span class="p">,</span>
+</span><span data-line="750">            <span class="n">queues</span><span class="o">=</span><span class="n">queues</span><span class="p">,</span>
+</span><span data-line="751">            <span class="n">security</span><span class="o">=</span><span class="n">security</span><span class="p">,</span>
+</span><span data-line="752">            <span class="n">mcp</span><span class="o">=</span><span class="n">mcp</span><span class="p">,</span>
+</span><span data-line="753">            <span class="n">log</span><span class="o">=</span><span class="n">log</span><span class="p">,</span>
+</span><span data-line="754">            <span class="n">email</span><span class="o">=</span><span class="n">email</span><span class="p">,</span>
+</span><span data-line="755">            <span class="n">storage</span><span class="o">=</span><span class="n">storage</span><span class="p">,</span>
+</span><span data-line="756">        <span class="p">)</span></div>
 </div>
 
-</span><span data-line="705">
-</span><span data-line="706">
+</span><span data-line="757">
+</span><span data-line="758">
 <div class="viewcode-block" id="get_settings">
 <a class="viewcode-back" href="../../../api/lib/settings.html#app.lib.settings.get_settings">[docs]</a>
-</span><span data-line="707"><span class="k">def</span><span class="w"> </span><span class="nf">get_settings</span><span class="p">(</span><span class="n">dotenv_filename</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">".env"</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Settings</span><span class="p">:</span>
-</span><span data-line="708"><span class="w">    </span><span class="sd">"""Return cached top-level settings."""</span>
-</span><span data-line="709">    <span class="k">return</span> <span class="n">Settings</span><span class="o">.</span><span class="n">from_env</span><span class="p">(</span><span class="n">dotenv_filename</span><span class="p">)</span></div>
+</span><span data-line="759"><span class="k">def</span><span class="w"> </span><span class="nf">get_settings</span><span class="p">(</span><span class="n">dotenv_filename</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">".env"</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Settings</span><span class="p">:</span>
+</span><span data-line="760"><span class="w">    </span><span class="sd">"""Return cached top-level settings."""</span>
+</span><span data-line="761">    <span class="k">return</span> <span class="n">Settings</span><span class="o">.</span><span class="n">from_env</span><span class="p">(</span><span class="n">dotenv_filename</span><span class="p">)</span></div>
 
-</span><span data-line="710">
-</span><span data-line="711">
+</span><span data-line="762">
+</span><span data-line="763">
 <div class="viewcode-block" id="provide_app_settings">
 <a class="viewcode-back" href="../../../api/lib/settings.html#app.lib.settings.provide_app_settings">[docs]</a>
-</span><span data-line="712"><span class="k">def</span><span class="w"> </span><span class="nf">provide_app_settings</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="n">AppSettings</span><span class="p">:</span>
-</span><span data-line="713"><span class="w">    </span><span class="sd">"""Return application settings for Litestar dependency injection."""</span>
-</span><span data-line="714">    <span class="k">return</span> <span class="n">get_settings</span><span class="p">()</span><span class="o">.</span><span class="n">app</span></div>
+</span><span data-line="764"><span class="k">def</span><span class="w"> </span><span class="nf">provide_app_settings</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="n">AppSettings</span><span class="p">:</span>
+</span><span data-line="765"><span class="w">    </span><span class="sd">"""Return application settings for Litestar dependency injection."""</span>
+</span><span data-line="766">    <span class="k">return</span> <span class="n">get_settings</span><span class="p">()</span><span class="o">.</span><span class="n">app</span></div>
 
 </span></pre></div>
         </article><button class="back-to-top" type="button">

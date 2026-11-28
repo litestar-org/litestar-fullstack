@@ -64,6 +64,7 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l2"><a class="reference internal" href="../../../../../usage/development.html">Development</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../../../usage/startup.html">Starting the Server</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../../../usage/security.html">Security &amp; Authentication</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../../../usage/object-storage.html">Object Storage</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../../../usage/queues-and-mcp.html">Queues, AsyncAPI &amp; MCP Server</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../../../usage/deployment.html">Deployment</a></li>
 </ul>
@@ -164,7 +165,7 @@ data-aria-dark="Switch to auto color mode">
       <div class="relative min-w-0 max-w-6xl px-6 pb-6 pt-8 xl:px-12">
   <article class="yue" role="main">
           <h1>Source code for app.domain.accounts.security._mfa</h1><div class="highlight"><pre>
-<span></span><span data-line="1"><span class="sd">"""Persistence adapters for ``litestar-security`` MFA, step-up grants, and login challenges."""</span>
+<span></span><span data-line="1"><span class="sd">"""Stores for MFA factors, step-up grants, and MFA login challenges."""</span>
 </span><span data-line="2">
 </span><span data-line="3"><span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 </span><span data-line="4">
@@ -182,7 +183,7 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="16">    <span class="n">TOTPMethod</span><span class="p">,</span>
 </span><span data-line="17"><span class="p">)</span>
 </span><span data-line="18">
-</span><span data-line="19"><span class="kn">from</span><span class="w"> </span><span class="nn">app.domain.accounts.security._event</span><span class="w"> </span><span class="kn">import</span> <span class="n">security_audit_record</span>
+</span><span data-line="19"><span class="kn">from</span><span class="w"> </span><span class="nn">app.domain.accounts.security._audit</span><span class="w"> </span><span class="kn">import</span> <span class="n">security_audit_record</span>
 </span><span data-line="20"><span class="kn">from</span><span class="w"> </span><span class="nn">app.domain.accounts.services</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
 </span><span data-line="21">    <span class="n">MFAFactorService</span><span class="p">,</span>
 </span><span data-line="22">    <span class="n">MFALoginChallengeService</span><span class="p">,</span>
@@ -202,9 +203,9 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="36">    <span class="kn">from</span><span class="w"> </span><span class="nn">app.lib.settings</span><span class="w"> </span><span class="kn">import</span> <span class="n">Settings</span>
 </span><span data-line="37">
 </span><span data-line="38"><span class="n">__all__</span> <span class="o">=</span> <span class="p">(</span>
-</span><span data-line="39">    <span class="s2">"SQLAlchemyMFALoginChallengeService"</span><span class="p">,</span>
-</span><span data-line="40">    <span class="s2">"SQLAlchemyMFAService"</span><span class="p">,</span>
-</span><span data-line="41">    <span class="s2">"SQLAlchemyStepUpService"</span><span class="p">,</span>
+</span><span data-line="39">    <span class="s2">"MFAChallengeStore"</span><span class="p">,</span>
+</span><span data-line="40">    <span class="s2">"MFAFactorStore"</span><span class="p">,</span>
+</span><span data-line="41">    <span class="s2">"StepUpGrantStore"</span><span class="p">,</span>
 </span><span data-line="42">    <span class="s2">"build_secret_protector"</span><span class="p">,</span>
 </span><span data-line="43"><span class="p">)</span>
 </span><span data-line="44">
@@ -230,30 +231,30 @@ data-aria-dark="Switch to auto color mode">
 
 </span><span data-line="62">
 </span><span data-line="63">
-<div class="viewcode-block" id="SQLAlchemyMFAService">
-<a class="viewcode-back" href="../../../../../api/domain/accounts/security.html#app.domain.accounts.security.SQLAlchemyMFAService">[docs]</a>
-</span><span data-line="64"><span class="k">class</span><span class="w"> </span><span class="nc">SQLAlchemyMFAService</span><span class="p">:</span>
-</span><span data-line="65"><span class="w">    </span><span class="sd">"""Adapter implementing ``MFAStore`` for encrypted TOTP factors and peppered recovery code digests."""</span>
+<div class="viewcode-block" id="MFAFactorStore">
+<a class="viewcode-back" href="../../../../../api/domain/accounts/security.html#app.domain.accounts.security.MFAFactorStore">[docs]</a>
+</span><span data-line="64"><span class="k">class</span><span class="w"> </span><span class="nc">MFAFactorStore</span><span class="p">:</span>
+</span><span data-line="65"><span class="w">    </span><span class="sd">"""Stores MFA factors: encrypted TOTP secrets and peppered recovery code digests."""</span>
 </span><span data-line="66">
 </span><span data-line="67">    <span class="vm">__slots__</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"_alchemy_config"</span><span class="p">,)</span>
 </span><span data-line="68">
-<div class="viewcode-block" id="SQLAlchemyMFAService.__init__">
-<a class="viewcode-back" href="../../../../../api/domain/accounts/security.html#app.domain.accounts.security.SQLAlchemyMFAService.__init__">[docs]</a>
+<div class="viewcode-block" id="MFAFactorStore.__init__">
+<a class="viewcode-back" href="../../../../../api/domain/accounts/security.html#app.domain.accounts.security.MFAFactorStore.__init__">[docs]</a>
 </span><span data-line="69">    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">alchemy_config</span><span class="p">:</span> <span class="n">SQLAlchemyAsyncConfig</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
 </span><span data-line="70"><span class="w">        </span><span class="sd">"""Initialize the MFA store."""</span>
 </span><span data-line="71">        <span class="bp">self</span><span class="o">.</span><span class="n">_alchemy_config</span> <span class="o">=</span> <span class="n">alchemy_config</span></div>
 
 </span><span data-line="72">
-<div class="viewcode-block" id="SQLAlchemyMFAService.create_totp_enrollment">
-<a class="viewcode-back" href="../../../../../api/domain/accounts/security.html#app.domain.accounts.security.SQLAlchemyMFAService.create_totp_enrollment">[docs]</a>
+<div class="viewcode-block" id="MFAFactorStore.create_totp_enrollment">
+<a class="viewcode-back" href="../../../../../api/domain/accounts/security.html#app.domain.accounts.security.MFAFactorStore.create_totp_enrollment">[docs]</a>
 </span><span data-line="73">    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">create_totp_enrollment</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">enrollment</span><span class="p">:</span> <span class="n">PendingTOTPEnrollment</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
 </span><span data-line="74"><span class="w">        </span><span class="sd">"""Persist a pending encrypted TOTP enrollment, rejecting a non-UUID ``account_id`` with ``ValueError``."""</span>
 </span><span data-line="75">        <span class="k">async</span> <span class="k">with</span> <span class="n">MFAFactorService</span><span class="o">.</span><span class="n">new</span><span class="p">(</span><span class="n">config</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_alchemy_config</span><span class="p">)</span> <span class="k">as</span> <span class="n">mfa_factors</span><span class="p">:</span>
 </span><span data-line="76">            <span class="k">await</span> <span class="n">mfa_factors</span><span class="o">.</span><span class="n">create</span><span class="p">(</span><span class="n">enrollment</span><span class="p">,</span> <span class="n">auto_commit</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span></div>
 
 </span><span data-line="77">
-<div class="viewcode-block" id="SQLAlchemyMFAService.get_totp_enrollment">
-<a class="viewcode-back" href="../../../../../api/domain/accounts/security.html#app.domain.accounts.security.SQLAlchemyMFAService.get_totp_enrollment">[docs]</a>
+<div class="viewcode-block" id="MFAFactorStore.get_totp_enrollment">
+<a class="viewcode-back" href="../../../../../api/domain/accounts/security.html#app.domain.accounts.security.MFAFactorStore.get_totp_enrollment">[docs]</a>
 </span><span data-line="78">    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">get_totp_enrollment</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">enrollment_id</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">PendingTOTPEnrollment</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
 </span><span data-line="79"><span class="w">        </span><span class="sd">"""Load a pending TOTP enrollment by identifier.</span>
 </span><span data-line="80">
@@ -265,8 +266,8 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="86">            <span class="k">return</span> <span class="n">mfa_factors</span><span class="o">.</span><span class="n">to_enrollment</span><span class="p">(</span><span class="n">mfa_factor</span><span class="p">)</span> <span class="k">if</span> <span class="n">mfa_factor</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="kc">None</span></div>
 
 </span><span data-line="87">
-<div class="viewcode-block" id="SQLAlchemyMFAService.activate_totp">
-<a class="viewcode-back" href="../../../../../api/domain/accounts/security.html#app.domain.accounts.security.SQLAlchemyMFAService.activate_totp">[docs]</a>
+<div class="viewcode-block" id="MFAFactorStore.activate_totp">
+<a class="viewcode-back" href="../../../../../api/domain/accounts/security.html#app.domain.accounts.security.MFAFactorStore.activate_totp">[docs]</a>
 </span><span data-line="88">    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">activate_totp</span><span class="p">(</span>
 </span><span data-line="89">        <span class="bp">self</span><span class="p">,</span>
 </span><span data-line="90">        <span class="n">account_id</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
@@ -293,8 +294,8 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="111">        <span class="p">)</span></div>
 
 </span><span data-line="112">
-<div class="viewcode-block" id="SQLAlchemyMFAService.activate_totp_with_recovery_codes">
-<a class="viewcode-back" href="../../../../../api/domain/accounts/security.html#app.domain.accounts.security.SQLAlchemyMFAService.activate_totp_with_recovery_codes">[docs]</a>
+<div class="viewcode-block" id="MFAFactorStore.activate_totp_with_recovery_codes">
+<a class="viewcode-back" href="../../../../../api/domain/accounts/security.html#app.domain.accounts.security.MFAFactorStore.activate_totp_with_recovery_codes">[docs]</a>
 </span><span data-line="113">    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">activate_totp_with_recovery_codes</span><span class="p">(</span>
 </span><span data-line="114">        <span class="bp">self</span><span class="p">,</span>
 </span><span data-line="115">        <span class="n">account_id</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
@@ -322,8 +323,8 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="137">        <span class="p">)</span></div>
 
 </span><span data-line="138">
-<div class="viewcode-block" id="SQLAlchemyMFAService.get_totp_method">
-<a class="viewcode-back" href="../../../../../api/domain/accounts/security.html#app.domain.accounts.security.SQLAlchemyMFAService.get_totp_method">[docs]</a>
+<div class="viewcode-block" id="MFAFactorStore.get_totp_method">
+<a class="viewcode-back" href="../../../../../api/domain/accounts/security.html#app.domain.accounts.security.MFAFactorStore.get_totp_method">[docs]</a>
 </span><span data-line="139">    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">get_totp_method</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">account_id</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">method_id</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">TOTPMethod</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
 </span><span data-line="140"><span class="w">        </span><span class="sd">"""Load an active TOTP method owned by the specified account.</span>
 </span><span data-line="141">
@@ -338,8 +339,8 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="150">            <span class="k">return</span> <span class="n">mfa_factors</span><span class="o">.</span><span class="n">to_totp_method</span><span class="p">(</span><span class="n">mfa_factor</span><span class="p">)</span> <span class="k">if</span> <span class="n">mfa_factor</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="kc">None</span></div>
 
 </span><span data-line="151">
-<div class="viewcode-block" id="SQLAlchemyMFAService.advance_totp_counter">
-<a class="viewcode-back" href="../../../../../api/domain/accounts/security.html#app.domain.accounts.security.SQLAlchemyMFAService.advance_totp_counter">[docs]</a>
+<div class="viewcode-block" id="MFAFactorStore.advance_totp_counter">
+<a class="viewcode-back" href="../../../../../api/domain/accounts/security.html#app.domain.accounts.security.MFAFactorStore.advance_totp_counter">[docs]</a>
 </span><span data-line="152">    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">advance_totp_counter</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">method_id</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">accepted_counter</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">now</span><span class="p">:</span> <span class="n">datetime</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
 </span><span data-line="153"><span class="w">        </span><span class="sd">"""Advance a TOTP method's counter only when strictly greater than the previous value.</span>
 </span><span data-line="154">
@@ -352,8 +353,8 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="161">            <span class="k">return</span> <span class="n">advanced</span></div>
 
 </span><span data-line="162">
-<div class="viewcode-block" id="SQLAlchemyMFAService.replace_recovery_codes">
-<a class="viewcode-back" href="../../../../../api/domain/accounts/security.html#app.domain.accounts.security.SQLAlchemyMFAService.replace_recovery_codes">[docs]</a>
+<div class="viewcode-block" id="MFAFactorStore.replace_recovery_codes">
+<a class="viewcode-back" href="../../../../../api/domain/accounts/security.html#app.domain.accounts.security.MFAFactorStore.replace_recovery_codes">[docs]</a>
 </span><span data-line="163">    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">replace_recovery_codes</span><span class="p">(</span>
 </span><span data-line="164">        <span class="bp">self</span><span class="p">,</span>
 </span><span data-line="165">        <span class="n">account_id</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
@@ -371,8 +372,8 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="177">            <span class="k">await</span> <span class="n">services</span><span class="o">.</span><span class="n">session</span><span class="o">.</span><span class="n">commit</span><span class="p">()</span></div>
 
 </span><span data-line="178">
-<div class="viewcode-block" id="SQLAlchemyMFAService.consume_recovery_code">
-<a class="viewcode-back" href="../../../../../api/domain/accounts/security.html#app.domain.accounts.security.SQLAlchemyMFAService.consume_recovery_code">[docs]</a>
+<div class="viewcode-block" id="MFAFactorStore.consume_recovery_code">
+<a class="viewcode-back" href="../../../../../api/domain/accounts/security.html#app.domain.accounts.security.MFAFactorStore.consume_recovery_code">[docs]</a>
 </span><span data-line="179">    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">consume_recovery_code</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">account_id</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">digest</span><span class="p">:</span> <span class="nb">bytes</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">now</span><span class="p">:</span> <span class="n">datetime</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
 </span><span data-line="180"><span class="w">        </span><span class="sd">"""Consume one matching unused recovery code digest.</span>
 </span><span data-line="181">
@@ -418,30 +419,30 @@ data-aria-dark="Switch to auto color mode">
 
 </span><span data-line="220">
 </span><span data-line="221">
-<div class="viewcode-block" id="SQLAlchemyStepUpService">
-<a class="viewcode-back" href="../../../../../api/domain/accounts/security.html#app.domain.accounts.security.SQLAlchemyStepUpService">[docs]</a>
-</span><span data-line="222"><span class="k">class</span><span class="w"> </span><span class="nc">SQLAlchemyStepUpService</span><span class="p">:</span>
-</span><span data-line="223"><span class="w">    </span><span class="sd">"""Adapter implementing ``StepUpStore`` for single-use step-up authentication grants."""</span>
+<div class="viewcode-block" id="StepUpGrantStore">
+<a class="viewcode-back" href="../../../../../api/domain/accounts/security.html#app.domain.accounts.security.StepUpGrantStore">[docs]</a>
+</span><span data-line="222"><span class="k">class</span><span class="w"> </span><span class="nc">StepUpGrantStore</span><span class="p">:</span>
+</span><span data-line="223"><span class="w">    </span><span class="sd">"""Stores single-use step-up grants issued after a user re-confirms their identity."""</span>
 </span><span data-line="224">
 </span><span data-line="225">    <span class="vm">__slots__</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"_alchemy_config"</span><span class="p">,)</span>
 </span><span data-line="226">
-<div class="viewcode-block" id="SQLAlchemyStepUpService.__init__">
-<a class="viewcode-back" href="../../../../../api/domain/accounts/security.html#app.domain.accounts.security.SQLAlchemyStepUpService.__init__">[docs]</a>
+<div class="viewcode-block" id="StepUpGrantStore.__init__">
+<a class="viewcode-back" href="../../../../../api/domain/accounts/security.html#app.domain.accounts.security.StepUpGrantStore.__init__">[docs]</a>
 </span><span data-line="227">    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">alchemy_config</span><span class="p">:</span> <span class="n">SQLAlchemyAsyncConfig</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
 </span><span data-line="228"><span class="w">        </span><span class="sd">"""Initialize the step-up grant store."""</span>
 </span><span data-line="229">        <span class="bp">self</span><span class="o">.</span><span class="n">_alchemy_config</span> <span class="o">=</span> <span class="n">alchemy_config</span></div>
 
 </span><span data-line="230">
-<div class="viewcode-block" id="SQLAlchemyStepUpService.put">
-<a class="viewcode-back" href="../../../../../api/domain/accounts/security.html#app.domain.accounts.security.SQLAlchemyStepUpService.put">[docs]</a>
+<div class="viewcode-block" id="StepUpGrantStore.put">
+<a class="viewcode-back" href="../../../../../api/domain/accounts/security.html#app.domain.accounts.security.StepUpGrantStore.put">[docs]</a>
 </span><span data-line="231">    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">put</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">record</span><span class="p">:</span> <span class="n">StepUpGrantState</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
 </span><span data-line="232"><span class="w">        </span><span class="sd">"""Persist a short-lived step-up grant."""</span>
 </span><span data-line="233">        <span class="k">async</span> <span class="k">with</span> <span class="n">StepUpGrantService</span><span class="o">.</span><span class="n">new</span><span class="p">(</span><span class="n">config</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_alchemy_config</span><span class="p">)</span> <span class="k">as</span> <span class="n">step_up_grants</span><span class="p">:</span>
 </span><span data-line="234">            <span class="k">await</span> <span class="n">step_up_grants</span><span class="o">.</span><span class="n">create</span><span class="p">(</span><span class="n">record</span><span class="p">,</span> <span class="n">auto_commit</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span></div>
 
 </span><span data-line="235">
-<div class="viewcode-block" id="SQLAlchemyStepUpService.consume">
-<a class="viewcode-back" href="../../../../../api/domain/accounts/security.html#app.domain.accounts.security.SQLAlchemyStepUpService.consume">[docs]</a>
+<div class="viewcode-block" id="StepUpGrantStore.consume">
+<a class="viewcode-back" href="../../../../../api/domain/accounts/security.html#app.domain.accounts.security.StepUpGrantStore.consume">[docs]</a>
 </span><span data-line="236">    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">consume</span><span class="p">(</span>
 </span><span data-line="237">        <span class="bp">self</span><span class="p">,</span>
 </span><span data-line="238">        <span class="n">grant_digest</span><span class="p">:</span> <span class="nb">bytes</span><span class="p">,</span>
@@ -472,30 +473,30 @@ data-aria-dark="Switch to auto color mode">
 
 </span><span data-line="262">
 </span><span data-line="263">
-<div class="viewcode-block" id="SQLAlchemyMFALoginChallengeService">
-<a class="viewcode-back" href="../../../../../api/domain/accounts/security.html#app.domain.accounts.security.SQLAlchemyMFALoginChallengeService">[docs]</a>
-</span><span data-line="264"><span class="k">class</span><span class="w"> </span><span class="nc">SQLAlchemyMFALoginChallengeService</span><span class="p">:</span>
-</span><span data-line="265"><span class="w">    </span><span class="sd">"""Adapter implementing ``MFALoginChallengeStore`` with burn-on-consume and burn-on-mismatch."""</span>
+<div class="viewcode-block" id="MFAChallengeStore">
+<a class="viewcode-back" href="../../../../../api/domain/accounts/security.html#app.domain.accounts.security.MFAChallengeStore">[docs]</a>
+</span><span data-line="264"><span class="k">class</span><span class="w"> </span><span class="nc">MFAChallengeStore</span><span class="p">:</span>
+</span><span data-line="265"><span class="w">    </span><span class="sd">"""Stores single-use MFA login challenges, burning each one on use or on any mismatch."""</span>
 </span><span data-line="266">
 </span><span data-line="267">    <span class="vm">__slots__</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"_alchemy_config"</span><span class="p">,)</span>
 </span><span data-line="268">
-<div class="viewcode-block" id="SQLAlchemyMFALoginChallengeService.__init__">
-<a class="viewcode-back" href="../../../../../api/domain/accounts/security.html#app.domain.accounts.security.SQLAlchemyMFALoginChallengeService.__init__">[docs]</a>
+<div class="viewcode-block" id="MFAChallengeStore.__init__">
+<a class="viewcode-back" href="../../../../../api/domain/accounts/security.html#app.domain.accounts.security.MFAChallengeStore.__init__">[docs]</a>
 </span><span data-line="269">    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">alchemy_config</span><span class="p">:</span> <span class="n">SQLAlchemyAsyncConfig</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
 </span><span data-line="270"><span class="w">        </span><span class="sd">"""Initialize the MFA login challenge store."""</span>
 </span><span data-line="271">        <span class="bp">self</span><span class="o">.</span><span class="n">_alchemy_config</span> <span class="o">=</span> <span class="n">alchemy_config</span></div>
 
 </span><span data-line="272">
-<div class="viewcode-block" id="SQLAlchemyMFALoginChallengeService.put">
-<a class="viewcode-back" href="../../../../../api/domain/accounts/security.html#app.domain.accounts.security.SQLAlchemyMFALoginChallengeService.put">[docs]</a>
+<div class="viewcode-block" id="MFAChallengeStore.put">
+<a class="viewcode-back" href="../../../../../api/domain/accounts/security.html#app.domain.accounts.security.MFAChallengeStore.put">[docs]</a>
 </span><span data-line="273">    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">put</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">challenge</span><span class="p">:</span> <span class="n">MFALoginChallenge</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
 </span><span data-line="274"><span class="w">        </span><span class="sd">"""Persist a single-use MFA login challenge, rejecting a non-UUID ``account_id`` with ``ValueError``."""</span>
 </span><span data-line="275">        <span class="k">async</span> <span class="k">with</span> <span class="n">MFALoginChallengeService</span><span class="o">.</span><span class="n">new</span><span class="p">(</span><span class="n">config</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_alchemy_config</span><span class="p">)</span> <span class="k">as</span> <span class="n">login_challenges</span><span class="p">:</span>
 </span><span data-line="276">            <span class="k">await</span> <span class="n">login_challenges</span><span class="o">.</span><span class="n">create</span><span class="p">(</span><span class="n">challenge</span><span class="p">,</span> <span class="n">auto_commit</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span></div>
 
 </span><span data-line="277">
-<div class="viewcode-block" id="SQLAlchemyMFALoginChallengeService.consume">
-<a class="viewcode-back" href="../../../../../api/domain/accounts/security.html#app.domain.accounts.security.SQLAlchemyMFALoginChallengeService.consume">[docs]</a>
+<div class="viewcode-block" id="MFAChallengeStore.consume">
+<a class="viewcode-back" href="../../../../../api/domain/accounts/security.html#app.domain.accounts.security.MFAChallengeStore.consume">[docs]</a>
 </span><span data-line="278">    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">consume</span><span class="p">(</span>
 </span><span data-line="279">        <span class="bp">self</span><span class="p">,</span>
 </span><span data-line="280">        <span class="n">challenge_digest</span><span class="p">:</span> <span class="nb">bytes</span><span class="p">,</span>

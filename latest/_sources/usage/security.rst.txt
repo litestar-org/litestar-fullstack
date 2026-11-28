@@ -5,6 +5,39 @@ Security & Authentication
 Authentication and authorization are assembled declaratively by ``litestar-security`` in
 ``app.domain.accounts.security.build_security_config``.
 
+Building Blocks
+---------------
+
+``build_security_config`` wires these classes together; each takes the Advanced Alchemy config and is
+named after what it stores. Import them from ``app.domain.accounts.security``.
+
+.. list-table::
+   :header-rows: 1
+   :widths: 25 75
+
+   * - Class
+     - Stores or does
+   * - ``AccountStore``
+     - Local accounts: passwords, login methods, registration, verification and reset tokens, and sessions.
+   * - ``MFAFactorStore``
+     - Encrypted TOTP secrets and peppered recovery code digests.
+   * - ``MFAChallengeStore``
+     - Single-use MFA login challenges.
+   * - ``StepUpGrantStore``
+     - Single-use step-up grants issued after a user re-confirms their identity.
+   * - ``PasskeyStore``
+     - Passkey credentials and their WebAuthn challenges.
+   * - ``OAuthAccountStore``
+     - OAuth provider accounts linked to users, with encrypted provider tokens.
+   * - ``OAuthTransactionStore``
+     - In-flight OAuth sign-ins (encrypted PKCE verifiers and nonces).
+   * - ``APIKeyStore``
+     - API key digests, prefixes, rotation lineage, and last-used times.
+   * - ``AuditLogEventSink``
+     - Writes security events to the audit log with sensitive details redacted.
+   * - ``RoleResolver``
+     - Resolves global and team roles for authorization checks without database queries.
+
 Key Capabilities
 ----------------
 
@@ -24,4 +57,4 @@ Key Capabilities
 - **Application Access**: Every account is created with the ``Application Access`` role, which is required to use the application. A signed-in user who holds neither that role nor ``Superuser`` gets ``403`` with ``code`` set to ``application_access_required`` on every route except sign-out.
 - **Error Responses**: Errors are ``application/problem+json`` with ``status``, ``title`` (the HTTP reason phrase), ``detail`` (the human-readable message), and, where relevant, a machine-readable ``code``. A request body that breaks a field rule answers ``400`` and lists each offending field under ``extra`` as ``message``, ``key``, and ``source``.
 - **Email Verification**: ``REGISTRATION_REQUIRE_VERIFICATION`` (default ``true``) decides whether new password accounts must confirm their email address before signing in.
-- **Tenant & Role Guards**: Team routes enforce ``requires_team_role("member" | "admin" | "owner")`` and admin routes enforce ``requires_role("superuser")`` via ``AppAuthorizationResolver``.
+- **Tenant & Role Guards**: Team routes enforce ``requires_team_role("member" | "admin" | "owner")`` and admin routes enforce ``requires_role("superuser")`` via ``RoleResolver``.

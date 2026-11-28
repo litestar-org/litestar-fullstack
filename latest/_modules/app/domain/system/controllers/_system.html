@@ -64,6 +64,7 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l2"><a class="reference internal" href="../../../../../usage/development.html">Development</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../../../usage/startup.html">Starting the Server</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../../../usage/security.html">Security &amp; Authentication</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../../../usage/object-storage.html">Object Storage</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../../../usage/queues-and-mcp.html">Queues, AsyncAPI &amp; MCP Server</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../../../usage/deployment.html">Deployment</a></li>
 </ul>
@@ -180,86 +181,88 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="14">
 </span><span data-line="15"><span class="kn">from</span><span class="w"> </span><span class="nn">app.domain.system</span><span class="w"> </span><span class="kn">import</span> <span class="n">schemas</span> <span class="k">as</span> <span class="n">s</span>
 </span><span data-line="16"><span class="kn">from</span><span class="w"> </span><span class="nn">app.lib.settings</span><span class="w"> </span><span class="kn">import</span> <span class="n">get_settings</span>
-</span><span data-line="17">
-</span><span data-line="18"><span class="n">logger</span> <span class="o">=</span> <span class="n">structlog</span><span class="o">.</span><span class="n">get_logger</span><span class="p">(</span><span class="vm">__name__</span><span class="p">)</span>
-</span><span data-line="19">
+</span><span data-line="17"><span class="kn">from</span><span class="w"> </span><span class="nn">app.lib.storage</span><span class="w"> </span><span class="kn">import</span> <span class="n">storage_available</span>
+</span><span data-line="18">
+</span><span data-line="19"><span class="n">logger</span> <span class="o">=</span> <span class="n">structlog</span><span class="o">.</span><span class="n">get_logger</span><span class="p">(</span><span class="vm">__name__</span><span class="p">)</span>
 </span><span data-line="20">
+</span><span data-line="21">
 <div class="viewcode-block" id="SystemController">
 <a class="viewcode-back" href="../../../../../api/domain/system/controllers.html#app.domain.system.controllers.SystemController">[docs]</a>
-</span><span data-line="21"><span class="k">class</span><span class="w"> </span><span class="nc">SystemController</span><span class="p">(</span><span class="n">PublicController</span><span class="p">):</span>
-</span><span data-line="22"><span class="w">    </span><span class="sd">"""Public system health and frontend authentication configuration endpoints."""</span>
-</span><span data-line="23">
-</span><span data-line="24">    <span class="n">path</span> <span class="o">=</span> <span class="s2">""</span>
-</span><span data-line="25">    <span class="n">tags</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"System"</span><span class="p">]</span>
-</span><span data-line="26">    <span class="n">dependencies</span> <span class="o">=</span> <span class="p">{}</span>
-</span><span data-line="27">
-</span><span data-line="28">    <span class="nd">@get</span><span class="p">(</span>
-</span><span data-line="29">        <span class="n">operation_id</span><span class="o">=</span><span class="s2">"SystemHealth"</span><span class="p">,</span>
-</span><span data-line="30">        <span class="n">name</span><span class="o">=</span><span class="s2">"system:health"</span><span class="p">,</span>
-</span><span data-line="31">        <span class="n">path</span><span class="o">=</span><span class="s2">"/health"</span><span class="p">,</span>
-</span><span data-line="32">        <span class="n">summary</span><span class="o">=</span><span class="s2">"Health Check"</span><span class="p">,</span>
-</span><span data-line="33">        <span class="n">mcp_resource</span><span class="o">=</span><span class="s2">"system_health"</span><span class="p">,</span>
-</span><span data-line="34">    <span class="p">)</span>
-</span><span data-line="35">    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">check_system_health</span><span class="p">(</span>
-</span><span data-line="36">        <span class="bp">self</span><span class="p">,</span>
-</span><span data-line="37">        <span class="n">db_session</span><span class="p">:</span> <span class="n">AsyncSession</span><span class="p">,</span>
-</span><span data-line="38">        <span class="n">queue_service</span><span class="p">:</span> <span class="n">NamedDependency</span><span class="p">[</span><span class="n">QueueService</span><span class="p">],</span>
-</span><span data-line="39">    <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Response</span><span class="p">[</span><span class="n">s</span><span class="o">.</span><span class="n">SystemHealth</span><span class="p">]:</span>
-</span><span data-line="40"><span class="w">        </span><span class="sd">"""Check database and queue backend health, returning HTTP 503 when degraded.</span>
-</span><span data-line="41">
-</span><span data-line="42"><span class="sd">        Returns:</span>
-</span><span data-line="43"><span class="sd">            JSON health response with HTTP 200 when healthy or HTTP 503 when degraded.</span>
-</span><span data-line="44"><span class="sd">        """</span>
-</span><span data-line="45">        <span class="n">database_status</span> <span class="o">=</span> <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">_probe_database</span><span class="p">(</span><span class="n">db_session</span><span class="p">)</span>
-</span><span data-line="46">        <span class="n">queue_status</span> <span class="o">=</span> <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">_probe_queue</span><span class="p">(</span><span class="n">queue_service</span><span class="p">)</span>
-</span><span data-line="47">        <span class="n">healthy</span> <span class="o">=</span> <span class="n">database_status</span> <span class="o">==</span> <span class="s2">"online"</span> <span class="ow">and</span> <span class="n">queue_status</span> <span class="o">==</span> <span class="s2">"online"</span>
-</span><span data-line="48">        <span class="k">if</span> <span class="n">healthy</span><span class="p">:</span>
-</span><span data-line="49">            <span class="k">await</span> <span class="n">logger</span><span class="o">.</span><span class="n">adebug</span><span class="p">(</span><span class="s2">"System health ok"</span><span class="p">,</span> <span class="n">database_status</span><span class="o">=</span><span class="n">database_status</span><span class="p">,</span> <span class="n">queue_status</span><span class="o">=</span><span class="n">queue_status</span><span class="p">)</span>
-</span><span data-line="50">        <span class="k">else</span><span class="p">:</span>
-</span><span data-line="51">            <span class="k">await</span> <span class="n">logger</span><span class="o">.</span><span class="n">awarning</span><span class="p">(</span><span class="s2">"System health degraded"</span><span class="p">,</span> <span class="n">database_status</span><span class="o">=</span><span class="n">database_status</span><span class="p">,</span> <span class="n">queue_status</span><span class="o">=</span><span class="n">queue_status</span><span class="p">)</span>
-</span><span data-line="52">
-</span><span data-line="53">        <span class="k">return</span> <span class="n">Response</span><span class="p">(</span>
-</span><span data-line="54">            <span class="n">content</span><span class="o">=</span><span class="n">s</span><span class="o">.</span><span class="n">SystemHealth</span><span class="p">(</span>
-</span><span data-line="55">                <span class="n">app</span><span class="o">=</span><span class="n">get_settings</span><span class="p">()</span><span class="o">.</span><span class="n">app</span><span class="o">.</span><span class="n">NAME</span><span class="p">,</span>
-</span><span data-line="56">                <span class="n">database_status</span><span class="o">=</span><span class="n">database_status</span><span class="p">,</span>
-</span><span data-line="57">                <span class="n">queue_status</span><span class="o">=</span><span class="n">queue_status</span><span class="p">,</span>
-</span><span data-line="58">            <span class="p">),</span>
-</span><span data-line="59">            <span class="n">status_code</span><span class="o">=</span><span class="mi">200</span> <span class="k">if</span> <span class="n">healthy</span> <span class="k">else</span> <span class="mi">503</span><span class="p">,</span>
-</span><span data-line="60">            <span class="n">media_type</span><span class="o">=</span><span class="n">MediaType</span><span class="o">.</span><span class="n">JSON</span><span class="p">,</span>
-</span><span data-line="61">        <span class="p">)</span>
-</span><span data-line="62">
-</span><span data-line="63">    <span class="nd">@get</span><span class="p">(</span>
-</span><span data-line="64">        <span class="n">operation_id</span><span class="o">=</span><span class="s2">"PublicAuthConfig"</span><span class="p">,</span>
-</span><span data-line="65">        <span class="n">name</span><span class="o">=</span><span class="s2">"system:auth-config"</span><span class="p">,</span>
-</span><span data-line="66">        <span class="n">path</span><span class="o">=</span><span class="s2">"/api/config/auth"</span><span class="p">,</span>
-</span><span data-line="67">        <span class="n">summary</span><span class="o">=</span><span class="s2">"Get Public Authentication Configuration"</span><span class="p">,</span>
-</span><span data-line="68">        <span class="n">opt</span><span class="o">=</span><span class="p">{</span><span class="n">CSRF_REQUIRED_OPT_KEY</span><span class="p">:</span> <span class="kc">True</span><span class="p">},</span>
-</span><span data-line="69">    <span class="p">)</span>
-</span><span data-line="70">    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">get_auth_config</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">s</span><span class="o">.</span><span class="n">PublicAuthConfig</span><span class="p">:</span>
-</span><span data-line="71"><span class="w">        </span><span class="sd">"""Return enabled OAuth providers, authentication capability flags, and the registration verification policy."""</span>
-</span><span data-line="72">        <span class="n">settings</span> <span class="o">=</span> <span class="n">get_settings</span><span class="p">()</span>
-</span><span data-line="73">        <span class="k">return</span> <span class="n">s</span><span class="o">.</span><span class="n">PublicAuthConfig</span><span class="p">(</span>
-</span><span data-line="74">            <span class="n">github_enabled</span><span class="o">=</span><span class="n">settings</span><span class="o">.</span><span class="n">app</span><span class="o">.</span><span class="n">github_oauth_enabled</span><span class="p">,</span>
-</span><span data-line="75">            <span class="n">passkeys_enabled</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
-</span><span data-line="76">            <span class="n">mfa_enabled</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
-</span><span data-line="77">            <span class="n">email_verification_required</span><span class="o">=</span><span class="n">settings</span><span class="o">.</span><span class="n">security</span><span class="o">.</span><span class="n">REGISTRATION_REQUIRE_VERIFICATION</span><span class="p">,</span>
-</span><span data-line="78">        <span class="p">)</span>
-</span><span data-line="79">
-</span><span data-line="80">    <span class="nd">@staticmethod</span>
-</span><span data-line="81">    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">_probe_database</span><span class="p">(</span><span class="n">db_session</span><span class="p">:</span> <span class="n">AsyncSession</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Literal</span><span class="p">[</span><span class="s2">"online"</span><span class="p">,</span> <span class="s2">"offline"</span><span class="p">]:</span>
-</span><span data-line="82">        <span class="k">try</span><span class="p">:</span>
-</span><span data-line="83">            <span class="k">await</span> <span class="n">db_session</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span><span class="n">text</span><span class="p">(</span><span class="s2">"select 1"</span><span class="p">))</span>
-</span><span data-line="84">        <span class="k">except</span> <span class="n">SQLAlchemyError</span><span class="p">:</span>
-</span><span data-line="85">            <span class="k">return</span> <span class="s2">"offline"</span>
-</span><span data-line="86">        <span class="k">return</span> <span class="s2">"online"</span>
-</span><span data-line="87">
-</span><span data-line="88">    <span class="nd">@staticmethod</span>
-</span><span data-line="89">    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">_probe_queue</span><span class="p">(</span><span class="n">queue_service</span><span class="p">:</span> <span class="n">QueueService</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Literal</span><span class="p">[</span><span class="s2">"online"</span><span class="p">,</span> <span class="s2">"offline"</span><span class="p">]:</span>
-</span><span data-line="90">        <span class="k">try</span><span class="p">:</span>
-</span><span data-line="91">            <span class="k">await</span> <span class="n">queue_service</span><span class="o">.</span><span class="n">list_tasks</span><span class="p">(</span><span class="n">limit</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
-</span><span data-line="92">        <span class="k">except</span> <span class="ne">Exception</span><span class="p">:</span>  <span class="c1"># noqa: BLE001</span>
-</span><span data-line="93">            <span class="k">return</span> <span class="s2">"offline"</span>
-</span><span data-line="94">        <span class="k">return</span> <span class="s2">"online"</span></div>
+</span><span data-line="22"><span class="k">class</span><span class="w"> </span><span class="nc">SystemController</span><span class="p">(</span><span class="n">PublicController</span><span class="p">):</span>
+</span><span data-line="23"><span class="w">    </span><span class="sd">"""Public system health and frontend authentication configuration endpoints."""</span>
+</span><span data-line="24">
+</span><span data-line="25">    <span class="n">path</span> <span class="o">=</span> <span class="s2">""</span>
+</span><span data-line="26">    <span class="n">tags</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"System"</span><span class="p">]</span>
+</span><span data-line="27">    <span class="n">dependencies</span> <span class="o">=</span> <span class="p">{}</span>
+</span><span data-line="28">
+</span><span data-line="29">    <span class="nd">@get</span><span class="p">(</span>
+</span><span data-line="30">        <span class="n">operation_id</span><span class="o">=</span><span class="s2">"SystemHealth"</span><span class="p">,</span>
+</span><span data-line="31">        <span class="n">name</span><span class="o">=</span><span class="s2">"system:health"</span><span class="p">,</span>
+</span><span data-line="32">        <span class="n">path</span><span class="o">=</span><span class="s2">"/health"</span><span class="p">,</span>
+</span><span data-line="33">        <span class="n">summary</span><span class="o">=</span><span class="s2">"Health Check"</span><span class="p">,</span>
+</span><span data-line="34">        <span class="n">mcp_resource</span><span class="o">=</span><span class="s2">"system_health"</span><span class="p">,</span>
+</span><span data-line="35">    <span class="p">)</span>
+</span><span data-line="36">    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">check_system_health</span><span class="p">(</span>
+</span><span data-line="37">        <span class="bp">self</span><span class="p">,</span>
+</span><span data-line="38">        <span class="n">db_session</span><span class="p">:</span> <span class="n">AsyncSession</span><span class="p">,</span>
+</span><span data-line="39">        <span class="n">queue_service</span><span class="p">:</span> <span class="n">NamedDependency</span><span class="p">[</span><span class="n">QueueService</span><span class="p">],</span>
+</span><span data-line="40">    <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Response</span><span class="p">[</span><span class="n">s</span><span class="o">.</span><span class="n">SystemHealth</span><span class="p">]:</span>
+</span><span data-line="41"><span class="w">        </span><span class="sd">"""Check database and queue backend health, returning HTTP 503 when degraded.</span>
+</span><span data-line="42">
+</span><span data-line="43"><span class="sd">        Returns:</span>
+</span><span data-line="44"><span class="sd">            JSON health response with HTTP 200 when healthy or HTTP 503 when degraded.</span>
+</span><span data-line="45"><span class="sd">        """</span>
+</span><span data-line="46">        <span class="n">database_status</span> <span class="o">=</span> <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">_probe_database</span><span class="p">(</span><span class="n">db_session</span><span class="p">)</span>
+</span><span data-line="47">        <span class="n">queue_status</span> <span class="o">=</span> <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">_probe_queue</span><span class="p">(</span><span class="n">queue_service</span><span class="p">)</span>
+</span><span data-line="48">        <span class="n">healthy</span> <span class="o">=</span> <span class="n">database_status</span> <span class="o">==</span> <span class="s2">"online"</span> <span class="ow">and</span> <span class="n">queue_status</span> <span class="o">==</span> <span class="s2">"online"</span>
+</span><span data-line="49">        <span class="k">if</span> <span class="n">healthy</span><span class="p">:</span>
+</span><span data-line="50">            <span class="k">await</span> <span class="n">logger</span><span class="o">.</span><span class="n">adebug</span><span class="p">(</span><span class="s2">"System health ok"</span><span class="p">,</span> <span class="n">database_status</span><span class="o">=</span><span class="n">database_status</span><span class="p">,</span> <span class="n">queue_status</span><span class="o">=</span><span class="n">queue_status</span><span class="p">)</span>
+</span><span data-line="51">        <span class="k">else</span><span class="p">:</span>
+</span><span data-line="52">            <span class="k">await</span> <span class="n">logger</span><span class="o">.</span><span class="n">awarning</span><span class="p">(</span><span class="s2">"System health degraded"</span><span class="p">,</span> <span class="n">database_status</span><span class="o">=</span><span class="n">database_status</span><span class="p">,</span> <span class="n">queue_status</span><span class="o">=</span><span class="n">queue_status</span><span class="p">)</span>
+</span><span data-line="53">
+</span><span data-line="54">        <span class="k">return</span> <span class="n">Response</span><span class="p">(</span>
+</span><span data-line="55">            <span class="n">content</span><span class="o">=</span><span class="n">s</span><span class="o">.</span><span class="n">SystemHealth</span><span class="p">(</span>
+</span><span data-line="56">                <span class="n">app</span><span class="o">=</span><span class="n">get_settings</span><span class="p">()</span><span class="o">.</span><span class="n">app</span><span class="o">.</span><span class="n">NAME</span><span class="p">,</span>
+</span><span data-line="57">                <span class="n">database_status</span><span class="o">=</span><span class="n">database_status</span><span class="p">,</span>
+</span><span data-line="58">                <span class="n">queue_status</span><span class="o">=</span><span class="n">queue_status</span><span class="p">,</span>
+</span><span data-line="59">            <span class="p">),</span>
+</span><span data-line="60">            <span class="n">status_code</span><span class="o">=</span><span class="mi">200</span> <span class="k">if</span> <span class="n">healthy</span> <span class="k">else</span> <span class="mi">503</span><span class="p">,</span>
+</span><span data-line="61">            <span class="n">media_type</span><span class="o">=</span><span class="n">MediaType</span><span class="o">.</span><span class="n">JSON</span><span class="p">,</span>
+</span><span data-line="62">        <span class="p">)</span>
+</span><span data-line="63">
+</span><span data-line="64">    <span class="nd">@get</span><span class="p">(</span>
+</span><span data-line="65">        <span class="n">operation_id</span><span class="o">=</span><span class="s2">"PublicAuthConfig"</span><span class="p">,</span>
+</span><span data-line="66">        <span class="n">name</span><span class="o">=</span><span class="s2">"system:auth-config"</span><span class="p">,</span>
+</span><span data-line="67">        <span class="n">path</span><span class="o">=</span><span class="s2">"/api/config/auth"</span><span class="p">,</span>
+</span><span data-line="68">        <span class="n">summary</span><span class="o">=</span><span class="s2">"Get Public Authentication Configuration"</span><span class="p">,</span>
+</span><span data-line="69">        <span class="n">opt</span><span class="o">=</span><span class="p">{</span><span class="n">CSRF_REQUIRED_OPT_KEY</span><span class="p">:</span> <span class="kc">True</span><span class="p">},</span>
+</span><span data-line="70">    <span class="p">)</span>
+</span><span data-line="71">    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">get_auth_config</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">s</span><span class="o">.</span><span class="n">PublicAuthConfig</span><span class="p">:</span>
+</span><span data-line="72"><span class="w">        </span><span class="sd">"""Return enabled OAuth providers, account capability flags, and the registration verification policy."""</span>
+</span><span data-line="73">        <span class="n">settings</span> <span class="o">=</span> <span class="n">get_settings</span><span class="p">()</span>
+</span><span data-line="74">        <span class="k">return</span> <span class="n">s</span><span class="o">.</span><span class="n">PublicAuthConfig</span><span class="p">(</span>
+</span><span data-line="75">            <span class="n">github_enabled</span><span class="o">=</span><span class="n">settings</span><span class="o">.</span><span class="n">app</span><span class="o">.</span><span class="n">github_oauth_enabled</span><span class="p">,</span>
+</span><span data-line="76">            <span class="n">passkeys_enabled</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+</span><span data-line="77">            <span class="n">mfa_enabled</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+</span><span data-line="78">            <span class="n">email_verification_required</span><span class="o">=</span><span class="n">settings</span><span class="o">.</span><span class="n">security</span><span class="o">.</span><span class="n">REGISTRATION_REQUIRE_VERIFICATION</span><span class="p">,</span>
+</span><span data-line="79">            <span class="n">avatar_uploads_enabled</span><span class="o">=</span><span class="n">storage_available</span><span class="p">(),</span>
+</span><span data-line="80">        <span class="p">)</span>
+</span><span data-line="81">
+</span><span data-line="82">    <span class="nd">@staticmethod</span>
+</span><span data-line="83">    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">_probe_database</span><span class="p">(</span><span class="n">db_session</span><span class="p">:</span> <span class="n">AsyncSession</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Literal</span><span class="p">[</span><span class="s2">"online"</span><span class="p">,</span> <span class="s2">"offline"</span><span class="p">]:</span>
+</span><span data-line="84">        <span class="k">try</span><span class="p">:</span>
+</span><span data-line="85">            <span class="k">await</span> <span class="n">db_session</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span><span class="n">text</span><span class="p">(</span><span class="s2">"select 1"</span><span class="p">))</span>
+</span><span data-line="86">        <span class="k">except</span> <span class="n">SQLAlchemyError</span><span class="p">:</span>
+</span><span data-line="87">            <span class="k">return</span> <span class="s2">"offline"</span>
+</span><span data-line="88">        <span class="k">return</span> <span class="s2">"online"</span>
+</span><span data-line="89">
+</span><span data-line="90">    <span class="nd">@staticmethod</span>
+</span><span data-line="91">    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">_probe_queue</span><span class="p">(</span><span class="n">queue_service</span><span class="p">:</span> <span class="n">QueueService</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Literal</span><span class="p">[</span><span class="s2">"online"</span><span class="p">,</span> <span class="s2">"offline"</span><span class="p">]:</span>
+</span><span data-line="92">        <span class="k">try</span><span class="p">:</span>
+</span><span data-line="93">            <span class="k">await</span> <span class="n">queue_service</span><span class="o">.</span><span class="n">list_tasks</span><span class="p">(</span><span class="n">limit</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+</span><span data-line="94">        <span class="k">except</span> <span class="ne">Exception</span><span class="p">:</span>  <span class="c1"># noqa: BLE001</span>
+</span><span data-line="95">            <span class="k">return</span> <span class="s2">"offline"</span>
+</span><span data-line="96">        <span class="k">return</span> <span class="s2">"online"</span></div>
 
 </span></pre></div>
         </article><button class="back-to-top" type="button">

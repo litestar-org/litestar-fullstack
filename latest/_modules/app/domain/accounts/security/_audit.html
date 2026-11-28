@@ -2,7 +2,7 @@
 <html lang="en" data-accent-color="violet" data-content_root="../../../../../">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0"><title>app.domain.accounts.security._event - Litestar Fullstack Docs</title><link rel="index" title="Index" href="../../../../../genindex.html" /><link rel="search" title="Search" href="../../../../../search.html" /><script>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"><title>app.domain.accounts.security._audit - Litestar Fullstack Docs</title><link rel="index" title="Index" href="../../../../../genindex.html" /><link rel="search" title="Search" href="../../../../../search.html" /><script>
     function setColorMode(t){let e=document.documentElement;e.setAttribute("data-color-mode",t);let a=window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches,s=t;"auto"===t&&(s=a?"dark":"light"),"light"===s?(e.classList.remove("dark"),e.classList.add("light")):(e.classList.remove("light"),e.classList.add("dark"))}
     setColorMode(localStorage._theme||"auto");
   </script><link rel="stylesheet" type="text/css" href="../../../../../_static/pygments.css?v=e1a1ceaf" />
@@ -20,7 +20,7 @@
 }
 </style>
     
-  <meta property="og:type" content="website"/><meta property="og:title" content="app.domain.accounts.security._event"/>
+  <meta property="og:type" content="website"/><meta property="og:title" content="app.domain.accounts.security._audit"/>
     <meta name="twitter:card" content="summary"/>
   </head>
 <body><div class="sy-head">
@@ -64,6 +64,7 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l2"><a class="reference internal" href="../../../../../usage/development.html">Development</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../../../usage/startup.html">Starting the Server</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../../../usage/security.html">Security &amp; Authentication</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../../../usage/object-storage.html">Object Storage</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../../../usage/queues-and-mcp.html">Queues, AsyncAPI &amp; MCP Server</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../../../usage/deployment.html">Deployment</a></li>
 </ul>
@@ -150,7 +151,7 @@ data-aria-dark="Switch to auto color mode">
         <span>/</span>
         <meta itemprop="position" content="2" />
       </li><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
-        <strong itemprop="name">app.domain.accounts.security._event</strong>
+        <strong itemprop="name">app.domain.accounts.security._audit</strong>
         <meta itemprop="position" content="3" />
       </li></ol>
     <div class="xl:hidden ml-1">
@@ -163,7 +164,7 @@ data-aria-dark="Switch to auto color mode">
 </div><div class="flex flex-col break-words justify-between">
       <div class="relative min-w-0 max-w-6xl px-6 pb-6 pt-8 xl:px-12">
   <article class="yue" role="main">
-          <h1>Source code for app.domain.accounts.security._event</h1><div class="highlight"><pre>
+          <h1>Source code for app.domain.accounts.security._audit</h1><div class="highlight"><pre>
 <span></span><span data-line="1"><span class="sd">"""Audit-log sink persisting sanitized ``litestar-security`` ``SecurityEvent`` entries."""</span>
 </span><span data-line="2">
 </span><span data-line="3"><span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
@@ -199,7 +200,7 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="33">    <span class="p">}</span>
 </span><span data-line="34"><span class="p">)</span>
 </span><span data-line="35">
-</span><span data-line="36"><span class="n">__all__</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"AuditSecurityEventSink"</span><span class="p">,</span> <span class="s2">"sanitize_event_details"</span><span class="p">,</span> <span class="s2">"security_audit_record"</span><span class="p">)</span>
+</span><span data-line="36"><span class="n">__all__</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"AuditLogEventSink"</span><span class="p">,</span> <span class="s2">"sanitize_event_details"</span><span class="p">,</span> <span class="s2">"security_audit_record"</span><span class="p">)</span>
 </span><span data-line="37">
 </span><span data-line="38">
 <div class="viewcode-block" id="sanitize_event_details">
@@ -263,15 +264,15 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="94">    <span class="p">)</span>
 </span><span data-line="95">
 </span><span data-line="96">
-<div class="viewcode-block" id="AuditSecurityEventSink">
-<a class="viewcode-back" href="../../../../../api/domain/accounts/security.html#app.domain.accounts.security.AuditSecurityEventSink">[docs]</a>
-</span><span data-line="97"><span class="k">class</span><span class="w"> </span><span class="nc">AuditSecurityEventSink</span><span class="p">:</span>
-</span><span data-line="98"><span class="w">    </span><span class="sd">"""``SecurityEventSink`` writing redacted security telemetry to ``AuditLog``."""</span>
+<div class="viewcode-block" id="AuditLogEventSink">
+<a class="viewcode-back" href="../../../../../api/domain/accounts/security.html#app.domain.accounts.security.AuditLogEventSink">[docs]</a>
+</span><span data-line="97"><span class="k">class</span><span class="w"> </span><span class="nc">AuditLogEventSink</span><span class="p">:</span>
+</span><span data-line="98"><span class="w">    </span><span class="sd">"""Writes ``litestar-security`` events to the audit log with sensitive details redacted."""</span>
 </span><span data-line="99">
 </span><span data-line="100">    <span class="vm">__slots__</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"_alchemy_config"</span><span class="p">,</span> <span class="s2">"_strict"</span><span class="p">)</span>
 </span><span data-line="101">
-<div class="viewcode-block" id="AuditSecurityEventSink.__init__">
-<a class="viewcode-back" href="../../../../../api/domain/accounts/security.html#app.domain.accounts.security.AuditSecurityEventSink.__init__">[docs]</a>
+<div class="viewcode-block" id="AuditLogEventSink.__init__">
+<a class="viewcode-back" href="../../../../../api/domain/accounts/security.html#app.domain.accounts.security.AuditLogEventSink.__init__">[docs]</a>
 </span><span data-line="102">    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">alchemy_config</span><span class="p">:</span> <span class="n">SQLAlchemyAsyncConfig</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">strict</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
 </span><span data-line="103"><span class="w">        </span><span class="sd">"""Initialize the audit event sink.</span>
 </span><span data-line="104">
@@ -283,8 +284,8 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="110">        <span class="bp">self</span><span class="o">.</span><span class="n">_strict</span> <span class="o">=</span> <span class="n">strict</span></div>
 
 </span><span data-line="111">
-<div class="viewcode-block" id="AuditSecurityEventSink.emit">
-<a class="viewcode-back" href="../../../../../api/domain/accounts/security.html#app.domain.accounts.security.AuditSecurityEventSink.emit">[docs]</a>
+<div class="viewcode-block" id="AuditLogEventSink.emit">
+<a class="viewcode-back" href="../../../../../api/domain/accounts/security.html#app.domain.accounts.security.AuditLogEventSink.emit">[docs]</a>
 </span><span data-line="112">    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">emit</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">event</span><span class="p">:</span> <span class="n">SecurityEvent</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
 </span><span data-line="113"><span class="w">        </span><span class="sd">"""Persist one sanitized ``SecurityEvent`` record into ``audit_log``.</span>
 </span><span data-line="114">

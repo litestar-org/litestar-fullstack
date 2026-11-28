@@ -64,6 +64,7 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l2"><a class="reference internal" href="../../../../../usage/development.html">Development</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../../../usage/startup.html">Starting the Server</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../../../usage/security.html">Security &amp; Authentication</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../../../usage/object-storage.html">Object Storage</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../../../usage/queues-and-mcp.html">Queues, AsyncAPI &amp; MCP Server</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../../../usage/deployment.html">Deployment</a></li>
 </ul>
@@ -164,7 +165,7 @@ data-aria-dark="Switch to auto color mode">
       <div class="relative min-w-0 max-w-6xl px-6 pb-6 pt-8 xl:px-12">
   <article class="yue" role="main">
           <h1>Source code for app.domain.accounts.security._oauth</h1><div class="highlight"><pre>
-<span></span><span data-line="1"><span class="sd">"""Persistence adapters for ``litestar-security`` OAuth transactions and linked accounts."""</span>
+<span></span><span data-line="1"><span class="sd">"""Stores for in-flight OAuth sign-ins and linked provider accounts."""</span>
 </span><span data-line="2">
 </span><span data-line="3"><span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 </span><span data-line="4">
@@ -210,8 +211,8 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="44">    <span class="kn">from</span><span class="w"> </span><span class="nn">app.lib.settings</span><span class="w"> </span><span class="kn">import</span> <span class="n">Settings</span>
 </span><span data-line="45">
 </span><span data-line="46"><span class="n">__all__</span> <span class="o">=</span> <span class="p">(</span>
-</span><span data-line="47">    <span class="s2">"SQLAlchemyOAuthAccountStore"</span><span class="p">,</span>
-</span><span data-line="48">    <span class="s2">"SQLAlchemyOAuthTransactionStore"</span><span class="p">,</span>
+</span><span data-line="47">    <span class="s2">"OAuthAccountStore"</span><span class="p">,</span>
+</span><span data-line="48">    <span class="s2">"OAuthTransactionStore"</span><span class="p">,</span>
 </span><span data-line="49">    <span class="s2">"build_oauth_protector"</span><span class="p">,</span>
 </span><span data-line="50">    <span class="s2">"deserialize_oauth_tokens"</span><span class="p">,</span>
 </span><span data-line="51">    <span class="s2">"oauth_account_aad"</span><span class="p">,</span>
@@ -293,15 +294,15 @@ data-aria-dark="Switch to auto color mode">
 
 </span><span data-line="116">
 </span><span data-line="117">
-<div class="viewcode-block" id="SQLAlchemyOAuthTransactionStore">
-<a class="viewcode-back" href="../../../../../api/domain/accounts/security.html#app.domain.accounts.security.SQLAlchemyOAuthTransactionStore">[docs]</a>
-</span><span data-line="118"><span class="k">class</span><span class="w"> </span><span class="nc">SQLAlchemyOAuthTransactionStore</span><span class="p">:</span>
-</span><span data-line="119"><span class="w">    </span><span class="sd">"""``OAuthTransactionStore`` adapter keeping PKCE verifiers and nonces encrypted with AES-GCM."""</span>
+<div class="viewcode-block" id="OAuthTransactionStore">
+<a class="viewcode-back" href="../../../../../api/domain/accounts/security.html#app.domain.accounts.security.OAuthTransactionStore">[docs]</a>
+</span><span data-line="118"><span class="k">class</span><span class="w"> </span><span class="nc">OAuthTransactionStore</span><span class="p">:</span>
+</span><span data-line="119"><span class="w">    </span><span class="sd">"""Stores in-flight OAuth sign-ins, keeping PKCE verifiers and nonces encrypted with AES-GCM."""</span>
 </span><span data-line="120">
 </span><span data-line="121">    <span class="vm">__slots__</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"_alchemy_config"</span><span class="p">,</span> <span class="s2">"_protector"</span><span class="p">)</span>
 </span><span data-line="122">
-<div class="viewcode-block" id="SQLAlchemyOAuthTransactionStore.__init__">
-<a class="viewcode-back" href="../../../../../api/domain/accounts/security.html#app.domain.accounts.security.SQLAlchemyOAuthTransactionStore.__init__">[docs]</a>
+<div class="viewcode-block" id="OAuthTransactionStore.__init__">
+<a class="viewcode-back" href="../../../../../api/domain/accounts/security.html#app.domain.accounts.security.OAuthTransactionStore.__init__">[docs]</a>
 </span><span data-line="123">    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span>
 </span><span data-line="124">        <span class="bp">self</span><span class="p">,</span>
 </span><span data-line="125">        <span class="n">alchemy_config</span><span class="p">:</span> <span class="n">SQLAlchemyAsyncConfig</span><span class="p">,</span>
@@ -312,8 +313,8 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="130">        <span class="bp">self</span><span class="o">.</span><span class="n">_protector</span> <span class="o">=</span> <span class="n">protector</span></div>
 
 </span><span data-line="131">
-<div class="viewcode-block" id="SQLAlchemyOAuthTransactionStore.create">
-<a class="viewcode-back" href="../../../../../api/domain/accounts/security.html#app.domain.accounts.security.SQLAlchemyOAuthTransactionStore.create">[docs]</a>
+<div class="viewcode-block" id="OAuthTransactionStore.create">
+<a class="viewcode-back" href="../../../../../api/domain/accounts/security.html#app.domain.accounts.security.OAuthTransactionStore.create">[docs]</a>
 </span><span data-line="132">    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">create</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">transaction</span><span class="p">:</span> <span class="n">OAuthTransaction</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
 </span><span data-line="133"><span class="w">        </span><span class="sd">"""Encrypt PKCE/nonce secrets and persist a single-use OAuth transaction."""</span>
 </span><span data-line="134">        <span class="n">protected_secrets</span> <span class="o">=</span> <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">_protect_secrets</span><span class="p">(</span><span class="n">transaction</span><span class="p">)</span>
@@ -322,8 +323,8 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="137">            <span class="k">await</span> <span class="n">oauth_transactions</span><span class="o">.</span><span class="n">repository</span><span class="o">.</span><span class="n">session</span><span class="o">.</span><span class="n">commit</span><span class="p">()</span></div>
 
 </span><span data-line="138">
-<div class="viewcode-block" id="SQLAlchemyOAuthTransactionStore.consume">
-<a class="viewcode-back" href="../../../../../api/domain/accounts/security.html#app.domain.accounts.security.SQLAlchemyOAuthTransactionStore.consume">[docs]</a>
+<div class="viewcode-block" id="OAuthTransactionStore.consume">
+<a class="viewcode-back" href="../../../../../api/domain/accounts/security.html#app.domain.accounts.security.OAuthTransactionStore.consume">[docs]</a>
 </span><span data-line="139">    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">consume</span><span class="p">(</span>
 </span><span data-line="140">        <span class="bp">self</span><span class="p">,</span>
 </span><span data-line="141">        <span class="o">*</span><span class="p">,</span>
@@ -379,15 +380,15 @@ data-aria-dark="Switch to auto color mode">
 
 </span><span data-line="190">
 </span><span data-line="191">
-<div class="viewcode-block" id="SQLAlchemyOAuthAccountStore">
-<a class="viewcode-back" href="../../../../../api/domain/accounts/security.html#app.domain.accounts.security.SQLAlchemyOAuthAccountStore">[docs]</a>
-</span><span data-line="192"><span class="k">class</span><span class="w"> </span><span class="nc">SQLAlchemyOAuthAccountStore</span><span class="p">:</span>
-</span><span data-line="193"><span class="w">    </span><span class="sd">"""``OAuthAccountStore`` adapter persisting linked OAuth identities and encrypted provider tokens."""</span>
+<div class="viewcode-block" id="OAuthAccountStore">
+<a class="viewcode-back" href="../../../../../api/domain/accounts/security.html#app.domain.accounts.security.OAuthAccountStore">[docs]</a>
+</span><span data-line="192"><span class="k">class</span><span class="w"> </span><span class="nc">OAuthAccountStore</span><span class="p">:</span>
+</span><span data-line="193"><span class="w">    </span><span class="sd">"""Stores OAuth provider accounts linked to users, with their provider tokens encrypted."""</span>
 </span><span data-line="194">
 </span><span data-line="195">    <span class="vm">__slots__</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"_alchemy_config"</span><span class="p">,</span> <span class="s2">"_protector"</span><span class="p">)</span>
 </span><span data-line="196">
-<div class="viewcode-block" id="SQLAlchemyOAuthAccountStore.__init__">
-<a class="viewcode-back" href="../../../../../api/domain/accounts/security.html#app.domain.accounts.security.SQLAlchemyOAuthAccountStore.__init__">[docs]</a>
+<div class="viewcode-block" id="OAuthAccountStore.__init__">
+<a class="viewcode-back" href="../../../../../api/domain/accounts/security.html#app.domain.accounts.security.OAuthAccountStore.__init__">[docs]</a>
 </span><span data-line="197">    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span>
 </span><span data-line="198">        <span class="bp">self</span><span class="p">,</span>
 </span><span data-line="199">        <span class="n">alchemy_config</span><span class="p">:</span> <span class="n">SQLAlchemyAsyncConfig</span><span class="p">,</span>
@@ -398,8 +399,8 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="204">        <span class="bp">self</span><span class="o">.</span><span class="n">_protector</span> <span class="o">=</span> <span class="n">protector</span></div>
 
 </span><span data-line="205">
-<div class="viewcode-block" id="SQLAlchemyOAuthAccountStore.link">
-<a class="viewcode-back" href="../../../../../api/domain/accounts/security.html#app.domain.accounts.security.SQLAlchemyOAuthAccountStore.link">[docs]</a>
+<div class="viewcode-block" id="OAuthAccountStore.link">
+<a class="viewcode-back" href="../../../../../api/domain/accounts/security.html#app.domain.accounts.security.OAuthAccountStore.link">[docs]</a>
 </span><span data-line="206">    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">link</span><span class="p">(</span>
 </span><span data-line="207">        <span class="bp">self</span><span class="p">,</span>
 </span><span data-line="208">        <span class="n">account_id</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
@@ -437,8 +438,8 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="240">            <span class="k">return</span> <span class="n">oauth_accounts</span><span class="o">.</span><span class="n">to_linked_account</span><span class="p">(</span><span class="n">oauth_account</span><span class="p">)</span></div>
 
 </span><span data-line="241">
-<div class="viewcode-block" id="SQLAlchemyOAuthAccountStore.login">
-<a class="viewcode-back" href="../../../../../api/domain/accounts/security.html#app.domain.accounts.security.SQLAlchemyOAuthAccountStore.login">[docs]</a>
+<div class="viewcode-block" id="OAuthAccountStore.login">
+<a class="viewcode-back" href="../../../../../api/domain/accounts/security.html#app.domain.accounts.security.OAuthAccountStore.login">[docs]</a>
 </span><span data-line="242">    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">login</span><span class="p">(</span>
 </span><span data-line="243">        <span class="bp">self</span><span class="p">,</span>
 </span><span data-line="244">        <span class="n">identity</span><span class="p">:</span> <span class="n">ProviderIdentity</span><span class="p">,</span>
@@ -470,8 +471,8 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="270">            <span class="k">return</span> <span class="n">outcome</span></div>
 
 </span><span data-line="271">
-<div class="viewcode-block" id="SQLAlchemyOAuthAccountStore.resolve_provider_account">
-<a class="viewcode-back" href="../../../../../api/domain/accounts/security.html#app.domain.accounts.security.SQLAlchemyOAuthAccountStore.resolve_provider_account">[docs]</a>
+<div class="viewcode-block" id="OAuthAccountStore.resolve_provider_account">
+<a class="viewcode-back" href="../../../../../api/domain/accounts/security.html#app.domain.accounts.security.OAuthAccountStore.resolve_provider_account">[docs]</a>
 </span><span data-line="272">    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">resolve_provider_account</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">account_id</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">provider</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">LinkedProviderAccount</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
 </span><span data-line="273"><span class="w">        </span><span class="sd">"""Resolve an account's linked OAuth identity for the named provider.</span>
 </span><span data-line="274">
@@ -486,8 +487,8 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="283">            <span class="k">return</span> <span class="n">oauth_accounts</span><span class="o">.</span><span class="n">to_linked_account</span><span class="p">(</span><span class="n">oauth_account</span><span class="p">)</span> <span class="k">if</span> <span class="n">oauth_account</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="kc">None</span></div>
 
 </span><span data-line="284">
-<div class="viewcode-block" id="SQLAlchemyOAuthAccountStore.upgrade">
-<a class="viewcode-back" href="../../../../../api/domain/accounts/security.html#app.domain.accounts.security.SQLAlchemyOAuthAccountStore.upgrade">[docs]</a>
+<div class="viewcode-block" id="OAuthAccountStore.upgrade">
+<a class="viewcode-back" href="../../../../../api/domain/accounts/security.html#app.domain.accounts.security.OAuthAccountStore.upgrade">[docs]</a>
 </span><span data-line="285">    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">upgrade</span><span class="p">(</span>
 </span><span data-line="286">        <span class="bp">self</span><span class="p">,</span>
 </span><span data-line="287">        <span class="n">account_id</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
@@ -530,8 +531,8 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="324">            <span class="k">return</span> <span class="n">oauth_accounts</span><span class="o">.</span><span class="n">to_linked_account</span><span class="p">(</span><span class="n">oauth_account</span><span class="p">)</span></div>
 
 </span><span data-line="325">
-<div class="viewcode-block" id="SQLAlchemyOAuthAccountStore.unlink">
-<a class="viewcode-back" href="../../../../../api/domain/accounts/security.html#app.domain.accounts.security.SQLAlchemyOAuthAccountStore.unlink">[docs]</a>
+<div class="viewcode-block" id="OAuthAccountStore.unlink">
+<a class="viewcode-back" href="../../../../../api/domain/accounts/security.html#app.domain.accounts.security.OAuthAccountStore.unlink">[docs]</a>
 </span><span data-line="326">    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">unlink</span><span class="p">(</span>
 </span><span data-line="327">        <span class="bp">self</span><span class="p">,</span>
 </span><span data-line="328">        <span class="n">account_id</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
@@ -562,8 +563,8 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="353">        <span class="k">return</span> <span class="n">UnlinkOutcome</span><span class="p">(</span><span class="n">status</span><span class="p">,</span> <span class="n">provider_account_id</span> <span class="k">if</span> <span class="n">status</span> <span class="ow">is</span> <span class="n">UnlinkStatus</span><span class="o">.</span><span class="n">UNLINKED</span> <span class="k">else</span> <span class="kc">None</span><span class="p">)</span></div>
 
 </span><span data-line="354">
-<div class="viewcode-block" id="SQLAlchemyOAuthAccountStore.get_tokens">
-<a class="viewcode-back" href="../../../../../api/domain/accounts/security.html#app.domain.accounts.security.SQLAlchemyOAuthAccountStore.get_tokens">[docs]</a>
+<div class="viewcode-block" id="OAuthAccountStore.get_tokens">
+<a class="viewcode-back" href="../../../../../api/domain/accounts/security.html#app.domain.accounts.security.OAuthAccountStore.get_tokens">[docs]</a>
 </span><span data-line="355">    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">get_tokens</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">provider_account_id</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">now</span><span class="p">:</span> <span class="n">datetime</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">StoredProviderTokens</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
 </span><span data-line="356"><span class="w">        </span><span class="sd">"""Decrypt and return retained OAuth tokens for a linked account.</span>
 </span><span data-line="357">
@@ -584,8 +585,8 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="372">            <span class="k">return</span> <span class="n">oauth_accounts</span><span class="o">.</span><span class="n">to_stored_tokens</span><span class="p">(</span><span class="n">oauth_account</span><span class="p">,</span> <span class="n">tokens</span><span class="p">)</span></div>
 
 </span><span data-line="373">
-<div class="viewcode-block" id="SQLAlchemyOAuthAccountStore.replace_tokens">
-<a class="viewcode-back" href="../../../../../api/domain/accounts/security.html#app.domain.accounts.security.SQLAlchemyOAuthAccountStore.replace_tokens">[docs]</a>
+<div class="viewcode-block" id="OAuthAccountStore.replace_tokens">
+<a class="viewcode-back" href="../../../../../api/domain/accounts/security.html#app.domain.accounts.security.OAuthAccountStore.replace_tokens">[docs]</a>
 </span><span data-line="374">    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">replace_tokens</span><span class="p">(</span>
 </span><span data-line="375">        <span class="bp">self</span><span class="p">,</span>
 </span><span data-line="376">        <span class="n">provider_account_id</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
@@ -615,8 +616,8 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="400">            <span class="k">return</span> <span class="n">replaced</span></div>
 
 </span><span data-line="401">
-<div class="viewcode-block" id="SQLAlchemyOAuthAccountStore.discard_tokens">
-<a class="viewcode-back" href="../../../../../api/domain/accounts/security.html#app.domain.accounts.security.SQLAlchemyOAuthAccountStore.discard_tokens">[docs]</a>
+<div class="viewcode-block" id="OAuthAccountStore.discard_tokens">
+<a class="viewcode-back" href="../../../../../api/domain/accounts/security.html#app.domain.accounts.security.OAuthAccountStore.discard_tokens">[docs]</a>
 </span><span data-line="402">    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">discard_tokens</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">provider_account_id</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">expected_version</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
 </span><span data-line="403"><span class="w">        </span><span class="sd">"""Remove retained encrypted tokens for a linked OAuth account.</span>
 </span><span data-line="404">
@@ -632,8 +633,8 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="414">            <span class="k">return</span> <span class="n">discarded</span></div>
 
 </span><span data-line="415">
-<div class="viewcode-block" id="SQLAlchemyOAuthAccountStore.stage_revocation_retry">
-<a class="viewcode-back" href="../../../../../api/domain/accounts/security.html#app.domain.accounts.security.SQLAlchemyOAuthAccountStore.stage_revocation_retry">[docs]</a>
+<div class="viewcode-block" id="OAuthAccountStore.stage_revocation_retry">
+<a class="viewcode-back" href="../../../../../api/domain/accounts/security.html#app.domain.accounts.security.OAuthAccountStore.stage_revocation_retry">[docs]</a>
 </span><span data-line="416">    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">stage_revocation_retry</span><span class="p">(</span>
 </span><span data-line="417">        <span class="bp">self</span><span class="p">,</span>
 </span><span data-line="418">        <span class="n">failure</span><span class="p">:</span> <span class="n">OAuthRevocationFailure</span><span class="p">,</span>

@@ -64,6 +64,7 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l2"><a class="reference internal" href="../../../../../usage/development.html">Development</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../../../usage/startup.html">Starting the Server</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../../../usage/security.html">Security &amp; Authentication</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../../../usage/object-storage.html">Object Storage</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../../../usage/queues-and-mcp.html">Queues, AsyncAPI &amp; MCP Server</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../../../usage/deployment.html">Deployment</a></li>
 </ul>
@@ -168,461 +169,567 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="2">
 </span><span data-line="3"><span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 </span><span data-line="4">
-</span><span data-line="5"><span class="kn">from</span><span class="w"> </span><span class="nn">datetime</span><span class="w"> </span><span class="kn">import</span> <span class="n">UTC</span><span class="p">,</span> <span class="n">datetime</span>
-</span><span data-line="6"><span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">TYPE_CHECKING</span>
-</span><span data-line="7"><span class="kn">from</span><span class="w"> </span><span class="nn">uuid</span><span class="w"> </span><span class="kn">import</span> <span class="n">UUID</span>
-</span><span data-line="8">
-</span><span data-line="9"><span class="kn">from</span><span class="w"> </span><span class="nn">advanced_alchemy.extensions.litestar</span><span class="w"> </span><span class="kn">import</span> <span class="n">service</span>
-</span><span data-line="10"><span class="kn">from</span><span class="w"> </span><span class="nn">litestar.exceptions</span><span class="w"> </span><span class="kn">import</span> <span class="n">ClientException</span><span class="p">,</span> <span class="n">PermissionDeniedException</span>
-</span><span data-line="11"><span class="kn">from</span><span class="w"> </span><span class="nn">litestar_security.accounts</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
-</span><span data-line="12">    <span class="n">Argon2PasswordHasher</span><span class="p">,</span>
-</span><span data-line="13">    <span class="n">LocalAccountState</span><span class="p">,</span>
-</span><span data-line="14">    <span class="n">LoginMethod</span><span class="p">,</span>
-</span><span data-line="15">    <span class="n">PasswordCredentialState</span><span class="p">,</span>
-</span><span data-line="16">    <span class="n">PasswordPolicy</span><span class="p">,</span>
-</span><span data-line="17">    <span class="n">PasswordPolicyViolation</span><span class="p">,</span>
-</span><span data-line="18">    <span class="n">normalize_identifier</span><span class="p">,</span>
-</span><span data-line="19"><span class="p">)</span>
-</span><span data-line="20"><span class="kn">from</span><span class="w"> </span><span class="nn">sqlalchemy</span><span class="w"> </span><span class="kn">import</span> <span class="n">select</span><span class="p">,</span> <span class="n">update</span>
-</span><span data-line="21"><span class="kn">from</span><span class="w"> </span><span class="nn">sqlalchemy.orm</span><span class="w"> </span><span class="kn">import</span> <span class="n">undefer_group</span>
-</span><span data-line="22">
-</span><span data-line="23"><span class="kn">from</span><span class="w"> </span><span class="nn">app.db</span><span class="w"> </span><span class="kn">import</span> <span class="n">models</span> <span class="k">as</span> <span class="n">m</span>
-</span><span data-line="24"><span class="kn">from</span><span class="w"> </span><span class="nn">app.domain.accounts.services._role</span><span class="w"> </span><span class="kn">import</span> <span class="n">RoleService</span>
-</span><span data-line="25"><span class="kn">from</span><span class="w"> </span><span class="nn">app.domain.accounts.services._session</span><span class="w"> </span><span class="kn">import</span> <span class="n">UserSessionService</span>
-</span><span data-line="26"><span class="kn">from</span><span class="w"> </span><span class="nn">app.domain.accounts.services._statements</span><span class="w"> </span><span class="kn">import</span> <span class="n">ACCOUNT_STATE_LOAD</span><span class="p">,</span> <span class="n">affected_rows</span>
-</span><span data-line="27">
-</span><span data-line="28"><span class="k">if</span> <span class="n">TYPE_CHECKING</span><span class="p">:</span>
-</span><span data-line="29">    <span class="kn">from</span><span class="w"> </span><span class="nn">advanced_alchemy.service</span><span class="w"> </span><span class="kn">import</span> <span class="n">ModelDictT</span>
-</span><span data-line="30">    <span class="kn">from</span><span class="w"> </span><span class="nn">sqlalchemy</span><span class="w"> </span><span class="kn">import</span> <span class="n">ColumnElement</span>
+</span><span data-line="5"><span class="kn">from</span><span class="w"> </span><span class="nn">contextlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">suppress</span>
+</span><span data-line="6"><span class="kn">from</span><span class="w"> </span><span class="nn">datetime</span><span class="w"> </span><span class="kn">import</span> <span class="n">UTC</span><span class="p">,</span> <span class="n">datetime</span>
+</span><span data-line="7"><span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">TYPE_CHECKING</span><span class="p">,</span> <span class="n">Final</span>
+</span><span data-line="8"><span class="kn">from</span><span class="w"> </span><span class="nn">uuid</span><span class="w"> </span><span class="kn">import</span> <span class="n">UUID</span><span class="p">,</span> <span class="n">uuid4</span>
+</span><span data-line="9">
+</span><span data-line="10"><span class="kn">from</span><span class="w"> </span><span class="nn">advanced_alchemy.extensions.litestar</span><span class="w"> </span><span class="kn">import</span> <span class="n">service</span>
+</span><span data-line="11"><span class="kn">from</span><span class="w"> </span><span class="nn">advanced_alchemy.types.file_object</span><span class="w"> </span><span class="kn">import</span> <span class="n">FileObject</span>
+</span><span data-line="12"><span class="kn">from</span><span class="w"> </span><span class="nn">litestar.exceptions</span><span class="w"> </span><span class="kn">import</span> <span class="n">ClientException</span><span class="p">,</span> <span class="n">PermissionDeniedException</span><span class="p">,</span> <span class="n">ServiceUnavailableException</span>
+</span><span data-line="13"><span class="kn">from</span><span class="w"> </span><span class="nn">litestar.status_codes</span><span class="w"> </span><span class="kn">import</span> <span class="n">HTTP_413_REQUEST_ENTITY_TOO_LARGE</span>
+</span><span data-line="14"><span class="kn">from</span><span class="w"> </span><span class="nn">litestar_security.accounts</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+</span><span data-line="15">    <span class="n">Argon2PasswordHasher</span><span class="p">,</span>
+</span><span data-line="16">    <span class="n">LocalAccountState</span><span class="p">,</span>
+</span><span data-line="17">    <span class="n">LoginMethod</span><span class="p">,</span>
+</span><span data-line="18">    <span class="n">PasswordCredentialState</span><span class="p">,</span>
+</span><span data-line="19">    <span class="n">PasswordPolicy</span><span class="p">,</span>
+</span><span data-line="20">    <span class="n">PasswordPolicyViolation</span><span class="p">,</span>
+</span><span data-line="21">    <span class="n">normalize_identifier</span><span class="p">,</span>
+</span><span data-line="22"><span class="p">)</span>
+</span><span data-line="23"><span class="kn">from</span><span class="w"> </span><span class="nn">sqlalchemy</span><span class="w"> </span><span class="kn">import</span> <span class="n">select</span><span class="p">,</span> <span class="n">update</span>
+</span><span data-line="24"><span class="kn">from</span><span class="w"> </span><span class="nn">sqlalchemy.orm</span><span class="w"> </span><span class="kn">import</span> <span class="n">undefer_group</span>
+</span><span data-line="25">
+</span><span data-line="26"><span class="kn">from</span><span class="w"> </span><span class="nn">app.db</span><span class="w"> </span><span class="kn">import</span> <span class="n">models</span> <span class="k">as</span> <span class="n">m</span>
+</span><span data-line="27"><span class="kn">from</span><span class="w"> </span><span class="nn">app.domain.accounts.services._role</span><span class="w"> </span><span class="kn">import</span> <span class="n">RoleService</span>
+</span><span data-line="28"><span class="kn">from</span><span class="w"> </span><span class="nn">app.domain.accounts.services._session</span><span class="w"> </span><span class="kn">import</span> <span class="n">UserSessionService</span>
+</span><span data-line="29"><span class="kn">from</span><span class="w"> </span><span class="nn">app.domain.accounts.services._statements</span><span class="w"> </span><span class="kn">import</span> <span class="n">ACCOUNT_STATE_LOAD</span><span class="p">,</span> <span class="n">affected_rows</span>
+</span><span data-line="30"><span class="kn">from</span><span class="w"> </span><span class="nn">app.lib.storage</span><span class="w"> </span><span class="kn">import</span> <span class="n">STORAGE_BACKEND_KEY</span><span class="p">,</span> <span class="n">storage_available</span>
 </span><span data-line="31">
-</span><span data-line="32"><span class="n">_COMMON_PASSWORDS</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"administrator"</span><span class="p">,</span> <span class="s2">"password1234"</span><span class="p">,</span> <span class="s2">"password12345"</span><span class="p">})</span>
-</span><span data-line="33"><span class="n">PASSWORD_POLICY</span> <span class="o">=</span> <span class="n">PasswordPolicy</span><span class="p">(</span>
-</span><span data-line="34">    <span class="n">minimum_length</span><span class="o">=</span><span class="mi">12</span><span class="p">,</span>
-</span><span data-line="35">    <span class="n">maximum_length</span><span class="o">=</span><span class="mi">128</span><span class="p">,</span>
-</span><span data-line="36">    <span class="n">compromised</span><span class="o">=</span><span class="k">lambda</span> <span class="n">password</span><span class="p">:</span> <span class="n">password</span><span class="o">.</span><span class="n">casefold</span><span class="p">()</span> <span class="ow">in</span> <span class="n">_COMMON_PASSWORDS</span><span class="p">,</span>
-</span><span data-line="37"><span class="p">)</span>
-</span><span data-line="38"><span class="sd">"""The one rule set every new password must satisfy, wherever it is chosen.</span>
-</span><span data-line="39">
-</span><span data-line="40"><span class="sd">A password is 12 to 128 characters long and is not on the common-password list, whatever its letter case.</span>
-</span><span data-line="41"><span class="sd">A caller that knows the account also passes its email address, which the password may not repeat. The</span>
-</span><span data-line="42"><span class="sd">security configuration hands the policy to ``LocalAuth`` for sign-up, password reset, and its own password</span>
-</span><span data-line="43"><span class="sd">change; ``UserService.hash_password`` applies it everywhere the application sets a password.</span>
-</span><span data-line="44"><span class="sd">"""</span>
-</span><span data-line="45">
-</span><span data-line="46"><span class="n">_PASSWORD_HASHER</span> <span class="o">=</span> <span class="n">Argon2PasswordHasher</span><span class="p">()</span>
-</span><span data-line="47"><span class="n">_PASSWORD_VIOLATION_MESSAGES</span> <span class="o">=</span> <span class="p">{</span>
-</span><span data-line="48">    <span class="n">PasswordPolicyViolation</span><span class="o">.</span><span class="n">TOO_SHORT</span><span class="p">:</span> <span class="sa">f</span><span class="s2">"Password must be at least </span><span class="si">{</span><span class="n">PASSWORD_POLICY</span><span class="o">.</span><span class="n">minimum_length</span><span class="si">}</span><span class="s2"> characters long."</span><span class="p">,</span>
-</span><span data-line="49">    <span class="n">PasswordPolicyViolation</span><span class="o">.</span><span class="n">TOO_LONG</span><span class="p">:</span> <span class="sa">f</span><span class="s2">"Password must not exceed </span><span class="si">{</span><span class="n">PASSWORD_POLICY</span><span class="o">.</span><span class="n">maximum_length</span><span class="si">}</span><span class="s2"> characters."</span><span class="p">,</span>
-</span><span data-line="50">    <span class="n">PasswordPolicyViolation</span><span class="o">.</span><span class="n">TOO_MANY_BYTES</span><span class="p">:</span> <span class="sa">f</span><span class="s2">"Password must not exceed </span><span class="si">{</span><span class="n">PASSWORD_POLICY</span><span class="o">.</span><span class="n">maximum_bytes</span><span class="si">}</span><span class="s2"> bytes."</span><span class="p">,</span>
-</span><span data-line="51">    <span class="n">PasswordPolicyViolation</span><span class="o">.</span><span class="n">INVALID_TEXT</span><span class="p">:</span> <span class="s2">"Password must be valid text."</span><span class="p">,</span>
-</span><span data-line="52">    <span class="n">PasswordPolicyViolation</span><span class="o">.</span><span class="n">MATCHES_IDENTIFIER</span><span class="p">:</span> <span class="s2">"Password must not be the same as the email address."</span><span class="p">,</span>
-</span><span data-line="53">    <span class="n">PasswordPolicyViolation</span><span class="o">.</span><span class="n">COMPROMISED</span><span class="p">:</span> <span class="s2">"Password is too common. Choose one that is harder to guess."</span><span class="p">,</span>
-</span><span data-line="54"><span class="p">}</span>
-</span><span data-line="55">
-</span><span data-line="56">
+</span><span data-line="32"><span class="k">if</span> <span class="n">TYPE_CHECKING</span><span class="p">:</span>
+</span><span data-line="33">    <span class="kn">from</span><span class="w"> </span><span class="nn">advanced_alchemy.service</span><span class="w"> </span><span class="kn">import</span> <span class="n">ModelDictT</span>
+</span><span data-line="34">    <span class="kn">from</span><span class="w"> </span><span class="nn">sqlalchemy</span><span class="w"> </span><span class="kn">import</span> <span class="n">ColumnElement</span>
+</span><span data-line="35">
+</span><span data-line="36"><span class="n">_COMMON_PASSWORDS</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"administrator"</span><span class="p">,</span> <span class="s2">"password1234"</span><span class="p">,</span> <span class="s2">"password12345"</span><span class="p">})</span>
+</span><span data-line="37"><span class="n">PASSWORD_POLICY</span> <span class="o">=</span> <span class="n">PasswordPolicy</span><span class="p">(</span>
+</span><span data-line="38">    <span class="n">minimum_length</span><span class="o">=</span><span class="mi">12</span><span class="p">,</span>
+</span><span data-line="39">    <span class="n">maximum_length</span><span class="o">=</span><span class="mi">128</span><span class="p">,</span>
+</span><span data-line="40">    <span class="n">compromised</span><span class="o">=</span><span class="k">lambda</span> <span class="n">password</span><span class="p">:</span> <span class="n">password</span><span class="o">.</span><span class="n">casefold</span><span class="p">()</span> <span class="ow">in</span> <span class="n">_COMMON_PASSWORDS</span><span class="p">,</span>
+</span><span data-line="41"><span class="p">)</span>
+</span><span data-line="42"><span class="sd">"""The one rule set every new password must satisfy, wherever it is chosen.</span>
+</span><span data-line="43">
+</span><span data-line="44"><span class="sd">A password is 12 to 128 characters long and is not on the common-password list, whatever its letter case.</span>
+</span><span data-line="45"><span class="sd">A caller that knows the account also passes its email address, which the password may not repeat. The</span>
+</span><span data-line="46"><span class="sd">security configuration hands the policy to ``LocalAuth`` for sign-up, password reset, and its own password</span>
+</span><span data-line="47"><span class="sd">change; ``UserService.hash_password`` applies it everywhere the application sets a password.</span>
+</span><span data-line="48"><span class="sd">"""</span>
+</span><span data-line="49">
+</span><span data-line="50"><span class="n">_PASSWORD_HASHER</span> <span class="o">=</span> <span class="n">Argon2PasswordHasher</span><span class="p">()</span>
+</span><span data-line="51"><span class="n">_PASSWORD_VIOLATION_MESSAGES</span> <span class="o">=</span> <span class="p">{</span>
+</span><span data-line="52">    <span class="n">PasswordPolicyViolation</span><span class="o">.</span><span class="n">TOO_SHORT</span><span class="p">:</span> <span class="sa">f</span><span class="s2">"Password must be at least </span><span class="si">{</span><span class="n">PASSWORD_POLICY</span><span class="o">.</span><span class="n">minimum_length</span><span class="si">}</span><span class="s2"> characters long."</span><span class="p">,</span>
+</span><span data-line="53">    <span class="n">PasswordPolicyViolation</span><span class="o">.</span><span class="n">TOO_LONG</span><span class="p">:</span> <span class="sa">f</span><span class="s2">"Password must not exceed </span><span class="si">{</span><span class="n">PASSWORD_POLICY</span><span class="o">.</span><span class="n">maximum_length</span><span class="si">}</span><span class="s2"> characters."</span><span class="p">,</span>
+</span><span data-line="54">    <span class="n">PasswordPolicyViolation</span><span class="o">.</span><span class="n">TOO_MANY_BYTES</span><span class="p">:</span> <span class="sa">f</span><span class="s2">"Password must not exceed </span><span class="si">{</span><span class="n">PASSWORD_POLICY</span><span class="o">.</span><span class="n">maximum_bytes</span><span class="si">}</span><span class="s2"> bytes."</span><span class="p">,</span>
+</span><span data-line="55">    <span class="n">PasswordPolicyViolation</span><span class="o">.</span><span class="n">INVALID_TEXT</span><span class="p">:</span> <span class="s2">"Password must be valid text."</span><span class="p">,</span>
+</span><span data-line="56">    <span class="n">PasswordPolicyViolation</span><span class="o">.</span><span class="n">MATCHES_IDENTIFIER</span><span class="p">:</span> <span class="s2">"Password must not be the same as the email address."</span><span class="p">,</span>
+</span><span data-line="57">    <span class="n">PasswordPolicyViolation</span><span class="o">.</span><span class="n">COMPROMISED</span><span class="p">:</span> <span class="s2">"Password is too common. Choose one that is harder to guess."</span><span class="p">,</span>
+</span><span data-line="58"><span class="p">}</span>
+</span><span data-line="59">
+</span><span data-line="60"><span class="n">AVATAR_MAX_BYTES</span><span class="p">:</span> <span class="n">Final</span> <span class="o">=</span> <span class="mi">5</span> <span class="o">*</span> <span class="mi">1024</span> <span class="o">*</span> <span class="mi">1024</span>
+</span><span data-line="61"><span class="sd">"""Largest avatar image accepted, in bytes."""</span>
+</span><span data-line="62"><span class="n">AVATAR_EXTENSIONS</span><span class="p">:</span> <span class="n">Final</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"image/jpeg"</span><span class="p">:</span> <span class="s2">"jpg"</span><span class="p">,</span> <span class="s2">"image/png"</span><span class="p">:</span> <span class="s2">"png"</span><span class="p">,</span> <span class="s2">"image/gif"</span><span class="p">:</span> <span class="s2">"gif"</span><span class="p">,</span> <span class="s2">"image/webp"</span><span class="p">:</span> <span class="s2">"webp"</span><span class="p">}</span>
+</span><span data-line="63"><span class="sd">"""Accepted avatar content types and the file extension each is stored under."""</span>
+</span><span data-line="64"><span class="n">AVATAR_UNAVAILABLE_DETAIL</span><span class="p">:</span> <span class="n">Final</span> <span class="o">=</span> <span class="s2">"Avatar uploads are not available because object storage is not configured."</span>
+</span><span data-line="65">
+</span><span data-line="66">
+<div class="viewcode-block" id="detect_image_type">
+<a class="viewcode-back" href="../../../../../api/domain/accounts/services.html#app.domain.accounts.services.detect_image_type">[docs]</a>
+</span><span data-line="67"><span class="k">def</span><span class="w"> </span><span class="nf">detect_image_type</span><span class="p">(</span><span class="n">data</span><span class="p">:</span> <span class="nb">bytes</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="68"><span class="w">    </span><span class="sd">"""Identify a JPEG, PNG, GIF, or WebP image from its leading magic bytes.</span>
+</span><span data-line="69">
+</span><span data-line="70"><span class="sd">    The client's filename and ``Content-Type`` are never consulted, so a renamed file or an SVG is rejected.</span>
+</span><span data-line="71">
+</span><span data-line="72"><span class="sd">    Returns:</span>
+</span><span data-line="73"><span class="sd">        The image's content type, or ``None`` when the bytes are not one of the accepted formats.</span>
+</span><span data-line="74"><span class="sd">    """</span>
+</span><span data-line="75">    <span class="k">if</span> <span class="n">data</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="sa">b</span><span class="s2">"</span><span class="se">\xff\xd8\xff</span><span class="s2">"</span><span class="p">):</span>
+</span><span data-line="76">        <span class="k">return</span> <span class="s2">"image/jpeg"</span>
+</span><span data-line="77">    <span class="k">if</span> <span class="n">data</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="sa">b</span><span class="s2">"</span><span class="se">\x89</span><span class="s2">PNG</span><span class="se">\r\n\x1a\n</span><span class="s2">"</span><span class="p">):</span>
+</span><span data-line="78">        <span class="k">return</span> <span class="s2">"image/png"</span>
+</span><span data-line="79">    <span class="k">if</span> <span class="n">data</span><span class="o">.</span><span class="n">startswith</span><span class="p">((</span><span class="sa">b</span><span class="s2">"GIF87a"</span><span class="p">,</span> <span class="sa">b</span><span class="s2">"GIF89a"</span><span class="p">)):</span>
+</span><span data-line="80">        <span class="k">return</span> <span class="s2">"image/gif"</span>
+</span><span data-line="81">    <span class="k">if</span> <span class="n">data</span><span class="p">[:</span><span class="mi">4</span><span class="p">]</span> <span class="o">==</span> <span class="sa">b</span><span class="s2">"RIFF"</span> <span class="ow">and</span> <span class="n">data</span><span class="p">[</span><span class="mi">8</span><span class="p">:</span><span class="mi">12</span><span class="p">]</span> <span class="o">==</span> <span class="sa">b</span><span class="s2">"WEBP"</span><span class="p">:</span>
+</span><span data-line="82">        <span class="k">return</span> <span class="s2">"image/webp"</span>
+</span><span data-line="83">    <span class="k">return</span> <span class="kc">None</span></div>
+
+</span><span data-line="84">
+</span><span data-line="85">
+<div class="viewcode-block" id="validate_avatar">
+<a class="viewcode-back" href="../../../../../api/domain/accounts/services.html#app.domain.accounts.services.validate_avatar">[docs]</a>
+</span><span data-line="86"><span class="k">def</span><span class="w"> </span><span class="nf">validate_avatar</span><span class="p">(</span><span class="n">data</span><span class="p">:</span> <span class="nb">bytes</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span data-line="87"><span class="w">    </span><span class="sd">"""Check an avatar upload's size and format.</span>
+</span><span data-line="88">
+</span><span data-line="89"><span class="sd">    Returns:</span>
+</span><span data-line="90"><span class="sd">        The content type detected from the image's magic bytes.</span>
+</span><span data-line="91">
+</span><span data-line="92"><span class="sd">    Raises:</span>
+</span><span data-line="93"><span class="sd">        ClientException: With status 413 when the image exceeds ``AVATAR_MAX_BYTES``, or 400 when it is</span>
+</span><span data-line="94"><span class="sd">            empty or not a JPEG, PNG, GIF, or WebP image.</span>
+</span><span data-line="95"><span class="sd">    """</span>
+</span><span data-line="96">    <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">data</span><span class="p">)</span> <span class="o">&gt;</span> <span class="n">AVATAR_MAX_BYTES</span><span class="p">:</span>
+</span><span data-line="97">        <span class="k">raise</span> <span class="n">ClientException</span><span class="p">(</span>
+</span><span data-line="98">            <span class="n">detail</span><span class="o">=</span><span class="sa">f</span><span class="s2">"Avatar images must be </span><span class="si">{</span><span class="n">AVATAR_MAX_BYTES</span><span class="w"> </span><span class="o">//</span><span class="w"> </span><span class="p">(</span><span class="mi">1024</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="mi">1024</span><span class="p">)</span><span class="si">}</span><span class="s2"> MB or smaller."</span><span class="p">,</span>
+</span><span data-line="99">            <span class="n">status_code</span><span class="o">=</span><span class="n">HTTP_413_REQUEST_ENTITY_TOO_LARGE</span><span class="p">,</span>
+</span><span data-line="100">        <span class="p">)</span>
+</span><span data-line="101">    <span class="n">content_type</span> <span class="o">=</span> <span class="n">detect_image_type</span><span class="p">(</span><span class="n">data</span><span class="p">)</span>
+</span><span data-line="102">    <span class="k">if</span> <span class="n">content_type</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="103">        <span class="k">raise</span> <span class="n">ClientException</span><span class="p">(</span><span class="n">detail</span><span class="o">=</span><span class="s2">"Avatar images must be JPEG, PNG, GIF, or WebP files."</span><span class="p">)</span>
+</span><span data-line="104">    <span class="k">return</span> <span class="n">content_type</span></div>
+
+</span><span data-line="105">
+</span><span data-line="106">
 <div class="viewcode-block" id="UserService">
 <a class="viewcode-back" href="../../../../../api/domain/accounts/services.html#app.domain.accounts.services.UserService">[docs]</a>
-</span><span data-line="57"><span class="k">class</span><span class="w"> </span><span class="nc">UserService</span><span class="p">(</span><span class="n">service</span><span class="o">.</span><span class="n">SQLAlchemyAsyncRepositoryService</span><span class="p">[</span><span class="n">m</span><span class="o">.</span><span class="n">User</span><span class="p">]):</span>
-</span><span data-line="58"><span class="w">    </span><span class="sd">"""Handles database operations for user accounts using Argon2 password hashing."""</span>
-</span><span data-line="59">
-</span><span data-line="60">    <span class="n">match_fields</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"email"</span><span class="p">]</span>
-</span><span data-line="61">
+</span><span data-line="107"><span class="k">class</span><span class="w"> </span><span class="nc">UserService</span><span class="p">(</span><span class="n">service</span><span class="o">.</span><span class="n">SQLAlchemyAsyncRepositoryService</span><span class="p">[</span><span class="n">m</span><span class="o">.</span><span class="n">User</span><span class="p">]):</span>
+</span><span data-line="108"><span class="w">    </span><span class="sd">"""Handles database operations for user accounts using Argon2 password hashing."""</span>
+</span><span data-line="109">
+</span><span data-line="110">    <span class="n">match_fields</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"email"</span><span class="p">]</span>
+</span><span data-line="111">
 <div class="viewcode-block" id="UserService.to_model_on_create">
 <a class="viewcode-back" href="../../../../../api/domain/accounts/services.html#app.domain.accounts.services.UserService.to_model_on_create">[docs]</a>
-</span><span data-line="62">    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">to_model_on_create</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">data</span><span class="p">:</span> <span class="n">ModelDictT</span><span class="p">[</span><span class="n">m</span><span class="o">.</span><span class="n">User</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="n">ModelDictT</span><span class="p">[</span><span class="n">m</span><span class="o">.</span><span class="n">User</span><span class="p">]:</span>
-</span><span data-line="63"><span class="w">        </span><span class="sd">"""Normalize the email address, hash a plaintext password, and attach an initial role before creation.</span>
-</span><span data-line="64">
-</span><span data-line="65"><span class="sd">        Returns:</span>
-</span><span data-line="66"><span class="sd">            Normalized user payload or model instance ready for persistence.</span>
-</span><span data-line="67"><span class="sd">        """</span>
-</span><span data-line="68">        <span class="k">return</span> <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">_populate_model</span><span class="p">(</span><span class="n">data</span><span class="p">)</span></div>
+</span><span data-line="112">    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">to_model_on_create</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">data</span><span class="p">:</span> <span class="n">ModelDictT</span><span class="p">[</span><span class="n">m</span><span class="o">.</span><span class="n">User</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="n">ModelDictT</span><span class="p">[</span><span class="n">m</span><span class="o">.</span><span class="n">User</span><span class="p">]:</span>
+</span><span data-line="113"><span class="w">        </span><span class="sd">"""Normalize the email address, hash a plaintext password, and attach an initial role before creation.</span>
+</span><span data-line="114">
+</span><span data-line="115"><span class="sd">        Returns:</span>
+</span><span data-line="116"><span class="sd">            Normalized user payload or model instance ready for persistence.</span>
+</span><span data-line="117"><span class="sd">        """</span>
+</span><span data-line="118">        <span class="k">return</span> <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">_populate_model</span><span class="p">(</span><span class="n">data</span><span class="p">)</span></div>
 
-</span><span data-line="69">
+</span><span data-line="119">
 <div class="viewcode-block" id="UserService.to_model_on_update">
 <a class="viewcode-back" href="../../../../../api/domain/accounts/services.html#app.domain.accounts.services.UserService.to_model_on_update">[docs]</a>
-</span><span data-line="70">    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">to_model_on_update</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">data</span><span class="p">:</span> <span class="n">ModelDictT</span><span class="p">[</span><span class="n">m</span><span class="o">.</span><span class="n">User</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="n">ModelDictT</span><span class="p">[</span><span class="n">m</span><span class="o">.</span><span class="n">User</span><span class="p">]:</span>
-</span><span data-line="71"><span class="w">        </span><span class="sd">"""Normalize the email address when updating a user record.</span>
-</span><span data-line="72">
-</span><span data-line="73"><span class="sd">        An update never replaces a password: ``set_password`` does, so the security epoch advances and the</span>
-</span><span data-line="74"><span class="sd">        user's sessions end with it.</span>
-</span><span data-line="75">
-</span><span data-line="76"><span class="sd">        Returns:</span>
-</span><span data-line="77"><span class="sd">            Normalized user payload or model instance ready for update.</span>
-</span><span data-line="78"><span class="sd">        """</span>
-</span><span data-line="79">        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_normalize_email</span><span class="p">(</span><span class="n">service</span><span class="o">.</span><span class="n">schema_dump</span><span class="p">(</span><span class="n">data</span><span class="p">))</span></div>
-
-</span><span data-line="80">
-<div class="viewcode-block" id="UserService.to_model_on_upsert">
-<a class="viewcode-back" href="../../../../../api/domain/accounts/services.html#app.domain.accounts.services.UserService.to_model_on_upsert">[docs]</a>
-</span><span data-line="81">    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">to_model_on_upsert</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">data</span><span class="p">:</span> <span class="n">ModelDictT</span><span class="p">[</span><span class="n">m</span><span class="o">.</span><span class="n">User</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="n">ModelDictT</span><span class="p">[</span><span class="n">m</span><span class="o">.</span><span class="n">User</span><span class="p">]:</span>
-</span><span data-line="82"><span class="w">        </span><span class="sd">"""Normalize the email address and hash a plaintext password when upserting a user record.</span>
-</span><span data-line="83">
-</span><span data-line="84"><span class="sd">        Returns:</span>
-</span><span data-line="85"><span class="sd">            Normalized user payload or model instance ready for upsert.</span>
-</span><span data-line="86"><span class="sd">        """</span>
-</span><span data-line="87">        <span class="k">return</span> <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">_populate_model</span><span class="p">(</span><span class="n">data</span><span class="p">)</span></div>
-
-</span><span data-line="88">
-<div class="viewcode-block" id="UserService.to_user_id">
-<a class="viewcode-back" href="../../../../../api/domain/accounts/services.html#app.domain.accounts.services.UserService.to_user_id">[docs]</a>
-</span><span data-line="89">    <span class="nd">@staticmethod</span>
-</span><span data-line="90">    <span class="k">def</span><span class="w"> </span><span class="nf">to_user_id</span><span class="p">(</span><span class="n">account_id</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">UUID</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="91"><span class="w">        </span><span class="sd">"""Translate the security library's account identifier into the user's primary key.</span>
-</span><span data-line="92">
-</span><span data-line="93"><span class="sd">        This is the inverse of the ``account_id=str(user.id)`` that ``to_account_state`` hands the library.</span>
-</span><span data-line="94">
-</span><span data-line="95"><span class="sd">        Returns:</span>
-</span><span data-line="96"><span class="sd">            The user identifier, or ``None`` when ``account_id`` is blank or does not name a user.</span>
-</span><span data-line="97"><span class="sd">        """</span>
-</span><span data-line="98">        <span class="k">if</span> <span class="ow">not</span> <span class="n">account_id</span><span class="p">:</span>
-</span><span data-line="99">            <span class="k">return</span> <span class="kc">None</span>
-</span><span data-line="100">        <span class="k">try</span><span class="p">:</span>
-</span><span data-line="101">            <span class="k">return</span> <span class="n">UUID</span><span class="p">(</span><span class="n">account_id</span><span class="p">)</span>
-</span><span data-line="102">        <span class="k">except</span> <span class="ne">ValueError</span><span class="p">:</span>
-</span><span data-line="103">            <span class="k">return</span> <span class="kc">None</span></div>
-
-</span><span data-line="104">
-<div class="viewcode-block" id="UserService.to_account_state">
-<a class="viewcode-back" href="../../../../../api/domain/accounts/services.html#app.domain.accounts.services.UserService.to_account_state">[docs]</a>
-</span><span data-line="105">    <span class="nd">@staticmethod</span>
-</span><span data-line="106">    <span class="k">def</span><span class="w"> </span><span class="nf">to_account_state</span><span class="p">(</span><span class="n">user</span><span class="p">:</span> <span class="n">m</span><span class="o">.</span><span class="n">User</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">LocalAccountState</span><span class="p">[</span><span class="n">m</span><span class="o">.</span><span class="n">User</span><span class="p">]:</span>
-</span><span data-line="107"><span class="w">        </span><span class="sd">"""Translate a user loaded by ``find_for_authorization`` into the security library's account projection.</span>
-</span><span data-line="108">
-</span><span data-line="109"><span class="sd">        Returns:</span>
-</span><span data-line="110"><span class="sd">            Account state carrying the identifier, activity flags, security epoch, and the user itself.</span>
-</span><span data-line="111"><span class="sd">        """</span>
-</span><span data-line="112">        <span class="k">return</span> <span class="n">LocalAccountState</span><span class="p">(</span>
-</span><span data-line="113">            <span class="n">account_id</span><span class="o">=</span><span class="nb">str</span><span class="p">(</span><span class="n">user</span><span class="o">.</span><span class="n">id</span><span class="p">),</span>
-</span><span data-line="114">            <span class="n">normalized_identifier</span><span class="o">=</span><span class="n">user</span><span class="o">.</span><span class="n">email</span><span class="p">,</span>
-</span><span data-line="115">            <span class="n">display_name</span><span class="o">=</span><span class="n">user</span><span class="o">.</span><span class="n">name</span><span class="p">,</span>
-</span><span data-line="116">            <span class="n">active</span><span class="o">=</span><span class="n">user</span><span class="o">.</span><span class="n">is_active</span><span class="p">,</span>
-</span><span data-line="117">            <span class="n">verified</span><span class="o">=</span><span class="n">user</span><span class="o">.</span><span class="n">is_verified</span><span class="p">,</span>
-</span><span data-line="118">            <span class="n">security_epoch</span><span class="o">=</span><span class="n">user</span><span class="o">.</span><span class="n">security_epoch</span><span class="p">,</span>
-</span><span data-line="119">            <span class="n">user</span><span class="o">=</span><span class="n">user</span><span class="p">,</span>
-</span><span data-line="120">        <span class="p">)</span></div>
-
-</span><span data-line="121">
-<div class="viewcode-block" id="UserService.to_password_state">
-<a class="viewcode-back" href="../../../../../api/domain/accounts/services.html#app.domain.accounts.services.UserService.to_password_state">[docs]</a>
-</span><span data-line="122">    <span class="nd">@staticmethod</span>
-</span><span data-line="123">    <span class="k">def</span><span class="w"> </span><span class="nf">to_password_state</span><span class="p">(</span><span class="n">user</span><span class="p">:</span> <span class="n">m</span><span class="o">.</span><span class="n">User</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">PasswordCredentialState</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="124"><span class="w">        </span><span class="sd">"""Translate a user loaded by ``find_with_password`` into its password credential snapshot.</span>
+</span><span data-line="120">    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">to_model_on_update</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">data</span><span class="p">:</span> <span class="n">ModelDictT</span><span class="p">[</span><span class="n">m</span><span class="o">.</span><span class="n">User</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="n">ModelDictT</span><span class="p">[</span><span class="n">m</span><span class="o">.</span><span class="n">User</span><span class="p">]:</span>
+</span><span data-line="121"><span class="w">        </span><span class="sd">"""Normalize the email address when updating a user record.</span>
+</span><span data-line="122">
+</span><span data-line="123"><span class="sd">        An update never replaces a password: ``set_password`` does, so the security epoch advances and the</span>
+</span><span data-line="124"><span class="sd">        user's sessions end with it.</span>
 </span><span data-line="125">
 </span><span data-line="126"><span class="sd">        Returns:</span>
-</span><span data-line="127"><span class="sd">            The password hash paired with the account state it was read with, or ``None`` without a password.</span>
+</span><span data-line="127"><span class="sd">            Normalized user payload or model instance ready for update.</span>
 </span><span data-line="128"><span class="sd">        """</span>
-</span><span data-line="129">        <span class="k">if</span> <span class="n">user</span><span class="o">.</span><span class="n">hashed_password</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="130">            <span class="k">return</span> <span class="kc">None</span>
-</span><span data-line="131">        <span class="k">return</span> <span class="n">PasswordCredentialState</span><span class="p">(</span>
-</span><span data-line="132">            <span class="n">password_hash</span><span class="o">=</span><span class="n">user</span><span class="o">.</span><span class="n">hashed_password</span><span class="p">,</span>
-</span><span data-line="133">            <span class="n">security_epoch</span><span class="o">=</span><span class="n">user</span><span class="o">.</span><span class="n">security_epoch</span><span class="p">,</span>
-</span><span data-line="134">            <span class="n">active</span><span class="o">=</span><span class="n">user</span><span class="o">.</span><span class="n">is_active</span><span class="p">,</span>
-</span><span data-line="135">            <span class="n">verified</span><span class="o">=</span><span class="n">user</span><span class="o">.</span><span class="n">is_verified</span><span class="p">,</span>
-</span><span data-line="136">        <span class="p">)</span></div>
+</span><span data-line="129">        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_normalize_email</span><span class="p">(</span><span class="n">service</span><span class="o">.</span><span class="n">schema_dump</span><span class="p">(</span><span class="n">data</span><span class="p">))</span></div>
 
-</span><span data-line="137">
-<div class="viewcode-block" id="UserService.to_login_method">
-<a class="viewcode-back" href="../../../../../api/domain/accounts/services.html#app.domain.accounts.services.UserService.to_login_method">[docs]</a>
-</span><span data-line="138">    <span class="nd">@staticmethod</span>
-</span><span data-line="139">    <span class="k">def</span><span class="w"> </span><span class="nf">to_login_method</span><span class="p">(</span><span class="n">user</span><span class="p">:</span> <span class="n">m</span><span class="o">.</span><span class="n">User</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">LoginMethod</span><span class="p">:</span>
-</span><span data-line="140"><span class="w">        </span><span class="sd">"""Describe the user's password as a ``LoginMethod``.</span>
-</span><span data-line="141">
-</span><span data-line="142"><span class="sd">        Returns:</span>
-</span><span data-line="143"><span class="sd">            Password login method dated from the account's creation.</span>
-</span><span data-line="144"><span class="sd">        """</span>
-</span><span data-line="145">        <span class="k">return</span> <span class="n">LoginMethod</span><span class="p">(</span><span class="n">method_id</span><span class="o">=</span><span class="s2">"password"</span><span class="p">,</span> <span class="n">kind</span><span class="o">=</span><span class="s2">"password"</span><span class="p">,</span> <span class="n">created_at</span><span class="o">=</span><span class="n">user</span><span class="o">.</span><span class="n">created_at</span><span class="p">)</span></div>
+</span><span data-line="130">
+<div class="viewcode-block" id="UserService.to_model_on_upsert">
+<a class="viewcode-back" href="../../../../../api/domain/accounts/services.html#app.domain.accounts.services.UserService.to_model_on_upsert">[docs]</a>
+</span><span data-line="131">    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">to_model_on_upsert</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">data</span><span class="p">:</span> <span class="n">ModelDictT</span><span class="p">[</span><span class="n">m</span><span class="o">.</span><span class="n">User</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="n">ModelDictT</span><span class="p">[</span><span class="n">m</span><span class="o">.</span><span class="n">User</span><span class="p">]:</span>
+</span><span data-line="132"><span class="w">        </span><span class="sd">"""Normalize the email address and hash a plaintext password when upserting a user record.</span>
+</span><span data-line="133">
+</span><span data-line="134"><span class="sd">        Returns:</span>
+</span><span data-line="135"><span class="sd">            Normalized user payload or model instance ready for upsert.</span>
+</span><span data-line="136"><span class="sd">        """</span>
+</span><span data-line="137">        <span class="k">return</span> <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">_populate_model</span><span class="p">(</span><span class="n">data</span><span class="p">)</span></div>
 
-</span><span data-line="146">
-<div class="viewcode-block" id="UserService.find_for_authorization">
-<a class="viewcode-back" href="../../../../../api/domain/accounts/services.html#app.domain.accounts.services.UserService.find_for_authorization">[docs]</a>
-</span><span data-line="147">    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">find_for_authorization</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">criterion</span><span class="p">:</span> <span class="n">ColumnElement</span><span class="p">[</span><span class="nb">bool</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="n">m</span><span class="o">.</span><span class="n">User</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="148"><span class="w">        </span><span class="sd">"""Load the user matching ``criterion`` with the roles, teams, and MFA factors authorization reads.</span>
-</span><span data-line="149">
-</span><span data-line="150"><span class="sd">        Returns:</span>
-</span><span data-line="151"><span class="sd">            The user ready for ``to_account_state``, or ``None`` when no user matches.</span>
-</span><span data-line="152"><span class="sd">        """</span>
-</span><span data-line="153">        <span class="k">return</span> <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">get_one_or_none</span><span class="p">(</span><span class="n">criterion</span><span class="p">,</span> <span class="n">load</span><span class="o">=</span><span class="n">ACCOUNT_STATE_LOAD</span><span class="p">)</span></div>
+</span><span data-line="138">
+<div class="viewcode-block" id="UserService.to_user_id">
+<a class="viewcode-back" href="../../../../../api/domain/accounts/services.html#app.domain.accounts.services.UserService.to_user_id">[docs]</a>
+</span><span data-line="139">    <span class="nd">@staticmethod</span>
+</span><span data-line="140">    <span class="k">def</span><span class="w"> </span><span class="nf">to_user_id</span><span class="p">(</span><span class="n">account_id</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">UUID</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="141"><span class="w">        </span><span class="sd">"""Translate the security library's account identifier into the user's primary key.</span>
+</span><span data-line="142">
+</span><span data-line="143"><span class="sd">        This is the inverse of the ``account_id=str(user.id)`` that ``to_account_state`` hands the library.</span>
+</span><span data-line="144">
+</span><span data-line="145"><span class="sd">        Returns:</span>
+</span><span data-line="146"><span class="sd">            The user identifier, or ``None`` when ``account_id`` is blank or does not name a user.</span>
+</span><span data-line="147"><span class="sd">        """</span>
+</span><span data-line="148">        <span class="k">if</span> <span class="ow">not</span> <span class="n">account_id</span><span class="p">:</span>
+</span><span data-line="149">            <span class="k">return</span> <span class="kc">None</span>
+</span><span data-line="150">        <span class="k">try</span><span class="p">:</span>
+</span><span data-line="151">            <span class="k">return</span> <span class="n">UUID</span><span class="p">(</span><span class="n">account_id</span><span class="p">)</span>
+</span><span data-line="152">        <span class="k">except</span> <span class="ne">ValueError</span><span class="p">:</span>
+</span><span data-line="153">            <span class="k">return</span> <span class="kc">None</span></div>
 
 </span><span data-line="154">
+<div class="viewcode-block" id="UserService.to_account_state">
+<a class="viewcode-back" href="../../../../../api/domain/accounts/services.html#app.domain.accounts.services.UserService.to_account_state">[docs]</a>
+</span><span data-line="155">    <span class="nd">@staticmethod</span>
+</span><span data-line="156">    <span class="k">def</span><span class="w"> </span><span class="nf">to_account_state</span><span class="p">(</span><span class="n">user</span><span class="p">:</span> <span class="n">m</span><span class="o">.</span><span class="n">User</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">LocalAccountState</span><span class="p">[</span><span class="n">m</span><span class="o">.</span><span class="n">User</span><span class="p">]:</span>
+</span><span data-line="157"><span class="w">        </span><span class="sd">"""Translate a user loaded by ``find_for_authorization`` into the security library's account projection.</span>
+</span><span data-line="158">
+</span><span data-line="159"><span class="sd">        Returns:</span>
+</span><span data-line="160"><span class="sd">            Account state carrying the identifier, activity flags, security epoch, and the user itself.</span>
+</span><span data-line="161"><span class="sd">        """</span>
+</span><span data-line="162">        <span class="k">return</span> <span class="n">LocalAccountState</span><span class="p">(</span>
+</span><span data-line="163">            <span class="n">account_id</span><span class="o">=</span><span class="nb">str</span><span class="p">(</span><span class="n">user</span><span class="o">.</span><span class="n">id</span><span class="p">),</span>
+</span><span data-line="164">            <span class="n">normalized_identifier</span><span class="o">=</span><span class="n">user</span><span class="o">.</span><span class="n">email</span><span class="p">,</span>
+</span><span data-line="165">            <span class="n">display_name</span><span class="o">=</span><span class="n">user</span><span class="o">.</span><span class="n">name</span><span class="p">,</span>
+</span><span data-line="166">            <span class="n">active</span><span class="o">=</span><span class="n">user</span><span class="o">.</span><span class="n">is_active</span><span class="p">,</span>
+</span><span data-line="167">            <span class="n">verified</span><span class="o">=</span><span class="n">user</span><span class="o">.</span><span class="n">is_verified</span><span class="p">,</span>
+</span><span data-line="168">            <span class="n">security_epoch</span><span class="o">=</span><span class="n">user</span><span class="o">.</span><span class="n">security_epoch</span><span class="p">,</span>
+</span><span data-line="169">            <span class="n">user</span><span class="o">=</span><span class="n">user</span><span class="p">,</span>
+</span><span data-line="170">        <span class="p">)</span></div>
+
+</span><span data-line="171">
+<div class="viewcode-block" id="UserService.to_password_state">
+<a class="viewcode-back" href="../../../../../api/domain/accounts/services.html#app.domain.accounts.services.UserService.to_password_state">[docs]</a>
+</span><span data-line="172">    <span class="nd">@staticmethod</span>
+</span><span data-line="173">    <span class="k">def</span><span class="w"> </span><span class="nf">to_password_state</span><span class="p">(</span><span class="n">user</span><span class="p">:</span> <span class="n">m</span><span class="o">.</span><span class="n">User</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">PasswordCredentialState</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="174"><span class="w">        </span><span class="sd">"""Translate a user loaded by ``find_with_password`` into its password credential snapshot.</span>
+</span><span data-line="175">
+</span><span data-line="176"><span class="sd">        Returns:</span>
+</span><span data-line="177"><span class="sd">            The password hash paired with the account state it was read with, or ``None`` without a password.</span>
+</span><span data-line="178"><span class="sd">        """</span>
+</span><span data-line="179">        <span class="k">if</span> <span class="n">user</span><span class="o">.</span><span class="n">hashed_password</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="180">            <span class="k">return</span> <span class="kc">None</span>
+</span><span data-line="181">        <span class="k">return</span> <span class="n">PasswordCredentialState</span><span class="p">(</span>
+</span><span data-line="182">            <span class="n">password_hash</span><span class="o">=</span><span class="n">user</span><span class="o">.</span><span class="n">hashed_password</span><span class="p">,</span>
+</span><span data-line="183">            <span class="n">security_epoch</span><span class="o">=</span><span class="n">user</span><span class="o">.</span><span class="n">security_epoch</span><span class="p">,</span>
+</span><span data-line="184">            <span class="n">active</span><span class="o">=</span><span class="n">user</span><span class="o">.</span><span class="n">is_active</span><span class="p">,</span>
+</span><span data-line="185">            <span class="n">verified</span><span class="o">=</span><span class="n">user</span><span class="o">.</span><span class="n">is_verified</span><span class="p">,</span>
+</span><span data-line="186">        <span class="p">)</span></div>
+
+</span><span data-line="187">
+<div class="viewcode-block" id="UserService.to_login_method">
+<a class="viewcode-back" href="../../../../../api/domain/accounts/services.html#app.domain.accounts.services.UserService.to_login_method">[docs]</a>
+</span><span data-line="188">    <span class="nd">@staticmethod</span>
+</span><span data-line="189">    <span class="k">def</span><span class="w"> </span><span class="nf">to_login_method</span><span class="p">(</span><span class="n">user</span><span class="p">:</span> <span class="n">m</span><span class="o">.</span><span class="n">User</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">LoginMethod</span><span class="p">:</span>
+</span><span data-line="190"><span class="w">        </span><span class="sd">"""Describe the user's password as a ``LoginMethod``.</span>
+</span><span data-line="191">
+</span><span data-line="192"><span class="sd">        Returns:</span>
+</span><span data-line="193"><span class="sd">            Password login method dated from the account's creation.</span>
+</span><span data-line="194"><span class="sd">        """</span>
+</span><span data-line="195">        <span class="k">return</span> <span class="n">LoginMethod</span><span class="p">(</span><span class="n">method_id</span><span class="o">=</span><span class="s2">"password"</span><span class="p">,</span> <span class="n">kind</span><span class="o">=</span><span class="s2">"password"</span><span class="p">,</span> <span class="n">created_at</span><span class="o">=</span><span class="n">user</span><span class="o">.</span><span class="n">created_at</span><span class="p">)</span></div>
+
+</span><span data-line="196">
+<div class="viewcode-block" id="UserService.find_for_authorization">
+<a class="viewcode-back" href="../../../../../api/domain/accounts/services.html#app.domain.accounts.services.UserService.find_for_authorization">[docs]</a>
+</span><span data-line="197">    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">find_for_authorization</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">criterion</span><span class="p">:</span> <span class="n">ColumnElement</span><span class="p">[</span><span class="nb">bool</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="n">m</span><span class="o">.</span><span class="n">User</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="198"><span class="w">        </span><span class="sd">"""Load the user matching ``criterion`` with the roles, teams, and MFA factors authorization reads.</span>
+</span><span data-line="199">
+</span><span data-line="200"><span class="sd">        Returns:</span>
+</span><span data-line="201"><span class="sd">            The user ready for ``to_account_state``, or ``None`` when no user matches.</span>
+</span><span data-line="202"><span class="sd">        """</span>
+</span><span data-line="203">        <span class="k">return</span> <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">get_one_or_none</span><span class="p">(</span><span class="n">criterion</span><span class="p">,</span> <span class="n">load</span><span class="o">=</span><span class="n">ACCOUNT_STATE_LOAD</span><span class="p">)</span></div>
+
+</span><span data-line="204">
 <div class="viewcode-block" id="UserService.find_with_password">
 <a class="viewcode-back" href="../../../../../api/domain/accounts/services.html#app.domain.accounts.services.UserService.find_with_password">[docs]</a>
-</span><span data-line="155">    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">find_with_password</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">user_id</span><span class="p">:</span> <span class="n">UUID</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">m</span><span class="o">.</span><span class="n">User</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="156"><span class="w">        </span><span class="sd">"""Load a user together with its deferred password hash.</span>
-</span><span data-line="157">
-</span><span data-line="158"><span class="sd">        Returns:</span>
-</span><span data-line="159"><span class="sd">            The user, or ``None`` when the account does not exist.</span>
-</span><span data-line="160"><span class="sd">        """</span>
-</span><span data-line="161">        <span class="k">return</span> <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">get_one_or_none</span><span class="p">(</span><span class="n">m</span><span class="o">.</span><span class="n">User</span><span class="o">.</span><span class="n">id</span> <span class="o">==</span> <span class="n">user_id</span><span class="p">,</span> <span class="n">load</span><span class="o">=</span><span class="p">[</span><span class="n">undefer_group</span><span class="p">(</span><span class="s2">"security_sensitive"</span><span class="p">)])</span></div>
+</span><span data-line="205">    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">find_with_password</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">user_id</span><span class="p">:</span> <span class="n">UUID</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">m</span><span class="o">.</span><span class="n">User</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="206"><span class="w">        </span><span class="sd">"""Load a user together with its deferred password hash.</span>
+</span><span data-line="207">
+</span><span data-line="208"><span class="sd">        Returns:</span>
+</span><span data-line="209"><span class="sd">            The user, or ``None`` when the account does not exist.</span>
+</span><span data-line="210"><span class="sd">        """</span>
+</span><span data-line="211">        <span class="k">return</span> <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">get_one_or_none</span><span class="p">(</span><span class="n">m</span><span class="o">.</span><span class="n">User</span><span class="o">.</span><span class="n">id</span> <span class="o">==</span> <span class="n">user_id</span><span class="p">,</span> <span class="n">load</span><span class="o">=</span><span class="p">[</span><span class="n">undefer_group</span><span class="p">(</span><span class="s2">"security_sensitive"</span><span class="p">)])</span></div>
 
-</span><span data-line="162">
+</span><span data-line="212">
 <div class="viewcode-block" id="UserService.find_for_update">
 <a class="viewcode-back" href="../../../../../api/domain/accounts/services.html#app.domain.accounts.services.UserService.find_for_update">[docs]</a>
-</span><span data-line="163">    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">find_for_update</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">user_id</span><span class="p">:</span> <span class="n">UUID</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">m</span><span class="o">.</span><span class="n">User</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="164"><span class="w">        </span><span class="sd">"""Load a user with its password hash and keep its row locked until the transaction ends.</span>
-</span><span data-line="165">
-</span><span data-line="166"><span class="sd">        Changes that depend on the account's complete set of login methods or recovery codes take this lock</span>
-</span><span data-line="167"><span class="sd">        first, so concurrent changes to one account run one at a time.</span>
-</span><span data-line="168">
-</span><span data-line="169"><span class="sd">        Returns:</span>
-</span><span data-line="170"><span class="sd">            The locked user, or ``None`` when the account does not exist.</span>
-</span><span data-line="171"><span class="sd">        """</span>
-</span><span data-line="172">        <span class="k">return</span> <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">get_one_or_none</span><span class="p">(</span>
-</span><span data-line="173">            <span class="n">m</span><span class="o">.</span><span class="n">User</span><span class="o">.</span><span class="n">id</span> <span class="o">==</span> <span class="n">user_id</span><span class="p">,</span>
-</span><span data-line="174">            <span class="n">load</span><span class="o">=</span><span class="p">[</span><span class="n">undefer_group</span><span class="p">(</span><span class="s2">"security_sensitive"</span><span class="p">)],</span>
-</span><span data-line="175">            <span class="n">with_for_update</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
-</span><span data-line="176">        <span class="p">)</span></div>
+</span><span data-line="213">    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">find_for_update</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">user_id</span><span class="p">:</span> <span class="n">UUID</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">m</span><span class="o">.</span><span class="n">User</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="214"><span class="w">        </span><span class="sd">"""Load a user with its password hash and keep its row locked until the transaction ends.</span>
+</span><span data-line="215">
+</span><span data-line="216"><span class="sd">        Changes that depend on the account's complete set of login methods or recovery codes take this lock</span>
+</span><span data-line="217"><span class="sd">        first, so concurrent changes to one account run one at a time.</span>
+</span><span data-line="218">
+</span><span data-line="219"><span class="sd">        Returns:</span>
+</span><span data-line="220"><span class="sd">            The locked user, or ``None`` when the account does not exist.</span>
+</span><span data-line="221"><span class="sd">        """</span>
+</span><span data-line="222">        <span class="k">return</span> <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">get_one_or_none</span><span class="p">(</span>
+</span><span data-line="223">            <span class="n">m</span><span class="o">.</span><span class="n">User</span><span class="o">.</span><span class="n">id</span> <span class="o">==</span> <span class="n">user_id</span><span class="p">,</span>
+</span><span data-line="224">            <span class="n">load</span><span class="o">=</span><span class="p">[</span><span class="n">undefer_group</span><span class="p">(</span><span class="s2">"security_sensitive"</span><span class="p">)],</span>
+</span><span data-line="225">            <span class="n">with_for_update</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+</span><span data-line="226">        <span class="p">)</span></div>
 
-</span><span data-line="177">
+</span><span data-line="227">
 <div class="viewcode-block" id="UserService.find_by_email">
 <a class="viewcode-back" href="../../../../../api/domain/accounts/services.html#app.domain.accounts.services.UserService.find_by_email">[docs]</a>
-</span><span data-line="178">    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">find_by_email</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">email</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">m</span><span class="o">.</span><span class="n">User</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="179"><span class="w">        </span><span class="sd">"""Load the account an email address identifies, however the address is capitalized or padded.</span>
-</span><span data-line="180">
-</span><span data-line="181"><span class="sd">        Returns:</span>
-</span><span data-line="182"><span class="sd">            The user, or ``None`` when no account has that address.</span>
-</span><span data-line="183"><span class="sd">        """</span>
-</span><span data-line="184">        <span class="k">return</span> <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">get_one_or_none</span><span class="p">(</span><span class="n">email</span><span class="o">=</span><span class="n">normalize_identifier</span><span class="p">(</span><span class="n">email</span><span class="p">))</span></div>
+</span><span data-line="228">    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">find_by_email</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">email</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">m</span><span class="o">.</span><span class="n">User</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="229"><span class="w">        </span><span class="sd">"""Load the account an email address identifies, however the address is capitalized or padded.</span>
+</span><span data-line="230">
+</span><span data-line="231"><span class="sd">        Returns:</span>
+</span><span data-line="232"><span class="sd">            The user, or ``None`` when no account has that address.</span>
+</span><span data-line="233"><span class="sd">        """</span>
+</span><span data-line="234">        <span class="k">return</span> <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">get_one_or_none</span><span class="p">(</span><span class="n">email</span><span class="o">=</span><span class="n">normalize_identifier</span><span class="p">(</span><span class="n">email</span><span class="p">))</span></div>
 
-</span><span data-line="185">
+</span><span data-line="235">
 <div class="viewcode-block" id="UserService.get_by_email">
 <a class="viewcode-back" href="../../../../../api/domain/accounts/services.html#app.domain.accounts.services.UserService.get_by_email">[docs]</a>
-</span><span data-line="186">    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">get_by_email</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">email</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">m</span><span class="o">.</span><span class="n">User</span><span class="p">:</span>
-</span><span data-line="187"><span class="w">        </span><span class="sd">"""Load the account an email address identifies, however the address is capitalized or padded.</span>
-</span><span data-line="188">
-</span><span data-line="189"><span class="sd">        A missing account surfaces as the ``NotFoundError`` raised by ``get_one``.</span>
-</span><span data-line="190">
-</span><span data-line="191"><span class="sd">        Returns:</span>
-</span><span data-line="192"><span class="sd">            The user holding that address.</span>
-</span><span data-line="193"><span class="sd">        """</span>
-</span><span data-line="194">        <span class="k">return</span> <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">get_one</span><span class="p">(</span><span class="n">email</span><span class="o">=</span><span class="n">normalize_identifier</span><span class="p">(</span><span class="n">email</span><span class="p">))</span></div>
+</span><span data-line="236">    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">get_by_email</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">email</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">m</span><span class="o">.</span><span class="n">User</span><span class="p">:</span>
+</span><span data-line="237"><span class="w">        </span><span class="sd">"""Load the account an email address identifies, however the address is capitalized or padded.</span>
+</span><span data-line="238">
+</span><span data-line="239"><span class="sd">        A missing account surfaces as the ``NotFoundError`` raised by ``get_one``.</span>
+</span><span data-line="240">
+</span><span data-line="241"><span class="sd">        Returns:</span>
+</span><span data-line="242"><span class="sd">            The user holding that address.</span>
+</span><span data-line="243"><span class="sd">        """</span>
+</span><span data-line="244">        <span class="k">return</span> <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">get_one</span><span class="p">(</span><span class="n">email</span><span class="o">=</span><span class="n">normalize_identifier</span><span class="p">(</span><span class="n">email</span><span class="p">))</span></div>
 
-</span><span data-line="195">
+</span><span data-line="245">
 <div class="viewcode-block" id="UserService.get_security_epoch">
 <a class="viewcode-back" href="../../../../../api/domain/accounts/services.html#app.domain.accounts.services.UserService.get_security_epoch">[docs]</a>
-</span><span data-line="196">    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">get_security_epoch</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">user_id</span><span class="p">:</span> <span class="n">UUID</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="197"><span class="w">        </span><span class="sd">"""Read an account's security epoch without loading the account.</span>
-</span><span data-line="198">
-</span><span data-line="199"><span class="sd">        Returns:</span>
-</span><span data-line="200"><span class="sd">            The current epoch, or ``None`` when the account does not exist.</span>
-</span><span data-line="201"><span class="sd">        """</span>
-</span><span data-line="202">        <span class="n">statement</span> <span class="o">=</span> <span class="n">select</span><span class="p">(</span><span class="n">m</span><span class="o">.</span><span class="n">User</span><span class="o">.</span><span class="n">security_epoch</span><span class="p">)</span><span class="o">.</span><span class="n">where</span><span class="p">(</span><span class="n">m</span><span class="o">.</span><span class="n">User</span><span class="o">.</span><span class="n">id</span> <span class="o">==</span> <span class="n">user_id</span><span class="p">)</span>
-</span><span data-line="203">        <span class="n">security_epoch</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">repository</span><span class="o">.</span><span class="n">session</span><span class="o">.</span><span class="n">scalar</span><span class="p">(</span><span class="n">statement</span><span class="p">)</span>
-</span><span data-line="204">        <span class="k">return</span> <span class="n">security_epoch</span></div>
+</span><span data-line="246">    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">get_security_epoch</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">user_id</span><span class="p">:</span> <span class="n">UUID</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="247"><span class="w">        </span><span class="sd">"""Read an account's security epoch without loading the account.</span>
+</span><span data-line="248">
+</span><span data-line="249"><span class="sd">        Returns:</span>
+</span><span data-line="250"><span class="sd">            The current epoch, or ``None`` when the account does not exist.</span>
+</span><span data-line="251"><span class="sd">        """</span>
+</span><span data-line="252">        <span class="n">statement</span> <span class="o">=</span> <span class="n">select</span><span class="p">(</span><span class="n">m</span><span class="o">.</span><span class="n">User</span><span class="o">.</span><span class="n">security_epoch</span><span class="p">)</span><span class="o">.</span><span class="n">where</span><span class="p">(</span><span class="n">m</span><span class="o">.</span><span class="n">User</span><span class="o">.</span><span class="n">id</span> <span class="o">==</span> <span class="n">user_id</span><span class="p">)</span>
+</span><span data-line="253">        <span class="n">security_epoch</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">repository</span><span class="o">.</span><span class="n">session</span><span class="o">.</span><span class="n">scalar</span><span class="p">(</span><span class="n">statement</span><span class="p">)</span>
+</span><span data-line="254">        <span class="k">return</span> <span class="n">security_epoch</span></div>
 
-</span><span data-line="205">
+</span><span data-line="255">
 <div class="viewcode-block" id="UserService.provision">
 <a class="viewcode-back" href="../../../../../api/domain/accounts/services.html#app.domain.accounts.services.UserService.provision">[docs]</a>
-</span><span data-line="206">    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">provision</span><span class="p">(</span>
-</span><span data-line="207">        <span class="bp">self</span><span class="p">,</span>
-</span><span data-line="208">        <span class="o">*</span><span class="p">,</span>
-</span><span data-line="209">        <span class="n">email</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
-</span><span data-line="210">        <span class="n">name</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="211">        <span class="n">verified</span><span class="p">:</span> <span class="nb">bool</span><span class="p">,</span>
-</span><span data-line="212">        <span class="n">now</span><span class="p">:</span> <span class="n">datetime</span><span class="p">,</span>
-</span><span data-line="213">        <span class="n">hashed_password</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="214">        <span class="n">is_superuser</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
-</span><span data-line="215">    <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">m</span><span class="o">.</span><span class="n">User</span><span class="p">:</span>
-</span><span data-line="216"><span class="w">        </span><span class="sd">"""Create an active account holding the default access role inside the caller's transaction.</span>
-</span><span data-line="217">
-</span><span data-line="218"><span class="sd">        The default access role is created first when the database does not have it yet, so no account is</span>
-</span><span data-line="219"><span class="sd">        ever provisioned without it.</span>
-</span><span data-line="220">
-</span><span data-line="221"><span class="sd">        Args:</span>
-</span><span data-line="222"><span class="sd">            email: Email address identifying the account, stored normalized.</span>
-</span><span data-line="223"><span class="sd">            name: Display name, when known.</span>
-</span><span data-line="224"><span class="sd">            verified: Whether the email address is already confirmed.</span>
-</span><span data-line="225"><span class="sd">            now: Timestamp recorded for verification and the role assignment.</span>
-</span><span data-line="226"><span class="sd">            hashed_password: Argon2 hash for password accounts; ``None`` for accounts that sign in another way.</span>
-</span><span data-line="227"><span class="sd">            is_superuser: Whether the account bypasses role checks.</span>
-</span><span data-line="228">
-</span><span data-line="229"><span class="sd">        Returns:</span>
-</span><span data-line="230"><span class="sd">            The flushed user record.</span>
-</span><span data-line="231"><span class="sd">        """</span>
-</span><span data-line="232">        <span class="n">user</span> <span class="o">=</span> <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">create</span><span class="p">(</span>
-</span><span data-line="233">            <span class="n">m</span><span class="o">.</span><span class="n">User</span><span class="p">(</span>
-</span><span data-line="234">                <span class="n">email</span><span class="o">=</span><span class="n">normalize_identifier</span><span class="p">(</span><span class="n">email</span><span class="p">),</span>
-</span><span data-line="235">                <span class="n">name</span><span class="o">=</span><span class="n">name</span><span class="p">,</span>
-</span><span data-line="236">                <span class="n">hashed_password</span><span class="o">=</span><span class="n">hashed_password</span><span class="p">,</span>
-</span><span data-line="237">                <span class="n">is_active</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
-</span><span data-line="238">                <span class="n">is_verified</span><span class="o">=</span><span class="n">verified</span><span class="p">,</span>
-</span><span data-line="239">                <span class="n">is_superuser</span><span class="o">=</span><span class="n">is_superuser</span><span class="p">,</span>
-</span><span data-line="240">                <span class="n">verified_at</span><span class="o">=</span><span class="n">now</span><span class="o">.</span><span class="n">date</span><span class="p">()</span> <span class="k">if</span> <span class="n">verified</span> <span class="k">else</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="241">                <span class="n">security_epoch</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
-</span><span data-line="242">            <span class="p">)</span>
-</span><span data-line="243">        <span class="p">)</span>
-</span><span data-line="244">        <span class="n">db_session</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">repository</span><span class="o">.</span><span class="n">session</span>
-</span><span data-line="245">        <span class="n">default_access_role</span> <span class="o">=</span> <span class="k">await</span> <span class="n">RoleService</span><span class="p">(</span><span class="n">session</span><span class="o">=</span><span class="n">db_session</span><span class="p">)</span><span class="o">.</span><span class="n">ensure_default_access_role</span><span class="p">()</span>
-</span><span data-line="246">        <span class="n">db_session</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">m</span><span class="o">.</span><span class="n">UserRole</span><span class="p">(</span><span class="n">user_id</span><span class="o">=</span><span class="n">user</span><span class="o">.</span><span class="n">id</span><span class="p">,</span> <span class="n">role_id</span><span class="o">=</span><span class="n">default_access_role</span><span class="o">.</span><span class="n">id</span><span class="p">,</span> <span class="n">assigned_at</span><span class="o">=</span><span class="n">now</span><span class="p">))</span>
-</span><span data-line="247">        <span class="k">await</span> <span class="n">db_session</span><span class="o">.</span><span class="n">flush</span><span class="p">()</span>
-</span><span data-line="248">        <span class="k">return</span> <span class="n">user</span></div>
+</span><span data-line="256">    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">provision</span><span class="p">(</span>
+</span><span data-line="257">        <span class="bp">self</span><span class="p">,</span>
+</span><span data-line="258">        <span class="o">*</span><span class="p">,</span>
+</span><span data-line="259">        <span class="n">email</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+</span><span data-line="260">        <span class="n">name</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="261">        <span class="n">verified</span><span class="p">:</span> <span class="nb">bool</span><span class="p">,</span>
+</span><span data-line="262">        <span class="n">now</span><span class="p">:</span> <span class="n">datetime</span><span class="p">,</span>
+</span><span data-line="263">        <span class="n">hashed_password</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="264">        <span class="n">is_superuser</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+</span><span data-line="265">    <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">m</span><span class="o">.</span><span class="n">User</span><span class="p">:</span>
+</span><span data-line="266"><span class="w">        </span><span class="sd">"""Create an active account holding the default access role inside the caller's transaction.</span>
+</span><span data-line="267">
+</span><span data-line="268"><span class="sd">        The default access role is created first when the database does not have it yet, so no account is</span>
+</span><span data-line="269"><span class="sd">        ever provisioned without it.</span>
+</span><span data-line="270">
+</span><span data-line="271"><span class="sd">        Args:</span>
+</span><span data-line="272"><span class="sd">            email: Email address identifying the account, stored normalized.</span>
+</span><span data-line="273"><span class="sd">            name: Display name, when known.</span>
+</span><span data-line="274"><span class="sd">            verified: Whether the email address is already confirmed.</span>
+</span><span data-line="275"><span class="sd">            now: Timestamp recorded for verification and the role assignment.</span>
+</span><span data-line="276"><span class="sd">            hashed_password: Argon2 hash for password accounts; ``None`` for accounts that sign in another way.</span>
+</span><span data-line="277"><span class="sd">            is_superuser: Whether the account bypasses role checks.</span>
+</span><span data-line="278">
+</span><span data-line="279"><span class="sd">        Returns:</span>
+</span><span data-line="280"><span class="sd">            The flushed user record.</span>
+</span><span data-line="281"><span class="sd">        """</span>
+</span><span data-line="282">        <span class="n">user</span> <span class="o">=</span> <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">create</span><span class="p">(</span>
+</span><span data-line="283">            <span class="n">m</span><span class="o">.</span><span class="n">User</span><span class="p">(</span>
+</span><span data-line="284">                <span class="n">email</span><span class="o">=</span><span class="n">normalize_identifier</span><span class="p">(</span><span class="n">email</span><span class="p">),</span>
+</span><span data-line="285">                <span class="n">name</span><span class="o">=</span><span class="n">name</span><span class="p">,</span>
+</span><span data-line="286">                <span class="n">hashed_password</span><span class="o">=</span><span class="n">hashed_password</span><span class="p">,</span>
+</span><span data-line="287">                <span class="n">is_active</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+</span><span data-line="288">                <span class="n">is_verified</span><span class="o">=</span><span class="n">verified</span><span class="p">,</span>
+</span><span data-line="289">                <span class="n">is_superuser</span><span class="o">=</span><span class="n">is_superuser</span><span class="p">,</span>
+</span><span data-line="290">                <span class="n">verified_at</span><span class="o">=</span><span class="n">now</span><span class="o">.</span><span class="n">date</span><span class="p">()</span> <span class="k">if</span> <span class="n">verified</span> <span class="k">else</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="291">                <span class="n">security_epoch</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
+</span><span data-line="292">            <span class="p">)</span>
+</span><span data-line="293">        <span class="p">)</span>
+</span><span data-line="294">        <span class="n">db_session</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">repository</span><span class="o">.</span><span class="n">session</span>
+</span><span data-line="295">        <span class="n">default_access_role</span> <span class="o">=</span> <span class="k">await</span> <span class="n">RoleService</span><span class="p">(</span><span class="n">session</span><span class="o">=</span><span class="n">db_session</span><span class="p">)</span><span class="o">.</span><span class="n">ensure_default_access_role</span><span class="p">()</span>
+</span><span data-line="296">        <span class="n">db_session</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">m</span><span class="o">.</span><span class="n">UserRole</span><span class="p">(</span><span class="n">user_id</span><span class="o">=</span><span class="n">user</span><span class="o">.</span><span class="n">id</span><span class="p">,</span> <span class="n">role_id</span><span class="o">=</span><span class="n">default_access_role</span><span class="o">.</span><span class="n">id</span><span class="p">,</span> <span class="n">assigned_at</span><span class="o">=</span><span class="n">now</span><span class="p">))</span>
+</span><span data-line="297">        <span class="k">await</span> <span class="n">db_session</span><span class="o">.</span><span class="n">flush</span><span class="p">()</span>
+</span><span data-line="298">        <span class="k">return</span> <span class="n">user</span></div>
 
-</span><span data-line="249">
+</span><span data-line="299">
 <div class="viewcode-block" id="UserService.reload_for_authorization">
 <a class="viewcode-back" href="../../../../../api/domain/accounts/services.html#app.domain.accounts.services.UserService.reload_for_authorization">[docs]</a>
-</span><span data-line="250">    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">reload_for_authorization</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">user</span><span class="p">:</span> <span class="n">m</span><span class="o">.</span><span class="n">User</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">m</span><span class="o">.</span><span class="n">User</span><span class="p">:</span>
-</span><span data-line="251"><span class="w">        </span><span class="sd">"""Refresh a user changed in this transaction together with everything authorization reads.</span>
-</span><span data-line="252">
-</span><span data-line="253"><span class="sd">        Returns:</span>
-</span><span data-line="254"><span class="sd">            The same user, reflecting the roles, teams, and MFA factors now stored for it.</span>
-</span><span data-line="255"><span class="sd">        """</span>
-</span><span data-line="256">        <span class="k">return</span> <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">user</span><span class="o">.</span><span class="n">id</span><span class="p">,</span> <span class="n">load</span><span class="o">=</span><span class="n">ACCOUNT_STATE_LOAD</span><span class="p">,</span> <span class="n">execution_options</span><span class="o">=</span><span class="p">{</span><span class="s2">"populate_existing"</span><span class="p">:</span> <span class="kc">True</span><span class="p">})</span></div>
+</span><span data-line="300">    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">reload_for_authorization</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">user</span><span class="p">:</span> <span class="n">m</span><span class="o">.</span><span class="n">User</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">m</span><span class="o">.</span><span class="n">User</span><span class="p">:</span>
+</span><span data-line="301"><span class="w">        </span><span class="sd">"""Refresh a user changed in this transaction together with everything authorization reads.</span>
+</span><span data-line="302">
+</span><span data-line="303"><span class="sd">        Returns:</span>
+</span><span data-line="304"><span class="sd">            The same user, reflecting the roles, teams, and MFA factors now stored for it.</span>
+</span><span data-line="305"><span class="sd">        """</span>
+</span><span data-line="306">        <span class="k">return</span> <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">user</span><span class="o">.</span><span class="n">id</span><span class="p">,</span> <span class="n">load</span><span class="o">=</span><span class="n">ACCOUNT_STATE_LOAD</span><span class="p">,</span> <span class="n">execution_options</span><span class="o">=</span><span class="p">{</span><span class="s2">"populate_existing"</span><span class="p">:</span> <span class="kc">True</span><span class="p">})</span></div>
 
-</span><span data-line="257">
+</span><span data-line="307">
 <div class="viewcode-block" id="UserService.swap_password_hash">
 <a class="viewcode-back" href="../../../../../api/domain/accounts/services.html#app.domain.accounts.services.UserService.swap_password_hash">[docs]</a>
-</span><span data-line="258">    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">swap_password_hash</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">user_id</span><span class="p">:</span> <span class="n">UUID</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">expected_hash</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">password_hash</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-</span><span data-line="259"><span class="w">        </span><span class="sd">"""Replace the password hash only while the stored hash still equals ``expected_hash``.</span>
-</span><span data-line="260">
-</span><span data-line="261"><span class="sd">        Returns:</span>
-</span><span data-line="262"><span class="sd">            ``True`` when the hash was replaced, ``False`` when it had already changed.</span>
-</span><span data-line="263"><span class="sd">        """</span>
-</span><span data-line="264">        <span class="n">statement</span> <span class="o">=</span> <span class="p">(</span>
-</span><span data-line="265">            <span class="n">update</span><span class="p">(</span><span class="n">m</span><span class="o">.</span><span class="n">User</span><span class="p">)</span>
-</span><span data-line="266">            <span class="o">.</span><span class="n">where</span><span class="p">(</span><span class="n">m</span><span class="o">.</span><span class="n">User</span><span class="o">.</span><span class="n">id</span> <span class="o">==</span> <span class="n">user_id</span><span class="p">,</span> <span class="n">m</span><span class="o">.</span><span class="n">User</span><span class="o">.</span><span class="n">hashed_password</span> <span class="o">==</span> <span class="n">expected_hash</span><span class="p">)</span>
-</span><span data-line="267">            <span class="o">.</span><span class="n">values</span><span class="p">(</span><span class="n">hashed_password</span><span class="o">=</span><span class="n">password_hash</span><span class="p">)</span>
-</span><span data-line="268">        <span class="p">)</span>
-</span><span data-line="269">        <span class="k">return</span> <span class="k">await</span> <span class="n">affected_rows</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">repository</span><span class="o">.</span><span class="n">session</span><span class="p">,</span> <span class="n">statement</span><span class="p">)</span> <span class="o">==</span> <span class="mi">1</span></div>
+</span><span data-line="308">    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">swap_password_hash</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">user_id</span><span class="p">:</span> <span class="n">UUID</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">expected_hash</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">password_hash</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+</span><span data-line="309"><span class="w">        </span><span class="sd">"""Replace the password hash only while the stored hash still equals ``expected_hash``.</span>
+</span><span data-line="310">
+</span><span data-line="311"><span class="sd">        Returns:</span>
+</span><span data-line="312"><span class="sd">            ``True`` when the hash was replaced, ``False`` when it had already changed.</span>
+</span><span data-line="313"><span class="sd">        """</span>
+</span><span data-line="314">        <span class="n">statement</span> <span class="o">=</span> <span class="p">(</span>
+</span><span data-line="315">            <span class="n">update</span><span class="p">(</span><span class="n">m</span><span class="o">.</span><span class="n">User</span><span class="p">)</span>
+</span><span data-line="316">            <span class="o">.</span><span class="n">where</span><span class="p">(</span><span class="n">m</span><span class="o">.</span><span class="n">User</span><span class="o">.</span><span class="n">id</span> <span class="o">==</span> <span class="n">user_id</span><span class="p">,</span> <span class="n">m</span><span class="o">.</span><span class="n">User</span><span class="o">.</span><span class="n">hashed_password</span> <span class="o">==</span> <span class="n">expected_hash</span><span class="p">)</span>
+</span><span data-line="317">            <span class="o">.</span><span class="n">values</span><span class="p">(</span><span class="n">hashed_password</span><span class="o">=</span><span class="n">password_hash</span><span class="p">)</span>
+</span><span data-line="318">        <span class="p">)</span>
+</span><span data-line="319">        <span class="k">return</span> <span class="k">await</span> <span class="n">affected_rows</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">repository</span><span class="o">.</span><span class="n">session</span><span class="p">,</span> <span class="n">statement</span><span class="p">)</span> <span class="o">==</span> <span class="mi">1</span></div>
 
-</span><span data-line="270">
+</span><span data-line="320">
 <div class="viewcode-block" id="UserService.replace_password_hash_and_bump_epoch">
 <a class="viewcode-back" href="../../../../../api/domain/accounts/services.html#app.domain.accounts.services.UserService.replace_password_hash_and_bump_epoch">[docs]</a>
-</span><span data-line="271">    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">replace_password_hash_and_bump_epoch</span><span class="p">(</span>
-</span><span data-line="272">        <span class="bp">self</span><span class="p">,</span>
-</span><span data-line="273">        <span class="n">user_id</span><span class="p">:</span> <span class="n">UUID</span><span class="p">,</span>
-</span><span data-line="274">        <span class="n">password_hash</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
-</span><span data-line="275">        <span class="o">*</span><span class="p">,</span>
-</span><span data-line="276">        <span class="n">expected_epoch</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
-</span><span data-line="277">        <span class="n">reset_at</span><span class="p">:</span> <span class="n">datetime</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="278">    <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-</span><span data-line="279"><span class="w">        </span><span class="sd">"""Replace the password hash and advance the security epoch only while it equals ``expected_epoch``.</span>
-</span><span data-line="280">
-</span><span data-line="281"><span class="sd">        Args:</span>
-</span><span data-line="282"><span class="sd">            user_id: Account whose password is replaced.</span>
-</span><span data-line="283"><span class="sd">            password_hash: Encoded replacement hash.</span>
-</span><span data-line="284"><span class="sd">            expected_epoch: Epoch the caller read; any other stored epoch leaves the account untouched.</span>
-</span><span data-line="285"><span class="sd">            reset_at: Timestamp to record when the replacement completes a password reset.</span>
-</span><span data-line="286">
-</span><span data-line="287"><span class="sd">        Returns:</span>
-</span><span data-line="288"><span class="sd">            ``True`` when the password and epoch changed, ``False`` when the epoch had already moved on.</span>
-</span><span data-line="289"><span class="sd">        """</span>
-</span><span data-line="290">        <span class="n">statement</span> <span class="o">=</span> <span class="p">(</span>
-</span><span data-line="291">            <span class="n">update</span><span class="p">(</span><span class="n">m</span><span class="o">.</span><span class="n">User</span><span class="p">)</span>
-</span><span data-line="292">            <span class="o">.</span><span class="n">where</span><span class="p">(</span><span class="n">m</span><span class="o">.</span><span class="n">User</span><span class="o">.</span><span class="n">id</span> <span class="o">==</span> <span class="n">user_id</span><span class="p">,</span> <span class="n">m</span><span class="o">.</span><span class="n">User</span><span class="o">.</span><span class="n">security_epoch</span> <span class="o">==</span> <span class="n">expected_epoch</span><span class="p">)</span>
-</span><span data-line="293">            <span class="o">.</span><span class="n">values</span><span class="p">(</span><span class="n">hashed_password</span><span class="o">=</span><span class="n">password_hash</span><span class="p">,</span> <span class="n">security_epoch</span><span class="o">=</span><span class="n">expected_epoch</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)</span>
-</span><span data-line="294">        <span class="p">)</span>
-</span><span data-line="295">        <span class="k">if</span> <span class="n">reset_at</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="296">            <span class="n">statement</span> <span class="o">=</span> <span class="n">statement</span><span class="o">.</span><span class="n">values</span><span class="p">(</span><span class="n">password_reset_at</span><span class="o">=</span><span class="n">reset_at</span><span class="p">)</span>
-</span><span data-line="297">        <span class="k">return</span> <span class="k">await</span> <span class="n">affected_rows</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">repository</span><span class="o">.</span><span class="n">session</span><span class="p">,</span> <span class="n">statement</span><span class="p">)</span> <span class="o">==</span> <span class="mi">1</span></div>
+</span><span data-line="321">    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">replace_password_hash_and_bump_epoch</span><span class="p">(</span>
+</span><span data-line="322">        <span class="bp">self</span><span class="p">,</span>
+</span><span data-line="323">        <span class="n">user_id</span><span class="p">:</span> <span class="n">UUID</span><span class="p">,</span>
+</span><span data-line="324">        <span class="n">password_hash</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+</span><span data-line="325">        <span class="o">*</span><span class="p">,</span>
+</span><span data-line="326">        <span class="n">expected_epoch</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
+</span><span data-line="327">        <span class="n">reset_at</span><span class="p">:</span> <span class="n">datetime</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="328">    <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+</span><span data-line="329"><span class="w">        </span><span class="sd">"""Replace the password hash and advance the security epoch only while it equals ``expected_epoch``.</span>
+</span><span data-line="330">
+</span><span data-line="331"><span class="sd">        Args:</span>
+</span><span data-line="332"><span class="sd">            user_id: Account whose password is replaced.</span>
+</span><span data-line="333"><span class="sd">            password_hash: Encoded replacement hash.</span>
+</span><span data-line="334"><span class="sd">            expected_epoch: Epoch the caller read; any other stored epoch leaves the account untouched.</span>
+</span><span data-line="335"><span class="sd">            reset_at: Timestamp to record when the replacement completes a password reset.</span>
+</span><span data-line="336">
+</span><span data-line="337"><span class="sd">        Returns:</span>
+</span><span data-line="338"><span class="sd">            ``True`` when the password and epoch changed, ``False`` when the epoch had already moved on.</span>
+</span><span data-line="339"><span class="sd">        """</span>
+</span><span data-line="340">        <span class="n">statement</span> <span class="o">=</span> <span class="p">(</span>
+</span><span data-line="341">            <span class="n">update</span><span class="p">(</span><span class="n">m</span><span class="o">.</span><span class="n">User</span><span class="p">)</span>
+</span><span data-line="342">            <span class="o">.</span><span class="n">where</span><span class="p">(</span><span class="n">m</span><span class="o">.</span><span class="n">User</span><span class="o">.</span><span class="n">id</span> <span class="o">==</span> <span class="n">user_id</span><span class="p">,</span> <span class="n">m</span><span class="o">.</span><span class="n">User</span><span class="o">.</span><span class="n">security_epoch</span> <span class="o">==</span> <span class="n">expected_epoch</span><span class="p">)</span>
+</span><span data-line="343">            <span class="o">.</span><span class="n">values</span><span class="p">(</span><span class="n">hashed_password</span><span class="o">=</span><span class="n">password_hash</span><span class="p">,</span> <span class="n">security_epoch</span><span class="o">=</span><span class="n">expected_epoch</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)</span>
+</span><span data-line="344">        <span class="p">)</span>
+</span><span data-line="345">        <span class="k">if</span> <span class="n">reset_at</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="346">            <span class="n">statement</span> <span class="o">=</span> <span class="n">statement</span><span class="o">.</span><span class="n">values</span><span class="p">(</span><span class="n">password_reset_at</span><span class="o">=</span><span class="n">reset_at</span><span class="p">)</span>
+</span><span data-line="347">        <span class="k">return</span> <span class="k">await</span> <span class="n">affected_rows</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">repository</span><span class="o">.</span><span class="n">session</span><span class="p">,</span> <span class="n">statement</span><span class="p">)</span> <span class="o">==</span> <span class="mi">1</span></div>
 
-</span><span data-line="298">
+</span><span data-line="348">
 <div class="viewcode-block" id="UserService.hash_password">
 <a class="viewcode-back" href="../../../../../api/domain/accounts/services.html#app.domain.accounts.services.UserService.hash_password">[docs]</a>
-</span><span data-line="299">    <span class="nd">@staticmethod</span>
-</span><span data-line="300">    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">hash_password</span><span class="p">(</span><span class="n">password</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">email</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-</span><span data-line="301"><span class="w">        </span><span class="sd">"""Hash a plaintext password that satisfies the application's password policy.</span>
-</span><span data-line="302">
-</span><span data-line="303"><span class="sd">        Every password the application itself sets passes through here, so ``PASSWORD_POLICY`` is the only</span>
-</span><span data-line="304"><span class="sd">        rule a new password meets.</span>
-</span><span data-line="305">
-</span><span data-line="306"><span class="sd">        Args:</span>
-</span><span data-line="307"><span class="sd">            password: Plaintext password chosen for the account.</span>
-</span><span data-line="308"><span class="sd">            email: Email address of the account, which the password must not repeat, when it is known.</span>
-</span><span data-line="309">
-</span><span data-line="310"><span class="sd">        Returns:</span>
-</span><span data-line="311"><span class="sd">            Encoded Argon2 hash.</span>
-</span><span data-line="312">
-</span><span data-line="313"><span class="sd">        Raises:</span>
-</span><span data-line="314"><span class="sd">            ClientException: If the policy rejects the password. The detail names every violated rule.</span>
-</span><span data-line="315"><span class="sd">        """</span>
-</span><span data-line="316">        <span class="n">violations</span> <span class="o">=</span> <span class="n">PASSWORD_POLICY</span><span class="o">.</span><span class="n">check</span><span class="p">(</span><span class="n">password</span><span class="p">,</span> <span class="n">normalized_identifier</span><span class="o">=</span><span class="n">email</span><span class="p">)</span><span class="o">.</span><span class="n">violations</span>
-</span><span data-line="317">        <span class="k">if</span> <span class="n">violations</span><span class="p">:</span>
-</span><span data-line="318">            <span class="k">raise</span> <span class="n">ClientException</span><span class="p">(</span>
-</span><span data-line="319">                <span class="n">detail</span><span class="o">=</span><span class="s2">" "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span>
-</span><span data-line="320">                    <span class="n">message</span> <span class="k">for</span> <span class="n">violation</span><span class="p">,</span> <span class="n">message</span> <span class="ow">in</span> <span class="n">_PASSWORD_VIOLATION_MESSAGES</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">if</span> <span class="n">violation</span> <span class="ow">in</span> <span class="n">violations</span>
-</span><span data-line="321">                <span class="p">)</span>
-</span><span data-line="322">            <span class="p">)</span>
-</span><span data-line="323">        <span class="k">return</span> <span class="k">await</span> <span class="n">_PASSWORD_HASHER</span><span class="o">.</span><span class="n">hash</span><span class="p">(</span><span class="n">password</span><span class="p">)</span></div>
+</span><span data-line="349">    <span class="nd">@staticmethod</span>
+</span><span data-line="350">    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">hash_password</span><span class="p">(</span><span class="n">password</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">email</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span data-line="351"><span class="w">        </span><span class="sd">"""Hash a plaintext password that satisfies the application's password policy.</span>
+</span><span data-line="352">
+</span><span data-line="353"><span class="sd">        Every password the application itself sets passes through here, so ``PASSWORD_POLICY`` is the only</span>
+</span><span data-line="354"><span class="sd">        rule a new password meets.</span>
+</span><span data-line="355">
+</span><span data-line="356"><span class="sd">        Args:</span>
+</span><span data-line="357"><span class="sd">            password: Plaintext password chosen for the account.</span>
+</span><span data-line="358"><span class="sd">            email: Email address of the account, which the password must not repeat, when it is known.</span>
+</span><span data-line="359">
+</span><span data-line="360"><span class="sd">        Returns:</span>
+</span><span data-line="361"><span class="sd">            Encoded Argon2 hash.</span>
+</span><span data-line="362">
+</span><span data-line="363"><span class="sd">        Raises:</span>
+</span><span data-line="364"><span class="sd">            ClientException: If the policy rejects the password. The detail names every violated rule.</span>
+</span><span data-line="365"><span class="sd">        """</span>
+</span><span data-line="366">        <span class="n">violations</span> <span class="o">=</span> <span class="n">PASSWORD_POLICY</span><span class="o">.</span><span class="n">check</span><span class="p">(</span><span class="n">password</span><span class="p">,</span> <span class="n">normalized_identifier</span><span class="o">=</span><span class="n">email</span><span class="p">)</span><span class="o">.</span><span class="n">violations</span>
+</span><span data-line="367">        <span class="k">if</span> <span class="n">violations</span><span class="p">:</span>
+</span><span data-line="368">            <span class="k">raise</span> <span class="n">ClientException</span><span class="p">(</span>
+</span><span data-line="369">                <span class="n">detail</span><span class="o">=</span><span class="s2">" "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span>
+</span><span data-line="370">                    <span class="n">message</span> <span class="k">for</span> <span class="n">violation</span><span class="p">,</span> <span class="n">message</span> <span class="ow">in</span> <span class="n">_PASSWORD_VIOLATION_MESSAGES</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">if</span> <span class="n">violation</span> <span class="ow">in</span> <span class="n">violations</span>
+</span><span data-line="371">                <span class="p">)</span>
+</span><span data-line="372">            <span class="p">)</span>
+</span><span data-line="373">        <span class="k">return</span> <span class="k">await</span> <span class="n">_PASSWORD_HASHER</span><span class="o">.</span><span class="n">hash</span><span class="p">(</span><span class="n">password</span><span class="p">)</span></div>
 
-</span><span data-line="324">
+</span><span data-line="374">
 <div class="viewcode-block" id="UserService.set_password">
 <a class="viewcode-back" href="../../../../../api/domain/accounts/services.html#app.domain.accounts.services.UserService.set_password">[docs]</a>
-</span><span data-line="325">    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">set_password</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">user</span><span class="p">:</span> <span class="n">m</span><span class="o">.</span><span class="n">User</span><span class="p">,</span> <span class="n">password</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="326"><span class="w">        </span><span class="sd">"""Give a user a new password inside the caller's transaction, signing the account out everywhere.</span>
-</span><span data-line="327">
-</span><span data-line="328"><span class="sd">        Advancing the security epoch and revoking every session ends whatever the previous password had</span>
-</span><span data-line="329"><span class="sd">        opened. ``user`` reflects its new credentials when this returns.</span>
-</span><span data-line="330">
-</span><span data-line="331"><span class="sd">        Raises:</span>
-</span><span data-line="332"><span class="sd">            ClientException: If ``hash_password`` rejects the password, or the account's credentials changed</span>
-</span><span data-line="333"><span class="sd">                after ``user`` was loaded.</span>
-</span><span data-line="334"><span class="sd">        """</span>
-</span><span data-line="335">        <span class="n">password_hash</span> <span class="o">=</span> <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">hash_password</span><span class="p">(</span><span class="n">password</span><span class="p">,</span> <span class="n">email</span><span class="o">=</span><span class="n">user</span><span class="o">.</span><span class="n">email</span><span class="p">)</span>
-</span><span data-line="336">        <span class="n">password_replaced</span> <span class="o">=</span> <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">replace_password_hash_and_bump_epoch</span><span class="p">(</span>
-</span><span data-line="337">            <span class="n">user</span><span class="o">.</span><span class="n">id</span><span class="p">,</span>
-</span><span data-line="338">            <span class="n">password_hash</span><span class="p">,</span>
-</span><span data-line="339">            <span class="n">expected_epoch</span><span class="o">=</span><span class="n">user</span><span class="o">.</span><span class="n">security_epoch</span><span class="p">,</span>
-</span><span data-line="340">        <span class="p">)</span>
-</span><span data-line="341">        <span class="k">if</span> <span class="ow">not</span> <span class="n">password_replaced</span><span class="p">:</span>
-</span><span data-line="342">            <span class="k">raise</span> <span class="n">ClientException</span><span class="p">(</span><span class="n">detail</span><span class="o">=</span><span class="s2">"The account's credentials changed. Try again."</span><span class="p">,</span> <span class="n">status_code</span><span class="o">=</span><span class="mi">409</span><span class="p">)</span>
-</span><span data-line="343">        <span class="n">db_session</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">repository</span><span class="o">.</span><span class="n">session</span>
-</span><span data-line="344">        <span class="k">await</span> <span class="n">UserSessionService</span><span class="p">(</span><span class="n">session</span><span class="o">=</span><span class="n">db_session</span><span class="p">)</span><span class="o">.</span><span class="n">revoke_all_for_user</span><span class="p">(</span><span class="n">user</span><span class="o">.</span><span class="n">id</span><span class="p">,</span> <span class="n">now</span><span class="o">=</span><span class="n">datetime</span><span class="o">.</span><span class="n">now</span><span class="p">(</span><span class="n">UTC</span><span class="p">))</span>
-</span><span data-line="345">        <span class="k">await</span> <span class="n">db_session</span><span class="o">.</span><span class="n">refresh</span><span class="p">(</span><span class="n">user</span><span class="p">,</span> <span class="p">[</span><span class="s2">"hashed_password"</span><span class="p">,</span> <span class="s2">"has_password"</span><span class="p">,</span> <span class="s2">"security_epoch"</span><span class="p">])</span></div>
+</span><span data-line="375">    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">set_password</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">user</span><span class="p">:</span> <span class="n">m</span><span class="o">.</span><span class="n">User</span><span class="p">,</span> <span class="n">password</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="376"><span class="w">        </span><span class="sd">"""Give a user a new password inside the caller's transaction, signing the account out everywhere.</span>
+</span><span data-line="377">
+</span><span data-line="378"><span class="sd">        Advancing the security epoch and revoking every session ends whatever the previous password had</span>
+</span><span data-line="379"><span class="sd">        opened. ``user`` reflects its new credentials when this returns.</span>
+</span><span data-line="380">
+</span><span data-line="381"><span class="sd">        Raises:</span>
+</span><span data-line="382"><span class="sd">            ClientException: If ``hash_password`` rejects the password, or the account's credentials changed</span>
+</span><span data-line="383"><span class="sd">                after ``user`` was loaded.</span>
+</span><span data-line="384"><span class="sd">        """</span>
+</span><span data-line="385">        <span class="n">password_hash</span> <span class="o">=</span> <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">hash_password</span><span class="p">(</span><span class="n">password</span><span class="p">,</span> <span class="n">email</span><span class="o">=</span><span class="n">user</span><span class="o">.</span><span class="n">email</span><span class="p">)</span>
+</span><span data-line="386">        <span class="n">password_replaced</span> <span class="o">=</span> <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">replace_password_hash_and_bump_epoch</span><span class="p">(</span>
+</span><span data-line="387">            <span class="n">user</span><span class="o">.</span><span class="n">id</span><span class="p">,</span>
+</span><span data-line="388">            <span class="n">password_hash</span><span class="p">,</span>
+</span><span data-line="389">            <span class="n">expected_epoch</span><span class="o">=</span><span class="n">user</span><span class="o">.</span><span class="n">security_epoch</span><span class="p">,</span>
+</span><span data-line="390">        <span class="p">)</span>
+</span><span data-line="391">        <span class="k">if</span> <span class="ow">not</span> <span class="n">password_replaced</span><span class="p">:</span>
+</span><span data-line="392">            <span class="k">raise</span> <span class="n">ClientException</span><span class="p">(</span><span class="n">detail</span><span class="o">=</span><span class="s2">"The account's credentials changed. Try again."</span><span class="p">,</span> <span class="n">status_code</span><span class="o">=</span><span class="mi">409</span><span class="p">)</span>
+</span><span data-line="393">        <span class="n">db_session</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">repository</span><span class="o">.</span><span class="n">session</span>
+</span><span data-line="394">        <span class="k">await</span> <span class="n">UserSessionService</span><span class="p">(</span><span class="n">session</span><span class="o">=</span><span class="n">db_session</span><span class="p">)</span><span class="o">.</span><span class="n">revoke_all_for_user</span><span class="p">(</span><span class="n">user</span><span class="o">.</span><span class="n">id</span><span class="p">,</span> <span class="n">now</span><span class="o">=</span><span class="n">datetime</span><span class="o">.</span><span class="n">now</span><span class="p">(</span><span class="n">UTC</span><span class="p">))</span>
+</span><span data-line="395">        <span class="k">await</span> <span class="n">db_session</span><span class="o">.</span><span class="n">refresh</span><span class="p">(</span><span class="n">user</span><span class="p">,</span> <span class="p">[</span><span class="s2">"hashed_password"</span><span class="p">,</span> <span class="s2">"has_password"</span><span class="p">,</span> <span class="s2">"security_epoch"</span><span class="p">])</span></div>
 
-</span><span data-line="346">
+</span><span data-line="396">
 <div class="viewcode-block" id="UserService.update_password">
 <a class="viewcode-back" href="../../../../../api/domain/accounts/services.html#app.domain.accounts.services.UserService.update_password">[docs]</a>
-</span><span data-line="347">    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">update_password</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">user</span><span class="p">:</span> <span class="n">m</span><span class="o">.</span><span class="n">User</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">current_password</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">new_password</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="348"><span class="w">        </span><span class="sd">"""Replace the user's password after verifying the current one, signing the account out everywhere.</span>
-</span><span data-line="349">
-</span><span data-line="350"><span class="sd">        A rejected new password, or credentials that changed while this request was verifying them, surface</span>
-</span><span data-line="351"><span class="sd">        as the ``ClientException`` raised by ``set_password``.</span>
-</span><span data-line="352">
-</span><span data-line="353"><span class="sd">        Args:</span>
-</span><span data-line="354"><span class="sd">            user: Account changing its password.</span>
-</span><span data-line="355"><span class="sd">            current_password: Plaintext password the account holds now.</span>
-</span><span data-line="356"><span class="sd">            new_password: Plaintext replacement password.</span>
-</span><span data-line="357">
-</span><span data-line="358"><span class="sd">        Raises:</span>
-</span><span data-line="359"><span class="sd">            PermissionDeniedException: If current password verification fails or the account is inactive.</span>
-</span><span data-line="360"><span class="sd">        """</span>
-</span><span data-line="361">        <span class="n">account</span> <span class="o">=</span> <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">find_with_password</span><span class="p">(</span><span class="n">user</span><span class="o">.</span><span class="n">id</span><span class="p">)</span>
-</span><span data-line="362">        <span class="k">if</span> <span class="n">account</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">account</span><span class="o">.</span><span class="n">hashed_password</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="363">            <span class="n">msg</span> <span class="o">=</span> <span class="s2">"User not found or password invalid."</span>
-</span><span data-line="364">            <span class="k">raise</span> <span class="n">PermissionDeniedException</span><span class="p">(</span><span class="n">detail</span><span class="o">=</span><span class="n">msg</span><span class="p">)</span>
-</span><span data-line="365">        <span class="n">outcome</span> <span class="o">=</span> <span class="k">await</span> <span class="n">_PASSWORD_HASHER</span><span class="o">.</span><span class="n">verify</span><span class="p">(</span><span class="n">account</span><span class="o">.</span><span class="n">hashed_password</span><span class="p">,</span> <span class="n">current_password</span><span class="p">)</span>
-</span><span data-line="366">        <span class="k">if</span> <span class="ow">not</span> <span class="n">outcome</span><span class="o">.</span><span class="n">verified</span><span class="p">:</span>
-</span><span data-line="367">            <span class="n">msg</span> <span class="o">=</span> <span class="s2">"User not found or password invalid."</span>
-</span><span data-line="368">            <span class="k">raise</span> <span class="n">PermissionDeniedException</span><span class="p">(</span><span class="n">detail</span><span class="o">=</span><span class="n">msg</span><span class="p">)</span>
-</span><span data-line="369">        <span class="k">if</span> <span class="ow">not</span> <span class="n">account</span><span class="o">.</span><span class="n">is_active</span><span class="p">:</span>
-</span><span data-line="370">            <span class="n">msg</span> <span class="o">=</span> <span class="s2">"User account is not active"</span>
-</span><span data-line="371">            <span class="k">raise</span> <span class="n">PermissionDeniedException</span><span class="p">(</span><span class="n">detail</span><span class="o">=</span><span class="n">msg</span><span class="p">)</span>
-</span><span data-line="372">
-</span><span data-line="373">        <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">set_password</span><span class="p">(</span><span class="n">account</span><span class="p">,</span> <span class="n">new_password</span><span class="p">)</span>
-</span><span data-line="374">        <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">repository</span><span class="o">.</span><span class="n">session</span><span class="o">.</span><span class="n">commit</span><span class="p">()</span></div>
+</span><span data-line="397">    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">update_password</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">user</span><span class="p">:</span> <span class="n">m</span><span class="o">.</span><span class="n">User</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">current_password</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">new_password</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="398"><span class="w">        </span><span class="sd">"""Replace the user's password after verifying the current one, signing the account out everywhere.</span>
+</span><span data-line="399">
+</span><span data-line="400"><span class="sd">        A rejected new password, or credentials that changed while this request was verifying them, surface</span>
+</span><span data-line="401"><span class="sd">        as the ``ClientException`` raised by ``set_password``.</span>
+</span><span data-line="402">
+</span><span data-line="403"><span class="sd">        Args:</span>
+</span><span data-line="404"><span class="sd">            user: Account changing its password.</span>
+</span><span data-line="405"><span class="sd">            current_password: Plaintext password the account holds now.</span>
+</span><span data-line="406"><span class="sd">            new_password: Plaintext replacement password.</span>
+</span><span data-line="407">
+</span><span data-line="408"><span class="sd">        Raises:</span>
+</span><span data-line="409"><span class="sd">            PermissionDeniedException: If current password verification fails or the account is inactive.</span>
+</span><span data-line="410"><span class="sd">        """</span>
+</span><span data-line="411">        <span class="n">account</span> <span class="o">=</span> <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">find_with_password</span><span class="p">(</span><span class="n">user</span><span class="o">.</span><span class="n">id</span><span class="p">)</span>
+</span><span data-line="412">        <span class="k">if</span> <span class="n">account</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">account</span><span class="o">.</span><span class="n">hashed_password</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="413">            <span class="n">msg</span> <span class="o">=</span> <span class="s2">"User not found or password invalid."</span>
+</span><span data-line="414">            <span class="k">raise</span> <span class="n">PermissionDeniedException</span><span class="p">(</span><span class="n">detail</span><span class="o">=</span><span class="n">msg</span><span class="p">)</span>
+</span><span data-line="415">        <span class="n">outcome</span> <span class="o">=</span> <span class="k">await</span> <span class="n">_PASSWORD_HASHER</span><span class="o">.</span><span class="n">verify</span><span class="p">(</span><span class="n">account</span><span class="o">.</span><span class="n">hashed_password</span><span class="p">,</span> <span class="n">current_password</span><span class="p">)</span>
+</span><span data-line="416">        <span class="k">if</span> <span class="ow">not</span> <span class="n">outcome</span><span class="o">.</span><span class="n">verified</span><span class="p">:</span>
+</span><span data-line="417">            <span class="n">msg</span> <span class="o">=</span> <span class="s2">"User not found or password invalid."</span>
+</span><span data-line="418">            <span class="k">raise</span> <span class="n">PermissionDeniedException</span><span class="p">(</span><span class="n">detail</span><span class="o">=</span><span class="n">msg</span><span class="p">)</span>
+</span><span data-line="419">        <span class="k">if</span> <span class="ow">not</span> <span class="n">account</span><span class="o">.</span><span class="n">is_active</span><span class="p">:</span>
+</span><span data-line="420">            <span class="n">msg</span> <span class="o">=</span> <span class="s2">"User account is not active"</span>
+</span><span data-line="421">            <span class="k">raise</span> <span class="n">PermissionDeniedException</span><span class="p">(</span><span class="n">detail</span><span class="o">=</span><span class="n">msg</span><span class="p">)</span>
+</span><span data-line="422">
+</span><span data-line="423">        <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">set_password</span><span class="p">(</span><span class="n">account</span><span class="p">,</span> <span class="n">new_password</span><span class="p">)</span>
+</span><span data-line="424">        <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">repository</span><span class="o">.</span><span class="n">session</span><span class="o">.</span><span class="n">commit</span><span class="p">()</span></div>
 
-</span><span data-line="375">
-</span><span data-line="376">    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">_populate_model</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">data</span><span class="p">:</span> <span class="n">ModelDictT</span><span class="p">[</span><span class="n">m</span><span class="o">.</span><span class="n">User</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="n">ModelDictT</span><span class="p">[</span><span class="n">m</span><span class="o">.</span><span class="n">User</span><span class="p">]:</span>
-</span><span data-line="377">        <span class="n">dumped</span><span class="p">:</span> <span class="n">ModelDictT</span><span class="p">[</span><span class="n">m</span><span class="o">.</span><span class="n">User</span><span class="p">]</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_normalize_email</span><span class="p">(</span><span class="n">service</span><span class="o">.</span><span class="n">schema_dump</span><span class="p">(</span><span class="n">data</span><span class="p">))</span>
-</span><span data-line="378">        <span class="n">dumped</span> <span class="o">=</span> <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">_populate_with_hashed_password</span><span class="p">(</span><span class="n">dumped</span><span class="p">)</span>
-</span><span data-line="379">        <span class="k">return</span> <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">_populate_with_role</span><span class="p">(</span><span class="n">dumped</span><span class="p">)</span>
-</span><span data-line="380">
-</span><span data-line="381">    <span class="nd">@staticmethod</span>
-</span><span data-line="382">    <span class="k">def</span><span class="w"> </span><span class="nf">_normalize_email</span><span class="p">(</span><span class="n">data</span><span class="p">:</span> <span class="n">ModelDictT</span><span class="p">[</span><span class="n">m</span><span class="o">.</span><span class="n">User</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="n">ModelDictT</span><span class="p">[</span><span class="n">m</span><span class="o">.</span><span class="n">User</span><span class="p">]:</span>
-</span><span data-line="383">        <span class="k">if</span> <span class="n">service</span><span class="o">.</span><span class="n">is_dict_with_field</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="s2">"email"</span><span class="p">)</span> <span class="ow">and</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">data</span><span class="p">[</span><span class="s2">"email"</span><span class="p">],</span> <span class="nb">str</span><span class="p">):</span>
-</span><span data-line="384">            <span class="n">data</span><span class="p">[</span><span class="s2">"email"</span><span class="p">]</span> <span class="o">=</span> <span class="n">normalize_identifier</span><span class="p">(</span><span class="n">data</span><span class="p">[</span><span class="s2">"email"</span><span class="p">])</span>
-</span><span data-line="385">        <span class="k">return</span> <span class="n">data</span>
-</span><span data-line="386">
-</span><span data-line="387">    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">_populate_with_hashed_password</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">data</span><span class="p">:</span> <span class="n">ModelDictT</span><span class="p">[</span><span class="n">m</span><span class="o">.</span><span class="n">User</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="n">ModelDictT</span><span class="p">[</span><span class="n">m</span><span class="o">.</span><span class="n">User</span><span class="p">]:</span>
-</span><span data-line="388">        <span class="k">if</span> <span class="n">service</span><span class="o">.</span><span class="n">is_dict</span><span class="p">(</span><span class="n">data</span><span class="p">)</span> <span class="ow">and</span> <span class="p">(</span><span class="n">password</span> <span class="o">:=</span> <span class="n">data</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="s2">"password"</span><span class="p">,</span> <span class="kc">None</span><span class="p">))</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="389">            <span class="n">data</span><span class="p">[</span><span class="s2">"hashed_password"</span><span class="p">]</span> <span class="o">=</span> <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">hash_password</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">password</span><span class="p">),</span> <span class="n">email</span><span class="o">=</span><span class="n">data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"email"</span><span class="p">))</span>
-</span><span data-line="390">        <span class="k">return</span> <span class="n">data</span>
-</span><span data-line="391">
-</span><span data-line="392">    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">_populate_with_role</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">data</span><span class="p">:</span> <span class="n">ModelDictT</span><span class="p">[</span><span class="n">m</span><span class="o">.</span><span class="n">User</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="n">ModelDictT</span><span class="p">[</span><span class="n">m</span><span class="o">.</span><span class="n">User</span><span class="p">]:</span>
-</span><span data-line="393">        <span class="k">if</span> <span class="n">service</span><span class="o">.</span><span class="n">is_dict</span><span class="p">(</span><span class="n">data</span><span class="p">)</span> <span class="ow">and</span> <span class="p">(</span><span class="n">role_id</span> <span class="o">:=</span> <span class="n">data</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="s2">"role_id"</span><span class="p">,</span> <span class="kc">None</span><span class="p">))</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="394">            <span class="n">user</span> <span class="o">=</span> <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">to_model</span><span class="p">(</span><span class="n">data</span><span class="p">)</span>
-</span><span data-line="395">            <span class="n">user</span><span class="o">.</span><span class="n">roles</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">m</span><span class="o">.</span><span class="n">UserRole</span><span class="p">(</span><span class="n">role_id</span><span class="o">=</span><span class="n">role_id</span><span class="p">,</span> <span class="n">assigned_at</span><span class="o">=</span><span class="n">datetime</span><span class="o">.</span><span class="n">now</span><span class="p">(</span><span class="n">UTC</span><span class="p">)))</span>
-</span><span data-line="396">            <span class="k">return</span> <span class="n">user</span>
-</span><span data-line="397">        <span class="k">return</span> <span class="n">data</span></div>
+</span><span data-line="425">
+<div class="viewcode-block" id="UserService.upload_avatar">
+<a class="viewcode-back" href="../../../../../api/domain/accounts/services.html#app.domain.accounts.services.UserService.upload_avatar">[docs]</a>
+</span><span data-line="426">    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">upload_avatar</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">user</span><span class="p">:</span> <span class="n">m</span><span class="o">.</span><span class="n">User</span><span class="p">,</span> <span class="n">data</span><span class="p">:</span> <span class="nb">bytes</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">m</span><span class="o">.</span><span class="n">User</span><span class="p">:</span>
+</span><span data-line="427"><span class="w">        </span><span class="sd">"""Store a new avatar image for ``user`` and commit, replacing any previous one.</span>
+</span><span data-line="428">
+</span><span data-line="429"><span class="sd">        The image is written to object storage under a server-generated key before the row is committed;</span>
+</span><span data-line="430"><span class="sd">        the previous image is deleted once the commit succeeds, and the new one is deleted if it fails.</span>
+</span><span data-line="431">
+</span><span data-line="432"><span class="sd">        Args:</span>
+</span><span data-line="433"><span class="sd">            user: Account loaded by this service.</span>
+</span><span data-line="434"><span class="sd">            data: Raw image bytes.</span>
+</span><span data-line="435">
+</span><span data-line="436"><span class="sd">        Returns:</span>
+</span><span data-line="437"><span class="sd">            The updated user.</span>
+</span><span data-line="438">
+</span><span data-line="439"><span class="sd">        Raises:</span>
+</span><span data-line="440"><span class="sd">            ServiceUnavailableException: If no upload storage backend is registered.</span>
+</span><span data-line="441"><span class="sd">        """</span>
+</span><span data-line="442">        <span class="n">content_type</span> <span class="o">=</span> <span class="n">validate_avatar</span><span class="p">(</span><span class="n">data</span><span class="p">)</span>
+</span><span data-line="443">        <span class="k">if</span> <span class="ow">not</span> <span class="n">storage_available</span><span class="p">():</span>
+</span><span data-line="444">            <span class="k">raise</span> <span class="n">ServiceUnavailableException</span><span class="p">(</span><span class="n">detail</span><span class="o">=</span><span class="n">AVATAR_UNAVAILABLE_DETAIL</span><span class="p">)</span>
+</span><span data-line="445">        <span class="n">avatar</span> <span class="o">=</span> <span class="n">FileObject</span><span class="p">(</span>
+</span><span data-line="446">            <span class="n">backend</span><span class="o">=</span><span class="n">STORAGE_BACKEND_KEY</span><span class="p">,</span>
+</span><span data-line="447">            <span class="n">filename</span><span class="o">=</span><span class="sa">f</span><span class="s2">"avatars/</span><span class="si">{</span><span class="n">user</span><span class="o">.</span><span class="n">id</span><span class="si">}</span><span class="s2">/</span><span class="si">{</span><span class="n">uuid4</span><span class="p">()</span><span class="o">.</span><span class="n">hex</span><span class="si">}</span><span class="s2">.</span><span class="si">{</span><span class="n">AVATAR_EXTENSIONS</span><span class="p">[</span><span class="n">content_type</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
+</span><span data-line="448">            <span class="n">content_type</span><span class="o">=</span><span class="n">content_type</span><span class="p">,</span>
+</span><span data-line="449">        <span class="p">)</span>
+</span><span data-line="450">        <span class="k">await</span> <span class="n">avatar</span><span class="o">.</span><span class="n">save_async</span><span class="p">(</span><span class="n">data</span><span class="p">)</span>
+</span><span data-line="451">        <span class="n">user</span><span class="o">.</span><span class="n">avatar</span> <span class="o">=</span> <span class="n">avatar</span>
+</span><span data-line="452">        <span class="k">try</span><span class="p">:</span>
+</span><span data-line="453">            <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">repository</span><span class="o">.</span><span class="n">session</span><span class="o">.</span><span class="n">commit</span><span class="p">()</span>
+</span><span data-line="454">        <span class="k">except</span> <span class="ne">Exception</span><span class="p">:</span>
+</span><span data-line="455">            <span class="k">with</span> <span class="n">suppress</span><span class="p">(</span><span class="ne">Exception</span><span class="p">):</span>
+</span><span data-line="456">                <span class="k">await</span> <span class="n">avatar</span><span class="o">.</span><span class="n">delete_async</span><span class="p">()</span>
+</span><span data-line="457">            <span class="k">raise</span>
+</span><span data-line="458">        <span class="k">return</span> <span class="n">user</span></div>
+
+</span><span data-line="459">
+<div class="viewcode-block" id="UserService.remove_avatar">
+<a class="viewcode-back" href="../../../../../api/domain/accounts/services.html#app.domain.accounts.services.UserService.remove_avatar">[docs]</a>
+</span><span data-line="460">    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">remove_avatar</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">user</span><span class="p">:</span> <span class="n">m</span><span class="o">.</span><span class="n">User</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">m</span><span class="o">.</span><span class="n">User</span><span class="p">:</span>
+</span><span data-line="461"><span class="w">        </span><span class="sd">"""Clear ``user``'s avatar and commit; the stored image is deleted once the commit succeeds.</span>
+</span><span data-line="462">
+</span><span data-line="463"><span class="sd">        Returns:</span>
+</span><span data-line="464"><span class="sd">            The updated user.</span>
+</span><span data-line="465"><span class="sd">        """</span>
+</span><span data-line="466">        <span class="n">user</span><span class="o">.</span><span class="n">avatar</span> <span class="o">=</span> <span class="kc">None</span>
+</span><span data-line="467">        <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">repository</span><span class="o">.</span><span class="n">session</span><span class="o">.</span><span class="n">commit</span><span class="p">()</span>
+</span><span data-line="468">        <span class="k">return</span> <span class="n">user</span></div>
+
+</span><span data-line="469">
+</span><span data-line="470">    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">_populate_model</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">data</span><span class="p">:</span> <span class="n">ModelDictT</span><span class="p">[</span><span class="n">m</span><span class="o">.</span><span class="n">User</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="n">ModelDictT</span><span class="p">[</span><span class="n">m</span><span class="o">.</span><span class="n">User</span><span class="p">]:</span>
+</span><span data-line="471">        <span class="n">dumped</span><span class="p">:</span> <span class="n">ModelDictT</span><span class="p">[</span><span class="n">m</span><span class="o">.</span><span class="n">User</span><span class="p">]</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_normalize_email</span><span class="p">(</span><span class="n">service</span><span class="o">.</span><span class="n">schema_dump</span><span class="p">(</span><span class="n">data</span><span class="p">))</span>
+</span><span data-line="472">        <span class="n">dumped</span> <span class="o">=</span> <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">_populate_with_hashed_password</span><span class="p">(</span><span class="n">dumped</span><span class="p">)</span>
+</span><span data-line="473">        <span class="k">return</span> <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">_populate_with_role</span><span class="p">(</span><span class="n">dumped</span><span class="p">)</span>
+</span><span data-line="474">
+</span><span data-line="475">    <span class="nd">@staticmethod</span>
+</span><span data-line="476">    <span class="k">def</span><span class="w"> </span><span class="nf">_normalize_email</span><span class="p">(</span><span class="n">data</span><span class="p">:</span> <span class="n">ModelDictT</span><span class="p">[</span><span class="n">m</span><span class="o">.</span><span class="n">User</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="n">ModelDictT</span><span class="p">[</span><span class="n">m</span><span class="o">.</span><span class="n">User</span><span class="p">]:</span>
+</span><span data-line="477">        <span class="k">if</span> <span class="n">service</span><span class="o">.</span><span class="n">is_dict_with_field</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="s2">"email"</span><span class="p">)</span> <span class="ow">and</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">data</span><span class="p">[</span><span class="s2">"email"</span><span class="p">],</span> <span class="nb">str</span><span class="p">):</span>
+</span><span data-line="478">            <span class="n">data</span><span class="p">[</span><span class="s2">"email"</span><span class="p">]</span> <span class="o">=</span> <span class="n">normalize_identifier</span><span class="p">(</span><span class="n">data</span><span class="p">[</span><span class="s2">"email"</span><span class="p">])</span>
+</span><span data-line="479">        <span class="k">return</span> <span class="n">data</span>
+</span><span data-line="480">
+</span><span data-line="481">    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">_populate_with_hashed_password</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">data</span><span class="p">:</span> <span class="n">ModelDictT</span><span class="p">[</span><span class="n">m</span><span class="o">.</span><span class="n">User</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="n">ModelDictT</span><span class="p">[</span><span class="n">m</span><span class="o">.</span><span class="n">User</span><span class="p">]:</span>
+</span><span data-line="482">        <span class="k">if</span> <span class="n">service</span><span class="o">.</span><span class="n">is_dict</span><span class="p">(</span><span class="n">data</span><span class="p">)</span> <span class="ow">and</span> <span class="p">(</span><span class="n">password</span> <span class="o">:=</span> <span class="n">data</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="s2">"password"</span><span class="p">,</span> <span class="kc">None</span><span class="p">))</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="483">            <span class="n">data</span><span class="p">[</span><span class="s2">"hashed_password"</span><span class="p">]</span> <span class="o">=</span> <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">hash_password</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">password</span><span class="p">),</span> <span class="n">email</span><span class="o">=</span><span class="n">data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"email"</span><span class="p">))</span>
+</span><span data-line="484">        <span class="k">return</span> <span class="n">data</span>
+</span><span data-line="485">
+</span><span data-line="486">    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">_populate_with_role</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">data</span><span class="p">:</span> <span class="n">ModelDictT</span><span class="p">[</span><span class="n">m</span><span class="o">.</span><span class="n">User</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="n">ModelDictT</span><span class="p">[</span><span class="n">m</span><span class="o">.</span><span class="n">User</span><span class="p">]:</span>
+</span><span data-line="487">        <span class="k">if</span> <span class="n">service</span><span class="o">.</span><span class="n">is_dict</span><span class="p">(</span><span class="n">data</span><span class="p">)</span> <span class="ow">and</span> <span class="p">(</span><span class="n">role_id</span> <span class="o">:=</span> <span class="n">data</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="s2">"role_id"</span><span class="p">,</span> <span class="kc">None</span><span class="p">))</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="488">            <span class="n">user</span> <span class="o">=</span> <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">to_model</span><span class="p">(</span><span class="n">data</span><span class="p">)</span>
+</span><span data-line="489">            <span class="n">user</span><span class="o">.</span><span class="n">roles</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">m</span><span class="o">.</span><span class="n">UserRole</span><span class="p">(</span><span class="n">role_id</span><span class="o">=</span><span class="n">role_id</span><span class="p">,</span> <span class="n">assigned_at</span><span class="o">=</span><span class="n">datetime</span><span class="o">.</span><span class="n">now</span><span class="p">(</span><span class="n">UTC</span><span class="p">)))</span>
+</span><span data-line="490">            <span class="k">return</span> <span class="n">user</span>
+</span><span data-line="491">        <span class="k">return</span> <span class="n">data</span></div>
 
 </span></pre></div>
         </article><button class="back-to-top" type="button">
