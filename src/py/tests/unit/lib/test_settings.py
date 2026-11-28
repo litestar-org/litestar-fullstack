@@ -48,10 +48,22 @@ def test_storage_defaults_leave_storage_unconfigured(monkeypatch: pytest.MonkeyP
     assert defaults.S3_VIRTUAL_HOSTED_STYLE is False
 
 
-@pytest.mark.parametrize("missing", ["S3_ENDPOINT", "S3_ACCESS_KEY", "S3_SECRET_KEY", "S3_BUCKET"])
-def test_storage_is_configured_only_with_bucket_endpoint_and_both_keys(missing: str) -> None:
+def test_storage_with_bucket_endpoint_and_both_keys_is_configured() -> None:
     assert _CONFIGURED_STORAGE.is_configured
-    assert not replace(_CONFIGURED_STORAGE, **{missing: ""}).is_configured
+
+
+@pytest.mark.parametrize(
+    "storage",
+    [
+        replace(_CONFIGURED_STORAGE, S3_ENDPOINT=""),
+        replace(_CONFIGURED_STORAGE, S3_ACCESS_KEY=""),
+        replace(_CONFIGURED_STORAGE, S3_SECRET_KEY=""),
+        replace(_CONFIGURED_STORAGE, S3_BUCKET=""),
+    ],
+    ids=["no-endpoint", "no-access-key", "no-secret-key", "no-bucket"],
+)
+def test_storage_missing_any_required_setting_is_not_configured(storage: StorageSettings) -> None:
+    assert not storage.is_configured
 
 
 def test_storage_secret_key_is_kept_out_of_repr() -> None:

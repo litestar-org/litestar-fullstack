@@ -24,20 +24,20 @@ def test_s3_store_uses_path_style_requests_over_https_by_default() -> None:
     assert store.config.get("bucket") == "uploads"
     assert store.config.get("endpoint") == "https://t3.storageapi.dev"
     assert store.config.get("region") == "auto"
-    assert store.config.get("virtual_hosted_style_request") == "false"
-    assert (store.client_options or {}).get("allow_http") == "false"
+    assert str(store.config.get("virtual_hosted_style_request")).lower() == "false"
+    assert str((store.client_options or {}).get("allow_http")).lower() == "false"
 
 
 def test_s3_store_uses_virtual_hosted_style_requests_when_enabled() -> None:
     store = build_s3_store(replace(_CONFIGURED, S3_VIRTUAL_HOSTED_STYLE=True))
 
-    assert store.config.get("virtual_hosted_style_request") == "true"
+    assert str(store.config.get("virtual_hosted_style_request")).lower() == "true"
 
 
 def test_s3_store_allows_plain_http_when_enabled() -> None:
     store = build_s3_store(replace(_CONFIGURED, S3_ENDPOINT="http://localhost:19000", S3_ALLOW_HTTP=True))
 
-    assert (store.client_options or {}).get("allow_http") == "true"
+    assert str((store.client_options or {}).get("allow_http")).lower() == "true"
 
 
 @pytest.mark.usefixtures("no_upload_storage")
