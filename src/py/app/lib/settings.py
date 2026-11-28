@@ -537,6 +537,28 @@ class EmailSettings:
 
 
 @dataclass
+class StorageSettings:
+    """S3-compatible object storage for user uploads.
+
+    Storage stays off until the bucket, endpoint, and both keys are set; there are no built-in defaults
+    for any of them.
+    """
+
+    S3_ENDPOINT: str = field(default_factory=get_env("STORAGE_S3_ENDPOINT", ""))
+    S3_ACCESS_KEY: str = field(default_factory=get_env("STORAGE_S3_ACCESS_KEY", ""))
+    S3_SECRET_KEY: str = field(default_factory=get_env("STORAGE_S3_SECRET_KEY", ""), repr=False)
+    S3_BUCKET: str = field(default_factory=get_env("STORAGE_S3_BUCKET", ""))
+    S3_REGION: str = field(default_factory=get_env("STORAGE_S3_REGION", "auto"))
+    S3_ALLOW_HTTP: bool = field(default_factory=get_env("STORAGE_S3_ALLOW_HTTP", False))
+    S3_VIRTUAL_HOSTED_STYLE: bool = field(default_factory=get_env("STORAGE_S3_VIRTUAL_HOSTED_STYLE", False))
+
+    @property
+    def is_configured(self) -> bool:
+        """Whether the bucket, endpoint, access key, and secret key are all set."""
+        return all((self.S3_BUCKET, self.S3_ENDPOINT, self.S3_ACCESS_KEY, self.S3_SECRET_KEY))
+
+
+@dataclass
 class AppSettings:
     """General application metadata, CORS, OAuth, and secret key configuration."""
 
@@ -691,6 +713,7 @@ class Settings:
     mcp: MCPSettings = field(default_factory=MCPSettings)
     log: LogSettings = field(default_factory=LogSettings)
     email: EmailSettings = field(default_factory=EmailSettings)
+    storage: StorageSettings = field(default_factory=StorageSettings)
 
     @classmethod
     @lru_cache(maxsize=1, typed=True)
@@ -715,6 +738,7 @@ class Settings:
             mcp = MCPSettings()
             log = LogSettings()
             email = EmailSettings()
+            storage = StorageSettings()
         except Exception as exc:  # noqa: BLE001
             logger.fatal("Could not load settings. %s", exc)
             sys.exit(1)
@@ -728,6 +752,7 @@ class Settings:
             mcp=mcp,
             log=log,
             email=email,
+            storage=storage,
         )
 
 

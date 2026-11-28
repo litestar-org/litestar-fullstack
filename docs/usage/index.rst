@@ -9,5 +9,6 @@ Usage
     development
     startup
     security
+    object-storage
     queues-and-mcp
     deployment

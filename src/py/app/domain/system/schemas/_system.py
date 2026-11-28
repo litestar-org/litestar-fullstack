@@ -24,3 +24,4 @@ class PublicAuthConfig(CamelizedBaseStruct, kw_only=True):
     passkeys_enabled: bool = True
     mfa_enabled: bool = True
     email_verification_required: bool = True
+    avatar_uploads_enabled: bool = False

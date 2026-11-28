@@ -37,6 +37,7 @@ from app.lib.exceptions import (
     exception_to_http_response,
 )
 from app.lib.settings import AppSettings, get_settings, provide_app_settings
+from app.lib.storage import register_storage_backend
 from app.server import plugins
 
 if TYPE_CHECKING:
@@ -181,13 +182,14 @@ class ApplicationCore(InitPluginProtocol, CLIPluginProtocol):
         cli.add_command(user_management_group)
 
     def on_app_init(self, app_config: AppConfig) -> AppConfig:
-        """Configure OpenAPI, CORS, proxy headers, first-party plugins, DI, and exception handlers.
+        """Configure object storage, OpenAPI, CORS, proxy headers, first-party plugins, DI, and exception handlers.
 
         Returns:
             Updated Litestar ``AppConfig``.
         """
         settings = get_settings()
         self.app_slug = settings.app.slug
+        register_storage_backend(settings.storage)
         app_config.debug = settings.app.DEBUG
         app_config.cors_config = config.cors
         app_config.openapi_config = OpenAPIConfig(

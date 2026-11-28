@@ -1,9 +1,9 @@
 import { useNavigate } from "@tanstack/react-router"
 import { ChevronsUpDown, Key, LogOut, Shield, User } from "lucide-react"
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { SidebarMenu, SidebarMenuButton, SidebarMenuItem, useSidebar } from "@/components/ui/sidebar"
+import { getUserDisplayName, UserAvatar } from "@/components/user-avatar"
 import { useAuthStore } from "@/lib/auth"
 
 export function NavUser() {
@@ -20,12 +20,7 @@ export function NavUser() {
     return null
   }
 
-  const displayName = user.name || user.username || "Account"
-  const initials = displayName
-    .split(" ")
-    .map((part) => part[0])
-    .join("")
-    .slice(0, 2)
+  const displayName = getUserDisplayName(user)
 
   return (
     <SidebarMenu>
@@ -33,10 +28,7 @@ export function NavUser() {
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <SidebarMenuButton size="lg" className="data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground">
-              <Avatar className="h-8 w-8 shrink-0 rounded-lg">
-                <AvatarImage src={user.avatarUrl ?? undefined} alt={displayName} />
-                <AvatarFallback className="rounded-lg">{initials}</AvatarFallback>
-              </Avatar>
+              <UserAvatar user={user} className="h-8 w-8 shrink-0 rounded-lg" fallbackClassName="rounded-lg" />
               <div className="grid flex-1 text-left text-sm leading-tight group-data-[collapsible=icon]:hidden">
                 <span className="truncate font-medium">{displayName}</span>
                 <span className="truncate text-xs">{user.email}</span>
@@ -47,10 +39,7 @@ export function NavUser() {
           <DropdownMenuContent className="w-(--radix-dropdown-menu-trigger-width) min-w-56 rounded-lg" side={isMobile ? "bottom" : "right"} align="end" sideOffset={4}>
             <DropdownMenuLabel className="p-0 font-normal">
               <div className="flex items-center gap-2 px-1 py-1.5 text-left text-sm">
-                <Avatar className="h-8 w-8 rounded-lg">
-                  <AvatarImage src={user.avatarUrl ?? undefined} alt={displayName} />
-                  <AvatarFallback className="rounded-lg">{initials}</AvatarFallback>
-                </Avatar>
+                <UserAvatar user={user} className="h-8 w-8 rounded-lg" fallbackClassName="rounded-lg" />
                 <div className="grid flex-1 text-left text-sm leading-tight">
                   <span className="truncate font-medium">{displayName}</span>
                   <span className="truncate text-xs">{user.email}</span>

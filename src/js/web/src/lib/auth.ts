@@ -35,6 +35,7 @@ export interface AuthState {
   logout: () => Promise<void>
   checkAuth: () => Promise<boolean>
   clearSession: () => void
+  setUser: (user: User) => void
   setCurrentTeam: (team: Team) => void
   setTeams: (teams: Team[]) => void
 }
@@ -212,6 +213,7 @@ export const useAuthStore = create<AuthState>()(
           set({ isLoading: false })
         }
       },
+      setUser: (user: User) => set({ user }),
       setCurrentTeam: (team: Team) => set({ currentTeam: team }),
       setTeams: (teams: Team[]) =>
         set((state) => {

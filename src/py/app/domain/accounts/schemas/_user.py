@@ -6,6 +6,7 @@ from datetime import datetime  # noqa: TC003
 from uuid import UUID  # noqa: TC003
 
 import msgspec
+from litestar.datastructures import UploadFile  # noqa: TC002
 
 from app.db.models import TeamRoles
 from app.lib.schema import CamelizedBaseStruct, Email, Name, Phone, Username
@@ -61,6 +62,12 @@ class User(CamelizedBaseStruct):
     roles: list[UserRole] = []
     oauth_accounts: list[OauthAccount] = []
     avatar_url: str | None = None
+
+
+class AvatarUpload(CamelizedBaseStruct):
+    """Multipart form carrying a new profile picture in its ``file`` field."""
+
+    file: UploadFile
 
 
 class UserCreate(CamelizedBaseStruct):

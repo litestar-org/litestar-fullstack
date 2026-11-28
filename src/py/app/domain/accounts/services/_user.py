@@ -2,12 +2,15 @@
 
 from __future__ import annotations
 
+from contextlib import suppress
 from datetime import UTC, datetime
-from typing import TYPE_CHECKING
-from uuid import UUID
+from typing import TYPE_CHECKING, Final
+from uuid import UUID, uuid4
 
 from advanced_alchemy.extensions.litestar import service
-from litestar.exceptions import ClientException, PermissionDeniedException
+from advanced_alchemy.types.file_object import FileObject
+from litestar.exceptions import ClientException, PermissionDeniedException, ServiceUnavailableException
+from litestar.status_codes import HTTP_413_REQUEST_ENTITY_TOO_LARGE
 from litestar_security.accounts import (
     Argon2PasswordHasher,
     LocalAccountState,
@@ -24,6 +27,7 @@ from app.db import models as m
 from app.domain.accounts.services._role import RoleService
 from app.domain.accounts.services._session import UserSessionService
 from app.domain.accounts.services._statements import ACCOUNT_STATE_LOAD, affected_rows
+from app.lib.storage import STORAGE_BACKEND_KEY, storage_available
 
 if TYPE_CHECKING:
     from advanced_alchemy.service import ModelDictT
@@ -52,6 +56,52 @@ _PASSWORD_VIOLATION_MESSAGES = {
     PasswordPolicyViolation.MATCHES_IDENTIFIER: "Password must not be the same as the email address.",
     PasswordPolicyViolation.COMPROMISED: "Password is too common. Choose one that is harder to guess.",
 }
+
+AVATAR_MAX_BYTES: Final = 5 * 1024 * 1024
+"""Largest avatar image accepted, in bytes."""
+AVATAR_EXTENSIONS: Final = {"image/jpeg": "jpg", "image/png": "png", "image/gif": "gif", "image/webp": "webp"}
+"""Accepted avatar content types and the file extension each is stored under."""
+AVATAR_UNAVAILABLE_DETAIL: Final = "Avatar uploads are not available because object storage is not configured."
+
+
+def detect_image_type(data: bytes) -> str | None:
+    """Identify a JPEG, PNG, GIF, or WebP image from its leading magic bytes.
+
+    The client's filename and ``Content-Type`` are never consulted, so a renamed file or an SVG is rejected.
+
+    Returns:
+        The image's content type, or ``None`` when the bytes are not one of the accepted formats.
+    """
+    if data.startswith(b"\xff\xd8\xff"):
+        return "image/jpeg"
+    if data.startswith(b"\x89PNG\r\n\x1a\n"):
+        return "image/png"
+    if data.startswith((b"GIF87a", b"GIF89a")):
+        return "image/gif"
+    if data[:4] == b"RIFF" and data[8:12] == b"WEBP":
+        return "image/webp"
+    return None
+
+
+def validate_avatar(data: bytes) -> str:
+    """Check an avatar upload's size and format.
+
+    Returns:
+        The content type detected from the image's magic bytes.
+
+    Raises:
+        ClientException: With status 413 when the image exceeds ``AVATAR_MAX_BYTES``, or 400 when it is
+            empty or not a JPEG, PNG, GIF, or WebP image.
+    """
+    if len(data) > AVATAR_MAX_BYTES:
+        raise ClientException(
+            detail=f"Avatar images must be {AVATAR_MAX_BYTES // (1024 * 1024)} MB or smaller.",
+            status_code=HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+        )
+    content_type = detect_image_type(data)
+    if content_type is None:
+        raise ClientException(detail="Avatar images must be JPEG, PNG, GIF, or WebP files.")
+    return content_type
 
 
 class UserService(service.SQLAlchemyAsyncRepositoryService[m.User]):
@@ -372,6 +422,50 @@ class UserService(service.SQLAlchemyAsyncRepositoryService[m.User]):
 
         await self.set_password(account, new_password)
         await self.repository.session.commit()
+
+    async def upload_avatar(self, user: m.User, data: bytes) -> m.User:
+        """Store a new avatar image for ``user`` and commit, replacing any previous one.
+
+        The image is written to object storage under a server-generated key before the row is committed;
+        the previous image is deleted once the commit succeeds, and the new one is deleted if it fails.
+
+        Args:
+            user: Account loaded by this service.
+            data: Raw image bytes.
+
+        Returns:
+            The updated user.
+
+        Raises:
+            ServiceUnavailableException: If no upload storage backend is registered.
+        """
+        content_type = validate_avatar(data)
+        if not storage_available():
+            raise ServiceUnavailableException(detail=AVATAR_UNAVAILABLE_DETAIL)
+        avatar = FileObject(
+            backend=STORAGE_BACKEND_KEY,
+            filename=f"avatars/{user.id}/{uuid4().hex}.{AVATAR_EXTENSIONS[content_type]}",
+            content_type=content_type,
+        )
+        await avatar.save_async(data)
+        user.avatar = avatar
+        try:
+            await self.repository.session.commit()
+        except Exception:
+            with suppress(Exception):
+                await avatar.delete_async()
+            raise
+        return user
+
+    async def remove_avatar(self, user: m.User) -> m.User:
+        """Clear ``user``'s avatar and commit; the stored image is deleted once the commit succeeds.
+
+        Returns:
+            The updated user.
+        """
+        user.avatar = None
+        await self.repository.session.commit()
+        return user
 
     async def _populate_model(self, data: ModelDictT[m.User]) -> ModelDictT[m.User]:
         dumped: ModelDictT[m.User] = self._normalize_email(service.schema_dump(data))

@@ -3,6 +3,7 @@ import { Key, Shield } from "lucide-react"
 import { useEffect } from "react"
 import { toast } from "sonner"
 import { z } from "zod"
+import { AvatarSection } from "@/components/profile/avatar-section"
 import { ConnectedAccounts } from "@/components/profile/connected-accounts"
 import { MfaSection } from "@/components/profile/mfa-section"
 import { Button } from "@/components/ui/button"
@@ -48,7 +49,7 @@ function ProfilePage() {
       <PageHeader
         eyebrow="Account"
         title="Profile settings"
-        description="Manage security, connected accounts, and authentication options."
+        description="Manage your profile picture, security, connected accounts, and authentication options."
         actions={
           <div className="flex flex-wrap gap-2">
             <Button asChild variant="outline" size="sm">
@@ -66,6 +67,9 @@ function ProfilePage() {
           </div>
         }
       />
+      <PageSection>
+        <AvatarSection />
+      </PageSection>
       <PageSection>
         <div className="grid gap-6 lg:grid-cols-2">
           <MfaSection />

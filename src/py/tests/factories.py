@@ -41,6 +41,7 @@ class UserFactory(SQLAlchemyFactory[m.User]):
     password_reset_at: datetime | None = None
     failed_reset_attempts = 0
     reset_locked_until: datetime | None = None
+    avatar = None
 
     roles = Ignore()
     teams = Ignore()
