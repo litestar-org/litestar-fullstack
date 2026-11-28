@@ -253,7 +253,7 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="76">            <span class="n">subject</span><span class="o">=</span><span class="n">oauth_account</span><span class="o">.</span><span class="n">account_id</span><span class="p">,</span>
 </span><span data-line="77">            <span class="n">grant</span><span class="o">=</span><span class="n">ProviderGrant</span><span class="p">(</span>
 </span><span data-line="78">                <span class="n">scopes</span><span class="o">=</span><span class="nb">frozenset</span><span class="p">(</span><span class="n">oauth_account</span><span class="o">.</span><span class="n">scopes</span> <span class="ow">or</span> <span class="p">()),</span>
-</span><span data-line="79">                <span class="n">expires_at</span><span class="o">=</span><span class="n">oauth_account</span><span class="o">.</span><span class="n">token_expires_at</span> <span class="ow">or</span> <span class="n">oauth_account</span><span class="o">.</span><span class="n">created_at</span><span class="p">,</span>
+</span><span data-line="79">                <span class="n">expires_at</span><span class="o">=</span><span class="n">oauth_account</span><span class="o">.</span><span class="n">token_expires_at</span><span class="p">,</span>
 </span><span data-line="80">            <span class="p">),</span>
 </span><span data-line="81">            <span class="n">linked_at</span><span class="o">=</span><span class="n">oauth_account</span><span class="o">.</span><span class="n">created_at</span><span class="p">,</span>
 </span><span data-line="82">        <span class="p">)</span></div>
@@ -272,7 +272,7 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="92">            <span class="n">provider_account_id</span><span class="o">=</span><span class="nb">str</span><span class="p">(</span><span class="n">oauth_account</span><span class="o">.</span><span class="n">id</span><span class="p">),</span>
 </span><span data-line="93">            <span class="n">version</span><span class="o">=</span><span class="n">oauth_account</span><span class="o">.</span><span class="n">token_version</span><span class="p">,</span>
 </span><span data-line="94">            <span class="n">scopes</span><span class="o">=</span><span class="nb">frozenset</span><span class="p">(</span><span class="n">oauth_account</span><span class="o">.</span><span class="n">scopes</span> <span class="ow">or</span> <span class="p">()),</span>
-</span><span data-line="95">            <span class="n">expires_at</span><span class="o">=</span><span class="n">oauth_account</span><span class="o">.</span><span class="n">token_expires_at</span> <span class="ow">or</span> <span class="n">tokens</span><span class="o">.</span><span class="n">expires_at</span><span class="p">,</span>
+</span><span data-line="95">            <span class="n">expires_at</span><span class="o">=</span><span class="n">oauth_account</span><span class="o">.</span><span class="n">token_expires_at</span><span class="p">,</span>
 </span><span data-line="96">        <span class="p">)</span>
 </span><span data-line="97">        <span class="k">return</span> <span class="n">StoredProviderTokens</span><span class="p">(</span><span class="n">reference</span><span class="o">=</span><span class="n">reference</span><span class="p">,</span> <span class="n">tokens</span><span class="o">=</span><span class="n">tokens</span><span class="p">)</span></div>
 
