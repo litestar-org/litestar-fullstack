@@ -95,7 +95,8 @@ _GITHUB_ISSUER = "https://github.com"
 
 _ACCESS_ROUTE_PREFIX = "/api/access"
 _OAUTH_ROUTE_PREFIX = "/api/auth"
-_OAUTH_RETURN_PATHS = frozenset({"/", "/home", "/dashboard", "/settings/security", "/auth/github/callback"})
+_GITHUB_CALLBACK_PAGE = "/auth/github/callback"
+_OAUTH_RETURN_PATHS = frozenset({"/", "/home", "/dashboard", "/settings/security", _GITHUB_CALLBACK_PAGE})
 _VERIFICATION_EMAIL_TASK = "email.send_verification"
 _RECOVERY_EMAIL_TASK = "email.send_password_reset"
 
@@ -392,7 +393,12 @@ def _build_oauth_config(
         ),
         step_up=cast("OAuthStepUpAuthorizer", _build_oauth_step_up_authorizer(local_auth, accounts, step_up_store)),
     )
-    return OAuthConfig(oauth_service=lifecycle, route_prefix=_OAUTH_ROUTE_PREFIX, register_routes=True)
+    return OAuthConfig(
+        oauth_service=lifecycle,
+        route_prefix=_OAUTH_ROUTE_PREFIX,
+        register_routes=True,
+        failure_redirect=_GITHUB_CALLBACK_PAGE,
+    )
 
 
 def _github_registration(settings: Settings) -> OAuthProviderRegistration:

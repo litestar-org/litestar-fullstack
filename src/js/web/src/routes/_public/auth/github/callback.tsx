@@ -15,15 +15,27 @@ export const Route = createFileRoute("/_public/auth/github/callback")({
     z
       .object({
         error: z.string().optional(),
-        message: z.string().optional(),
       })
       .parse(search),
   component: GitHubCallbackPage,
 })
 
+const CALLBACK_ERROR_MESSAGES: Record<string, string> = {
+  access_denied: "You denied access to your GitHub account",
+  provider_error: "GitHub could not complete the sign-in. Please try again.",
+  account_conflict: "This GitHub account is already linked to another user.",
+  account_error: "This account cannot sign in with GitHub.",
+  unavailable: "Sign-in is temporarily unavailable. Please try again in a moment.",
+  invalid_callback: "This sign-in attempt expired or was already used. Please try again.",
+}
+
+function callbackErrorMessage(error: string): string {
+  return CALLBACK_ERROR_MESSAGES[error] ?? "GitHub sign-in failed. Please try again."
+}
+
 function GitHubCallbackPage() {
   const navigate = useNavigate()
-  const { error: providerError, message: providerMessage } = useSearch({ from: "/_public/auth/github/callback" })
+  const { error: providerError } = useSearch({ from: "/_public/auth/github/callback" })
   const checkAuth = useAuthStore((state) => state.checkAuth)
   const [failureMessage, setFailureMessage] = useState<string | null>(null)
 
@@ -35,14 +47,14 @@ function GitHubCallbackPage() {
 
     const completeSignIn = async () => {
       if (providerError) {
-        reportFailure(providerError === "access_denied" ? "You denied access to your GitHub account" : `Authentication failed: ${providerError}`)
+        reportFailure(callbackErrorMessage(providerError))
         return
       }
 
       try {
         const isAuthenticated = await checkAuth()
         if (!isAuthenticated) {
-          reportFailure(providerMessage || "Could not verify your GitHub sign-in session. Please try again.")
+          reportFailure("Could not verify your GitHub sign-in session. Please try again.")
           return
         }
 
@@ -56,7 +68,7 @@ function GitHubCallbackPage() {
     }
 
     void completeSignIn()
-  }, [checkAuth, providerError, providerMessage, navigate])
+  }, [checkAuth, providerError, navigate])
 
   return (
     <div className="relative flex min-h-screen items-center justify-center px-4 py-12">

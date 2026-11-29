@@ -250,7 +250,7 @@ requires-dist = [
     { name = "litestar-granian", extras = ["uvloop"], specifier = ">=0.17.0" },
     { name = "litestar-mcp", specifier = ">=0.20.2" },
     { name = "litestar-queues", specifier = ">=0.15.1" },
-    { name = "litestar-security", extras = ["argon2", "mfa", "oauth", "passkeys"], specifier = ">=0.9.1" },
+    { name = "litestar-security", extras = ["argon2", "mfa", "oauth", "passkeys"], specifier = ">=0.9.3" },
     { name = "litestar-vite", extras = ["asyncapi"], specifier = ">=0.34.0" },
     { name = "python-dotenv" },
 ]
@@ -1829,16 +1829,16 @@ wheels = [
 
 [[package]]
 name = "litestar-security"
-version = "0.9.1"
+version = "0.9.3"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "httpx" },
     { name = "litestar" },
     { name = "pyjwt", extra = ["crypto"] },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/fe/8b/cc13120f89c44405b0a2b8564aa59155727ccfb0985443cc01ae5bf62a35/litestar_security-0.9.1.tar.gz", hash = "sha256:9cbecaa9d710883e7567b7500257ccdfb697c3ca235171292afe94af1f594e91", size = 971646, upload-time = "2026-11-29T16:06:06.082Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/63/4e/372f7980be539c7b73f1633af7fa4ed40db982726f32841ace2e311d8c87/litestar_security-0.9.3.tar.gz", hash = "sha256:cc0b7281877b477b483858d4e734b98f23c98abb69c3faa07649af68b710e627", size = 976410, upload-time = "2026-11-29T17:09:46.317Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/fb/3a/7a6b3dbb847b06b56beb9dee1a63e8f5ff704497e6255360aa67e9482965/litestar_security-0.9.1-py3-none-any.whl", hash = "sha256:d7eed73ec0f1021c1803aed3d8c1fd712f82a7b9d520b658c67acaed907fc339", size = 394223, upload-time = "2026-11-29T16:06:04.187Z" },
+    { url = "https://files.pythonhosted.org/packages/8f/95/b6bdb134c1616bc9b6d0b7c8bff653a2ef622d0bd7fe1b7a0030a618a886/litestar_security-0.9.3-py3-none-any.whl", hash = "sha256:76308cc8cf3d70e9bb5c546887ee3f9b897f9b7786b83779fcd3a17164592eba", size = 396043, upload-time = "2026-11-29T17:09:44.543Z" },
 ]
 
 [package.optional-dependencies]
