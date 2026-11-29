@@ -150,7 +150,8 @@ async def test_github_oauth_login_redirect_and_tampered_state_rejection(
             params={"code": "fake-auth-code"},
             follow_redirects=False,
         )
-        assert missing_state.status_code == 400, missing_state.text
+        assert missing_state.status_code == 303, missing_state.text
+        assert missing_state.headers["location"] == f"{_SPA_CALLBACK}?error=invalid_callback"
 
 
 async def test_github_callback_signs_in_and_returns_to_the_spa(
