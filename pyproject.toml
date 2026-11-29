@@ -23,7 +23,7 @@ dependencies = [
   "python-dotenv",
   "litestar-granian[uvloop]>=0.17.0",
   "litestar-email[smtp,httpx]>=0.4.0",
-  "litestar-security[argon2,mfa,oauth,passkeys]>=0.9.1",
+  "litestar-security[argon2,mfa,oauth,passkeys]>=0.9.2",
   "litestar-queues>=0.15.1",
   "litestar-autowire[queues]>=0.2.0",
   "litestar-mcp>=0.20.2",

@@ -2,13 +2,16 @@
 
 from __future__ import annotations
 
+from functools import partial
 from typing import TYPE_CHECKING, Any
 from urllib.parse import parse_qs, urlparse
 
+import httpx
 import pytest
 from litestar import Litestar
 from litestar.testing import AsyncTestClient
 from litestar_email import EmailConfig
+from litestar_security.providers.oauth import GitHubOAuthProvider
 
 from app import config
 from app.domain.accounts.security import build_security_config
@@ -16,9 +19,44 @@ from app.lib.settings import get_settings
 from app.server.core import ApplicationCore
 
 if TYPE_CHECKING:
+    from collections.abc import Sequence
+
     from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
 pytestmark = [pytest.mark.anyio, pytest.mark.integration, pytest.mark.auth, pytest.mark.endpoints]
+
+_SPA_CALLBACK = "/auth/github/callback"
+
+
+async def _public_resolver(_host: str, _port: int) -> Sequence[str]:
+    return ("140.82.112.3",)
+
+
+def _github_api(request: httpx.Request) -> httpx.Response:
+    if request.url.path == "/login/oauth/access_token":
+        return httpx.Response(
+            200, json={"access_token": "gho_test", "token_type": "bearer", "scope": "read:user,user:email"}
+        )
+    if request.url.path == "/user":
+        return httpx.Response(200, json={"id": 583231, "login": "octocat", "name": "The Octocat"})
+    if request.url.path == "/user/emails":
+        return httpx.Response(200, json=[{"email": "octocat@example.com", "verified": True, "primary": True}])
+    return httpx.Response(404)
+
+
+def _fake_github(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(
+        "app.domain.accounts.security._config.GitHubOAuthProvider",
+        partial(GitHubOAuthProvider, transport=httpx.MockTransport(_github_api), resolver=_public_resolver),
+    )
+
+
+async def _begin_github_login(client: AsyncTestClient[Litestar]) -> str:
+    response = await client.get(
+        "/api/auth/oauth/github/login", params={"return_to": _SPA_CALLBACK}, follow_redirects=False
+    )
+    assert response.status_code in {302, 303, 307}, response.text
+    return parse_qs(urlparse(response.headers["location"]).query)["state"][0]
 
 
 def _build_oauth_app(
@@ -104,14 +142,68 @@ async def test_github_oauth_login_redirect_and_tampered_state_rejection(
             params={"code": "fake-auth-code", "state": "tampered-invalid-state"},
             follow_redirects=False,
         )
-        assert tampered.status_code in {400, 401, 403}, tampered.text
+        assert tampered.status_code == 303, tampered.text
+        assert tampered.headers["location"] == f"{_SPA_CALLBACK}?error=invalid_callback"
 
         missing_state = await client.get(
             "/api/auth/oauth/github/callback",
             params={"code": "fake-auth-code"},
             follow_redirects=False,
         )
-        assert missing_state.status_code in {400, 401, 403}, missing_state.text
+        assert missing_state.status_code == 400, missing_state.text
+
+
+async def test_github_callback_signs_in_and_returns_to_the_spa(
+    engine: AsyncEngine,
+    sessionmaker: async_sessionmaker[AsyncSession],
+    db_schema: None,
+    _patch_db: None,
+    db_cleanup: None,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A completed GitHub sign-in redirects the browser to the SPA with a live session."""
+    _ = (db_schema, _patch_db, db_cleanup)
+    _fake_github(monkeypatch)
+    oauth_app = _build_oauth_app(engine, sessionmaker, monkeypatch)
+    async with AsyncTestClient(app=oauth_app, base_url="https://app.example.test") as client:
+        state = await _begin_github_login(client)
+
+        callback = await client.get(
+            "/api/auth/oauth/github/callback", params={"code": "github-code", "state": state}, follow_redirects=False
+        )
+        assert callback.status_code == 303, callback.text
+        assert callback.headers["location"] == _SPA_CALLBACK
+
+        me = await client.get("/api/me")
+        assert me.status_code == 200, me.text
+        assert me.json()["email"] == "octocat@example.com"
+
+
+async def test_github_cancellation_returns_to_the_spa_with_the_reason(
+    engine: AsyncEngine,
+    sessionmaker: async_sessionmaker[AsyncSession],
+    db_schema: None,
+    _patch_db: None,
+    db_cleanup: None,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Declining on GitHub's consent screen lands on the SPA callback page with ``access_denied``."""
+    _ = (db_schema, _patch_db, db_cleanup)
+    _fake_github(monkeypatch)
+    oauth_app = _build_oauth_app(engine, sessionmaker, monkeypatch)
+    async with AsyncTestClient(app=oauth_app, base_url="https://app.example.test") as client:
+        state = await _begin_github_login(client)
+
+        callback = await client.get(
+            "/api/auth/oauth/github/callback",
+            params={"error": "access_denied", "state": state},
+            follow_redirects=False,
+        )
+        assert callback.status_code == 303, callback.text
+        assert callback.headers["location"] == f"{_SPA_CALLBACK}?error=access_denied"
+
+        me = await client.get("/api/me")
+        assert me.status_code == 401
 
 
 async def test_oauth_disallowed_return_to_rejected(
