@@ -69,7 +69,7 @@ linting = [
   "types-pyyaml",
   "pyright",
   "codespell>=2.4.1",
-  "zizmor>=1.32.0",
+  "zizmor>=1.33.1",
 ]
 test = [
   "bump-my-version",
