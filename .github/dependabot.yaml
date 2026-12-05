@@ -7,6 +7,10 @@ multi-ecosystem-groups:
     schedule:
       interval: weekly
       day: monday
+    # The PR title lint needs a Conventional Commit type. Dependabot does not infer one for
+    # multi-ecosystem group PRs, and commit-message may only be set here, not per ecosystem.
+    commit-message:
+      prefix: "chore(deps)"
 
 updates:
   - package-ecosystem: uv
