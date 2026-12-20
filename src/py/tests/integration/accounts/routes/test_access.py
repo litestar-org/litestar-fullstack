@@ -68,12 +68,15 @@ async def test_registration_login_csrf_and_logout_lifecycle(
 
     verify_task = await session.scalar(
         select(m.QueueTask)
-        .where(m.QueueTask.task_name == "email.send_verification")
+        .where(m.QueueTask.task_name == "email.send")
         .order_by(m.QueueTask.created_at.desc())
     )
     assert verify_task is not None
-    verify_token = (verify_task.kwargs_json or {}).get("token")
-    assert isinstance(verify_token, str)
+    payload = (verify_task.kwargs_json or {}).get("payload") or {}
+    rendered_html = str(payload.get("html_body") or payload.get("body") or "")
+    token_match = re.search(r"/verify-email\?token=([^\"&'\s<>]+)", rendered_html)
+    assert token_match is not None, rendered_html
+    verify_token = token_match.group(1)
     assert verify_token
 
     confirm_res = await client.post(

@@ -7,9 +7,9 @@ from uuid import uuid4
 
 import pytest
 from litestar import Litestar, post
-from litestar.di import Provide
+from litestar.di import NamedDependency, Provide
 from litestar.testing import AsyncTestClient
-from litestar_email import EmailConfig, EmailMultiAlternatives, EmailService, InMemoryBackend
+from litestar_email import EmailConfig, EmailMultiAlternatives, EmailPlugin, EmailService, InMemoryBackend
 from litestar_email.exceptions import EmailDeliveryError, EmailRateLimitError
 
 from app.db import models as m
@@ -221,14 +221,11 @@ async def test_send_email_plain_text_fallback_strips_html(
 
 
 async def test_email_service_litestar_di_route_and_exception_specificity() -> None:
-    """Litestar DI injects ``AppEmailService`` and propagates delivery/rate-limit exceptions."""
+    """Litestar DI injects ``AppEmailService`` via native ``EmailPlugin`` mailer DI and propagates exceptions."""
     email_cfg = EmailConfig(backend="memory", from_email="noreply@example.com")
 
-    def provide_mailer() -> EmailService:
-        return email_cfg.get_service()
-
     @post("/send-test")
-    async def send_test(app_mailer: AppEmailService) -> dict[str, bool]:
+    async def send_test(app_mailer: NamedDependency[AppEmailService]) -> dict[str, bool]:
         sent = await app_mailer.send_email(
             to_email="di@example.com",
             subject="DI Test",
@@ -238,8 +235,8 @@ async def test_email_service_litestar_di_route_and_exception_specificity() -> No
 
     app = Litestar(
         route_handlers=[send_test],
+        plugins=[EmailPlugin(config=email_cfg)],
         dependencies={
-            "mailer": Provide(provide_mailer, sync_to_thread=False),
             "app_mailer": Provide(AppEmailService, sync_to_thread=False),
         },
     )

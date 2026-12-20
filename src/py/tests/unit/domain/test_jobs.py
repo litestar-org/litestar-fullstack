@@ -4,24 +4,21 @@ from __future__ import annotations
 
 from collections import Counter
 from datetime import UTC, datetime, timedelta
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 from uuid import uuid4
 
 import httpx
 import pytest
 from advanced_alchemy.base import orm_registry
-from litestar_email import EmailConfig, InMemoryBackend
+from litestar_email import InMemoryBackend
+from litestar_email.exceptions import EmailAuthenticationError
 from litestar_queues import NonRetryableError, QueueConfig, QueueService, WorkerConfig
 from litestar_security.providers.oauth import ProviderGrant, ProviderIdentity, ProviderTokenSet, SecretStr
 from sqlalchemy import event, select
 
 from app import config as app_config
 from app.db import models as m
-from app.domain.accounts.jobs import (
-    run_refresh_oauth_tokens,
-    send_team_invitation_email_task,
-    send_verification_email_task,
-)
+from app.domain.accounts.jobs import run_refresh_oauth_tokens, send_email_task
 from app.domain.accounts.security import OAuthAccountStore, build_oauth_protector
 from app.domain.system.jobs import (
     export_team_summary,
@@ -29,6 +26,7 @@ from app.domain.system.jobs import (
     run_export_team_summary,
     scheduler_canary,
 )
+from app.lib.email import AppEmailService
 from app.lib.settings import AppSettings, DatabaseSettings, Settings
 
 if TYPE_CHECKING:
@@ -67,25 +65,33 @@ async def _make_db(tmp_path: Path, name: str) -> SQLAlchemyAsyncConfig:
 
 async def test_email_queue_tasks_deliver_to_inmemory_outbox(monkeypatch: pytest.MonkeyPatch) -> None:
     InMemoryBackend.clear()
-    monkeypatch.setattr(app_config, "email", EmailConfig(backend="memory", from_email="noreply@example.com"))
+    monkeypatch.setattr(app_config.email, "backend", "memory")
 
-    sent_verify = await send_verification_email_task(
-        email="alice@example.com",
-        token="verify-tok-123",
-        user_name="Alice",
-    )
-    sent_invite = await send_team_invitation_email_task(
+    welcome_msg = AppEmailService.build_welcome_message(email="alice@example.com", user_name="Alice")
+    invite_msg = AppEmailService.build_team_invitation_message(
         invitee_email="bob@example.com",
         inviter_name="Alice",
         team_name="Core Team",
         invitation_url="https://app.example.com/invite/abc",
     )
 
-    assert sent_verify is True
-    assert sent_invite is True
+    sent_welcome = await send_email_task(payload=welcome_msg.to_dict())
+    sent_invite = await send_email_task(payload=invite_msg.to_dict())
+
+    assert sent_welcome == 1
+    assert sent_invite == 1
     assert len(InMemoryBackend.outbox) == 2
     assert InMemoryBackend.outbox[0].to == ["alice@example.com"]
     assert InMemoryBackend.outbox[1].to == ["bob@example.com"]
+
+    async def _fail_send_messages(self: Any, messages: Any) -> int:
+        _ = (self, messages)
+        msg = "invalid smtp credentials"
+        raise EmailAuthenticationError(msg)
+
+    monkeypatch.setattr(InMemoryBackend, "send_messages", _fail_send_messages)
+    with pytest.raises(NonRetryableError):
+        await send_email_task(payload=welcome_msg.to_dict())
 
 
 async def test_cleanup_auth_tokens_prunes_expired_tokens_and_rate_limit_store(tmp_path: Path) -> None:

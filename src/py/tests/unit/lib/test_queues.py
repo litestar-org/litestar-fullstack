@@ -103,11 +103,7 @@ def test_asyncapi_channel_contract_and_autowire_queue_discovery() -> None:
         "system.scheduler_canary",
         "reports.export_team_summary",
         "accounts.refresh_oauth_tokens",
-        "email.send_verification",
-        "email.send_password_reset",
-        "email.send_password_reset_confirmation",
-        "email.send_welcome",
-        "email.send_team_invitation",
+        "email.send",
     ):
         assert expected in registry
 

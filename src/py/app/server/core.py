@@ -21,7 +21,6 @@ from litestar.openapi.plugins import ScalarRenderPlugin
 from litestar.params import Body
 from litestar.plugins import CLIPlugin, InitPlugin
 from litestar.status_codes import HTTP_500_INTERNAL_SERVER_ERROR
-from litestar_email import EmailService
 from litestar_queues import QueueService
 from litestar_security.accounts import SecurityEvent
 from litestar_security.context import Principal
@@ -255,15 +254,9 @@ class ApplicationCore(InitPlugin, CLIPlugin):
         app_config.middleware.append(partial(proxy_wrapper, trusted_hosts=trusted_proxies))
 
     def _register_dependencies(self, app_config: AppConfig) -> None:
-        email_config = self.email_config or config.email
-
-        def provide_mailer() -> EmailService:
-            return email_config.get_service()
-
         app_config.dependencies.update(
             {
                 "settings": Provide(provide_app_settings, sync_to_thread=False),
-                "mailer": Provide(provide_mailer, sync_to_thread=False),
                 "app_mailer": Provide(AppEmailService, sync_to_thread=False),
             }
         )
@@ -273,7 +266,6 @@ class ApplicationCore(InitPlugin, CLIPlugin):
                 "OffsetPagination": OffsetPagination,
                 "AppSettings": AppSettings,
                 "AppEmailService": AppEmailService,
-                "EmailService": EmailService,
                 "QueueService": QueueService,
                 "m": m,
                 "User": m.User,

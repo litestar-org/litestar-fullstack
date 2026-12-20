@@ -122,11 +122,12 @@ async def test_notification_handler_enqueues_canonical_email_tasks() -> None:
     try:
         handler = build_notification_handler(queue_service=queue_service)
         now = datetime.now(UTC)
-        for template, expected_task in (
-            ("local.verify", "email.send_verification"),
-            ("local.recovery", "email.send_password_reset"),
-            ("password_reset_confirmation", "email.send_password_reset_confirmation"),
-        ):
+        expected_snippets = {
+            "local.verify": "/verify-email?token=opaque-token-value",
+            "local.recovery": "/reset-password?token=opaque-token-value",
+            "password_reset_confirmation": "/login",
+        }
+        for template in expected_snippets:
             await handler(
                 NotificationCommand(
                     template=template,
@@ -136,9 +137,19 @@ async def test_notification_handler_enqueues_canonical_email_tasks() -> None:
                     return_url="https://app.example.com/auth/verify",
                 )
             )
-            page = await queue_service.list_tasks(task_name=expected_task)
-            assert len(page.items) == 1
-            assert page.items[0].queue == "emails"
+
+        page = await queue_service.list_tasks(task_name="email.send")
+        assert len(page.items) == 3
+        rendered_bodies: list[str] = []
+        for task in page.items:
+            assert task.queue == "emails"
+            payload = (task.kwargs or {}).get("payload")
+            assert isinstance(payload, dict)
+            assert payload["to"] == ["user@example.com"]
+            rendered_bodies.append(str(payload.get("html_body") or payload.get("body") or ""))
+
+        for snippet in expected_snippets.values():
+            assert any(snippet in body for body in rendered_bodies)
     finally:
         await queue_service.close()
 

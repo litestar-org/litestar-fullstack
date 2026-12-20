@@ -97,18 +97,17 @@ _ACCESS_ROUTE_PREFIX = "/api/access"
 _OAUTH_ROUTE_PREFIX = "/api/auth"
 _GITHUB_CALLBACK_PAGE = "/auth/github/callback"
 _OAUTH_RETURN_PATHS = frozenset({"/", "/home", "/dashboard", "/settings/security", _GITHUB_CALLBACK_PAGE})
-_VERIFICATION_EMAIL_TASK = "email.send_verification"
-_RECOVERY_EMAIL_TASK = "email.send_password_reset"
-
-_TEMPLATE_TASK_MAP: dict[str, str] = {
-    "local.verify": _VERIFICATION_EMAIL_TASK,
-    "local.recovery": _RECOVERY_EMAIL_TASK,
-    "verification": _VERIFICATION_EMAIL_TASK,
-    "email_verification": _VERIFICATION_EMAIL_TASK,
-    "recovery": _RECOVERY_EMAIL_TASK,
-    "password_reset": _RECOVERY_EMAIL_TASK,
-    "password_reset_confirmation": "email.send_password_reset_confirmation",
-}
+_KNOWN_NOTIFICATION_TEMPLATES = frozenset(
+    {
+        "local.verify",
+        "local.recovery",
+        "verification",
+        "email_verification",
+        "recovery",
+        "password_reset",
+        "password_reset_confirmation",
+    }
+)
 
 __all__ = (
     "build_csrf_config",
@@ -166,30 +165,69 @@ def build_csrf_config(settings: Settings) -> CSRFConfig:
 
 def build_notification_handler(
     queue_service: QueueService | None = None,
+    *,
+    settings: Settings | None = None,
 ) -> Callable[[NotificationCommand], Awaitable[None]]:
-    """Create a ``LocalAuth`` notification callback enqueueing canonical ``email.send_*`` queue tasks.
+    """Create a ``LocalAuth`` notification callback backed by ``SecurityEmailDispatcher`` and ``email.send``.
 
     Returns:
         Async notification callback accepting a ``NotificationCommand``.
     """
+    from litestar_email.extensions.queues import enqueue_email
+    from litestar_email.extensions.security import SecurityEmailDispatcher
 
-    async def _dispatch_notification(notification: NotificationCommand) -> None:
-        task_name = _TEMPLATE_TASK_MAP.get(notification.template)
-        if task_name is None:
-            logger.warning("Ignoring unmapped security notification template", template=notification.template)
-            return
+    from app.lib.email import build_template_renderer
+    from app.lib.settings import get_settings
+
+    resolved_settings = settings or get_settings()
+    app_name = resolved_settings.app.NAME
+    base_url = resolved_settings.app.URL.rstrip("/")
+
+    def _verify_url(notification: NotificationCommand) -> str:
+        return f"{base_url}/verify-email?token={notification.token}"
+
+    def _reset_url(notification: NotificationCommand) -> str:
+        return f"{base_url}/reset-password?token={notification.token}"
+
+    async def _enqueue_message(message: Any) -> None:
+        from app.domain.accounts.jobs import send_email_task
+
         queues = queue_service if queue_service is not None else get_default_service()
         if queues is None:
-            logger.warning("No QueueService available to enqueue security email", task_name=task_name)
+            logger.warning("No QueueService available to enqueue security email", task_name="email.send")
             return
-        await queues.enqueue(
-            task_name,
-            queue="emails",
-            email=notification.destination,
-            token=notification.token,
-            token_expires_at=notification.expires_at.isoformat(),
-            return_url=notification.return_url,
-        )
+        if queue_service is not None:
+            await queues.enqueue(send_email_task, payload=message.to_dict())
+            return
+        await enqueue_email(send_email_task, message)
+
+    dispatcher = SecurityEmailDispatcher(
+        renderer=build_template_renderer(resolved_settings),
+        enqueue=_enqueue_message,
+        subjects={
+            "local.verify": f"Verify your email address for {app_name}",
+            "verification": f"Verify your email address for {app_name}",
+            "email_verification": f"Verify your email address for {app_name}",
+            "local.recovery": f"Reset your password for {app_name}",
+            "recovery": f"Reset your password for {app_name}",
+            "password_reset": f"Reset your password for {app_name}",
+            "password_reset_confirmation": f"Your password has been reset for {app_name}",
+        },
+        url_builders={
+            "local.verify": _verify_url,
+            "verification": _verify_url,
+            "email_verification": _verify_url,
+            "local.recovery": _reset_url,
+            "recovery": _reset_url,
+            "password_reset": _reset_url,
+        },
+    )
+
+    async def _dispatch_notification(notification: NotificationCommand) -> None:
+        if notification.template not in _KNOWN_NOTIFICATION_TEMPLATES:
+            logger.warning("Ignoring unmapped security notification template", template=notification.template)
+            return
+        await dispatcher.dispatch(notification)
 
     return _dispatch_notification
 

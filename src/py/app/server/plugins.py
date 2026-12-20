@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from dataclasses import replace
 from typing import TYPE_CHECKING, Any
 
 from advanced_alchemy.extensions.litestar import SQLAlchemyPlugin
@@ -48,14 +47,11 @@ def build_plugins(
     Returns:
         Ordered list of configured Litestar plugins.
     """
-    resolved_email = email_config or config.email
-    if resolved_email.email_service_dependency_key == "mailer":
-        resolved_email = replace(resolved_email, email_service_dependency_key="email_service_provider")
     plugins: list[PluginProtocol] = [
         StructlogPlugin(config=config.log),
         GranianPlugin(static="auto"),
         SQLAlchemyPlugin(config=config.alchemy),
-        EmailPlugin(config=resolved_email),
+        EmailPlugin(config=email_config or config.email),
         QueuePlugin(config=queue_config or config.queues),
         AsyncAPIPlugin(config=config.asyncapi),
         VitePlugin(config=config.vite),

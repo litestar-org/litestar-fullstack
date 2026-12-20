@@ -7,14 +7,15 @@ from typing import TYPE_CHECKING
 import pytest
 from advanced_alchemy.base import orm_registry
 from advanced_alchemy.filters import LimitOffsetFilter, OrderByFilter
-from litestar_email import EmailConfig, InMemoryBackend
+from litestar_email import InMemoryBackend
 from litestar_queues import QueueConfig, QueuedBackgroundTask, QueueService, WorkerConfig
 
 from app import config as app_config
 from app.db import models as m
 from app.domain import teams as teams_pkg
-from app.domain.accounts.jobs import send_team_invitation_email_task
+from app.domain.accounts.jobs import send_email_task
 from app.domain.teams.services import TeamServices
+from app.lib.email import AppEmailService
 from app.lib.settings import DatabaseSettings
 
 if TYPE_CHECKING:
@@ -96,7 +97,7 @@ async def test_team_services_group_slugs_tags_and_ownership_transfer(tmp_path: P
 
 async def test_queued_background_task_executes_team_invitation_email(monkeypatch: pytest.MonkeyPatch) -> None:
     InMemoryBackend.clear()
-    monkeypatch.setattr(app_config, "email", EmailConfig(backend="memory", from_email="noreply@example.com"))
+    monkeypatch.setattr(app_config.email, "backend", "memory")
     queue_svc = QueueService(
         config=QueueConfig(
             queue_backend="memory",
@@ -106,15 +107,18 @@ async def test_queued_background_task_executes_team_invitation_email(monkeypatch
     )
     await queue_svc.open()
     try:
-        bg = QueuedBackgroundTask(
-            send_team_invitation_email_task,
-            service=queue_svc,
+        message = AppEmailService.build_team_invitation_message(
             invitee_email="guest@example.com",
             inviter_name="Owner",
             team_name="Core",
             invitation_url="https://app.example.com/invite/1",
         )
-        assert bg.args[0] is send_team_invitation_email_task
+        bg = QueuedBackgroundTask(
+            send_email_task,
+            service=queue_svc,
+            payload=message.to_dict(),
+        )
+        assert bg.args[0] is send_email_task
         await bg()
     finally:
         await queue_svc.close()
