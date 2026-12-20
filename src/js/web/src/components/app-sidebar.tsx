@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query"
-import { Activity, Building2, FileText, Home, Key, Shield, ShieldCheck, User, Users } from "lucide-react"
+import { Activity, Building2, FileText, Home, Key, ListTodo, Shield, ShieldCheck, User, Users } from "lucide-react"
 import type * as React from "react"
 import { useEffect } from "react"
 import { NavMain, type NavSection } from "@/components/nav-main"
@@ -23,6 +23,7 @@ const WORKSPACE_NAV_SECTIONS: NavSection[] = [
       { title: "Create new", to: "/teams/new" },
     ],
   },
+  { title: "Tasks & Reports", to: "/tasks", icon: ListTodo },
 ]
 
 const SETTINGS_NAV_SECTIONS: NavSection[] = [

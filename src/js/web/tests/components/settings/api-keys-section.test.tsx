@@ -2,7 +2,7 @@ import { render, screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { toast } from "sonner"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { ApiKeysSection } from "@/components/settings/api-keys-section"
+import { ApiKeysSection, McpConnectionPanel } from "@/components/settings/api-keys-section"
 import { configureApiClient, resetApiClientForTest } from "@/lib/api-client"
 import { useAuthStore } from "@/lib/auth"
 import type { ApiKeyItem } from "@/lib/generated/api"
@@ -25,8 +25,9 @@ describe("ApiKeysSection", () => {
     vi.restoreAllMocks()
   })
 
-  it("creates an API key, reveals the secret once, and clears it from the DOM on close", async () => {
+  it("creates an API key with selected scopes via form, reveals the secret once, and clears it on close", async () => {
     let keys: ApiKeyItem[] = []
+    let submittedBody: Record<string, unknown> = {}
     globalThis.fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const request = input instanceof Request ? input : new Request(input, init)
       const pathname = new URL(request.url).pathname
@@ -35,6 +36,7 @@ describe("ApiKeysSection", () => {
         return jsonResponse(keys)
       }
       if (pathname === "/api/me/api-keys" && request.method === "POST") {
+        submittedBody = await request.json()
         const created = {
           id: "key-1",
           name: "MCP Desktop",
@@ -67,11 +69,13 @@ describe("ApiKeysSection", () => {
     expect(await screen.findByText(/no api keys created yet/i)).toBeInTheDocument()
 
     await user.click(screen.getByRole("button", { name: /create api key/i }))
-    await user.type(screen.getByPlaceholderText(/key name/i), "MCP Desktop")
+    await user.type(screen.getByLabelText(/key name/i), "MCP Desktop")
+    await user.click(screen.getByLabelText(/^write/i))
     await user.click(screen.getByRole("button", { name: /^create key$/i }))
 
     expect(await screen.findByText("lsk_abc1_super_secret_plaintext_value")).toBeInTheDocument()
-    expect(screen.getAllByText("MCP Desktop").length).toBeGreaterThanOrEqual(1)
+    expect(submittedBody.scopes).toEqual(["read", "mcp"])
+    expect(submittedBody.expiresInDays).toBe(90)
 
     await user.click(screen.getByRole("button", { name: /i have saved this secret/i }))
 
@@ -80,7 +84,7 @@ describe("ApiKeysSection", () => {
     })
   })
 
-  it("rotates and revokes API keys through the generated endpoints", async () => {
+  it("requires explicit confirmation before rotating and revoking API keys even during recent auth", async () => {
     let keys: ApiKeyItem[] = [
       {
         id: "key-1",
@@ -94,6 +98,8 @@ describe("ApiKeysSection", () => {
       },
     ]
 
+    let rotateCalls = 0
+    let revokeCalls = 0
     globalThis.fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const request = input instanceof Request ? input : new Request(input, init)
       const pathname = new URL(request.url).pathname
@@ -102,6 +108,7 @@ describe("ApiKeysSection", () => {
         return jsonResponse(keys)
       }
       if (pathname === "/api/me/api-keys/key-1/rotate" && request.method === "POST") {
+        rotateCalls += 1
         keys = [
           {
             id: "key-2",
@@ -125,6 +132,7 @@ describe("ApiKeysSection", () => {
         })
       }
       if (pathname === "/api/me/api-keys/key-2" && request.method === "DELETE") {
+        revokeCalls += 1
         keys = []
         return new Response(null, { status: 204 })
       }
@@ -136,7 +144,9 @@ describe("ApiKeysSection", () => {
 
     expect(await screen.findByText("lsk_old1...")).toBeInTheDocument()
 
-    await user.click(screen.getByRole("button", { name: /rotate/i }))
+    await user.click(screen.getByRole("button", { name: /^rotate$/i }))
+    expect(rotateCalls).toBe(0)
+    await user.click(await screen.findByRole("button", { name: /confirm rotate/i }))
     expect(await screen.findByText("lsk_new2_rotated_secret")).toBeInTheDocument()
     await user.click(screen.getByRole("button", { name: /i have saved this secret/i }))
 
@@ -145,7 +155,9 @@ describe("ApiKeysSection", () => {
       expect(screen.getByText("lsk_new2...")).toBeInTheDocument()
     })
 
-    await user.click(screen.getByRole("button", { name: /revoke/i }))
+    await user.click(screen.getByRole("button", { name: /^revoke$/i }))
+    expect(revokeCalls).toBe(0)
+    await user.click(await screen.findByRole("button", { name: /confirm revoke/i }))
     await waitFor(() => {
       expect(screen.queryByText("CI Runner")).not.toBeInTheDocument()
     })
@@ -190,7 +202,8 @@ describe("ApiKeysSection", () => {
       const user = userEvent.setup()
       render(<ApiKeysSection />, { wrapper: createQueryWrapper() })
 
-      await user.click(await screen.findByRole("button", { name: /rotate/i }))
+      await user.click(await screen.findByRole("button", { name: /^rotate$/i }))
+      await user.click(await screen.findByRole("button", { name: /confirm rotate/i }))
       const passwordInput = await screen.findByLabelText(/current password/i)
 
       await user.type(passwordInput, "WrongPassword!123")
@@ -215,12 +228,35 @@ describe("ApiKeysSection", () => {
       const user = userEvent.setup()
       render(<ApiKeysSection />, { wrapper: createQueryWrapper() })
 
-      await user.click(await screen.findByRole("button", { name: /rotate/i }))
+      await user.click(await screen.findByRole("button", { name: /^rotate$/i }))
+      await user.click(await screen.findByRole("button", { name: /confirm rotate/i }))
 
       await waitFor(() => {
         expect(errorToast).toHaveBeenCalledWith("Sign in again to continue", expect.anything())
       })
       expect(screen.queryByLabelText(/current password/i)).not.toBeInTheDocument()
     })
+  })
+})
+
+describe("McpConnectionPanel", () => {
+  it("renders live MCP endpoint, tool/resource catalogs, and copyable JSON and curl snippets", async () => {
+    const user = userEvent.setup()
+    const writeText = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue(undefined)
+    render(<McpConnectionPanel />)
+
+    expect(screen.getByText(`${window.location.origin}/mcp`)).toBeInTheDocument()
+    expect(screen.getByText("create_tag")).toBeInTheDocument()
+    expect(screen.getByText("enqueue_team_report")).toBeInTheDocument()
+    expect(screen.getByText("tags_catalog")).toBeInTheDocument()
+
+    await user.click(screen.getByRole("button", { name: /copy endpoint/i }))
+    expect(writeText).toHaveBeenCalledWith(`${window.location.origin}/mcp`)
+
+    await user.click(screen.getByRole("button", { name: /copy json/i }))
+    expect(writeText).toHaveBeenLastCalledWith(expect.stringContaining('"mcpServers"'))
+
+    await user.click(screen.getByRole("button", { name: /copy curl/i }))
+    expect(writeText).toHaveBeenLastCalledWith(expect.stringContaining("MCP-Protocol-Version: 2026-07-28"))
   })
 })
