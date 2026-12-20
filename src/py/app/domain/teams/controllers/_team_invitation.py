@@ -1,13 +1,13 @@
 """Team Invitation SecureController with QueuedBackgroundTask email delivery."""
 
-from typing import Annotated, ClassVar
+from typing import ClassVar
 from uuid import UUID
 
 from advanced_alchemy.filters import FilterTypes
 from advanced_alchemy.service.pagination import OffsetPagination
 from litestar import Response, delete, get, post
-from litestar.di import Provide
-from litestar.params import Dependency
+from litestar.di import NamedDependency, Provide
+from litestar.params import SkipValidation
 from litestar_queues import QueuedBackgroundTask
 from litestar_security import AuthenticationPolicy, CurrentUser, SecureController, required
 
@@ -87,7 +87,7 @@ class TeamInvitationController(SecureController):
         self,
         team_invitations_service: TeamInvitationService,
         team_id: UUID,
-        filters: Annotated[list[FilterTypes], Dependency(skip_validation=True)],
+        filters: NamedDependency[SkipValidation[list[FilterTypes]]],
     ) -> OffsetPagination[TeamInvitation]:
         """List invitations for a team.
 

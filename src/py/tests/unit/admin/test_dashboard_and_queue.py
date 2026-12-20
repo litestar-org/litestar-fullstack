@@ -245,3 +245,29 @@ async def test_admin_team_update_audits_only_the_fields_sent(tmp_path: Path) -> 
 
     assert audit_resp.status_code == 200
     assert [entry["details"] for entry in audit_resp.json()["items"]] == [{"changes": ["name"]}]
+
+    # Verify AuditFilterSet custom hooks preserve exact action and end_date wire parameters
+    openapi_params = {
+        param["name"]
+        for param in app.openapi_schema.to_schema()["paths"]["/api/admin/audit"]["get"].get("parameters", [])
+    }
+    assert "action" in openapi_params
+    assert "end_date" in openapi_params
+    assert "endDate" not in openapi_params
+
+    async with AsyncTestClient(app=app) as admin_client:
+        await _login(admin_client, admin.email)
+        filtered = await admin_client.get(
+            "/api/admin/audit/",
+            params={"action": "admin.team.update", "end_date": "2099-01-01T00:00:00Z"},
+        )
+        assert filtered.status_code == 200, filtered.text
+        assert len(filtered.json()["items"]) == 1
+        assert filtered.json()["items"][0]["action"] == "admin.team.update"
+
+        past_filtered = await admin_client.get(
+            "/api/admin/audit/",
+            params={"action": "admin.team.update", "end_date": "2000-01-01T00:00:00Z"},
+        )
+        assert past_filtered.status_code == 200, past_filtered.text
+        assert past_filtered.json()["items"] == []

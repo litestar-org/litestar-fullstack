@@ -70,7 +70,6 @@ asyncapi = AsyncAPIConfig(
 )
 autowire = AutowireConfig(
     domain_packages=["app.domain"],
-    integrations=["queues"],
     router_class=ApplicationAccessRouter,
 )
 csrf = build_csrf_config(_settings)

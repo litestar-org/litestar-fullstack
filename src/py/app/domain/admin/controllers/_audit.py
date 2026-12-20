@@ -1,14 +1,13 @@
 """Admin Audit Log SecureController."""
 
-from datetime import datetime
-from typing import Annotated, ClassVar
+from typing import ClassVar
 from uuid import UUID
 
 from advanced_alchemy.filters import FilterTypes
 from advanced_alchemy.service.pagination import OffsetPagination
 from litestar import get
-from litestar.di import Provide
-from litestar.params import Dependency, Parameter
+from litestar.di import NamedDependency, Provide
+from litestar.params import SkipValidation
 from litestar_security import AuthenticationPolicy, SecureController, required, requires_role
 
 from app.db import models as m
@@ -32,16 +31,14 @@ class AuditController(SecureController):
     async def list_logs(
         self,
         audit_service: AuditLogService,
-        filters: Annotated[list[FilterTypes], Dependency(skip_validation=True)],
-        action: Annotated[str | None, Parameter(query="action", required=False)] = None,
-        end_date: Annotated[datetime | None, Parameter(query="end_date", required=False)] = None,
+        filters: NamedDependency[SkipValidation[list[FilterTypes]]],
     ) -> OffsetPagination[AuditLogEntry]:
         """List audit logs with filtering and pagination.
 
         Returns:
             Paginated audit log entries.
         """
-        audit_logs, total = await audit_service.find_logs(*filters, action=action, end_date=end_date)
+        audit_logs, total = await audit_service.get_many_and_count(*filters)
         return audit_service.to_schema(audit_logs, total, filters, schema_type=AuditLogEntry)
 
     @get(operation_id="AdminGetAuditLog", path="/{log_id:uuid}")
@@ -63,21 +60,14 @@ class AuditController(SecureController):
         self,
         audit_service: AuditLogService,
         user_id: UUID,
-        filters: Annotated[list[FilterTypes], Dependency(skip_validation=True)],
-        action: Annotated[str | None, Parameter(query="action", required=False)] = None,
-        end_date: Annotated[datetime | None, Parameter(query="end_date", required=False)] = None,
+        filters: NamedDependency[SkipValidation[list[FilterTypes]]],
     ) -> OffsetPagination[AuditLogEntry]:
         """List audit logs recorded for a specific actor.
 
         Returns:
             Paginated audit log entries for the actor.
         """
-        audit_logs, total = await audit_service.find_logs(
-            *filters,
-            m.AuditLog.actor_id == user_id,
-            action=action,
-            end_date=end_date,
-        )
+        audit_logs, total = await audit_service.get_many_and_count(*filters, m.AuditLog.actor_id == user_id)
         return audit_service.to_schema(audit_logs, total, filters, schema_type=AuditLogEntry)
 
     @get(operation_id="AdminGetTargetAuditLogs", path="/target/{target_type:str}/{target_id:str}")
@@ -86,20 +76,16 @@ class AuditController(SecureController):
         audit_service: AuditLogService,
         target_type: str,
         target_id: str,
-        filters: Annotated[list[FilterTypes], Dependency(skip_validation=True)],
-        action: Annotated[str | None, Parameter(query="action", required=False)] = None,
-        end_date: Annotated[datetime | None, Parameter(query="end_date", required=False)] = None,
+        filters: NamedDependency[SkipValidation[list[FilterTypes]]],
     ) -> OffsetPagination[AuditLogEntry]:
         """List audit logs recorded for a specific target resource.
 
         Returns:
             Paginated audit log entries for the target resource.
         """
-        audit_logs, total = await audit_service.find_logs(
+        audit_logs, total = await audit_service.get_many_and_count(
             *filters,
             m.AuditLog.target_type == target_type,
             m.AuditLog.target_id == target_id,
-            action=action,
-            end_date=end_date,
         )
         return audit_service.to_schema(audit_logs, total, filters, schema_type=AuditLogEntry)

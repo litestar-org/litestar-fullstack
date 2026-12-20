@@ -11,6 +11,7 @@ from sqlalchemy import select
 from app.db import models as m
 from app.domain.tags.services import TagService
 from app.lib import constants
+from app.lib.service import SluggedNameServiceMixin
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -21,7 +22,7 @@ if TYPE_CHECKING:
     from sqlalchemy import ColumnElement
 
 
-class TeamService(service.SQLAlchemyAsyncRepositoryService[m.Team]):
+class TeamService(SluggedNameServiceMixin[m.Team]):
     """Handles CRUD operations, unique slugs, tag assignment, and ownership transfer for teams."""
 
     class Repo(repository.SQLAlchemyAsyncSlugRepository[m.Team]):
@@ -38,7 +39,7 @@ class TeamService(service.SQLAlchemyAsyncRepositoryService[m.Team]):
         Returns:
             Prepared ``Team`` model or payload for creation.
         """
-        dumped = await self._populate_slug(service.schema_dump(data))
+        dumped = await super().to_model_on_create(data)
         return await self._populate_with_owner_and_tags(dumped, is_new_team=True)
 
     async def to_model_on_update(self, data: ModelDictT[m.Team]) -> ModelDictT[m.Team]:
@@ -47,7 +48,7 @@ class TeamService(service.SQLAlchemyAsyncRepositoryService[m.Team]):
         Returns:
             Prepared ``Team`` model or payload for update.
         """
-        dumped = await self._populate_slug(service.schema_dump(data))
+        dumped = await super().to_model_on_update(data)
         return await self._populate_with_owner_and_tags(dumped)
 
     async def to_model_on_upsert(self, data: ModelDictT[m.Team]) -> ModelDictT[m.Team]:
@@ -56,7 +57,7 @@ class TeamService(service.SQLAlchemyAsyncRepositoryService[m.Team]):
         Returns:
             Prepared ``Team`` model or payload for upsert.
         """
-        dumped = await self._populate_slug(service.schema_dump(data))
+        dumped = await super().to_model_on_upsert(data)
         return await self._populate_with_owner_and_tags(dumped)
 
     async def update(self, data: ModelDictT[m.Team], item_id: Any | None = None, **kwargs: Any) -> m.Team:
@@ -66,8 +67,6 @@ class TeamService(service.SQLAlchemyAsyncRepositoryService[m.Team]):
             The updated ``Team`` model instance.
         """
         new_owner_id: UUID | None = data.get("owner_id") if service.is_dict_with_field(data, "owner_id") else None
-        if item_id is not None:
-            await self._keep_slug_when_name_unchanged(data, item_id)
         if new_owner_id is None:
             return await super().update(data, item_id=item_id, **kwargs)
 
@@ -101,11 +100,6 @@ class TeamService(service.SQLAlchemyAsyncRepositoryService[m.Team]):
             or any(assigned_role.role.name == constants.SUPERUSER_ACCESS_ROLE for assigned_role in user.roles),
         )
 
-    async def _populate_slug(self, data: ModelDictT[m.Team]) -> ModelDictT[m.Team]:
-        if service.is_dict_without_field(data, "slug") and service.is_dict_with_field(data, "name"):
-            data["slug"] = await self.repository.get_available_slug(str(data["name"]))
-        return data
-
     async def _populate_with_owner_and_tags(
         self,
         data: ModelDictT[m.Team],
@@ -129,12 +123,6 @@ class TeamService(service.SQLAlchemyAsyncRepositoryService[m.Team]):
             tags_service = TagService(session=self.repository.session)
             team.tags = list(await tags_service.upsert_many([{"name": tag_name} for tag_name in tag_names]))
         return team
-
-    async def _keep_slug_when_name_unchanged(self, data: ModelDictT[m.Team], item_id: Any) -> None:
-        if service.is_dict_with_field(data, "name") and service.is_dict_without_field(data, "slug"):
-            team = await self.get(item_id)
-            if team.name == data["name"]:
-                data["slug"] = team.slug
 
     async def _transfer_ownership(self, team: m.Team, new_owner_id: UUID) -> None:
         await self.repository.session.refresh(team, ["members"])

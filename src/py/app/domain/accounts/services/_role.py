@@ -2,20 +2,16 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
-
 from advanced_alchemy.exceptions import IntegrityError
-from advanced_alchemy.extensions.litestar import repository, service
+from advanced_alchemy.extensions.litestar import repository
 
 from app.db import models as m
 from app.domain.accounts.services._statements import is_constraint_violation
 from app.lib import constants
-
-if TYPE_CHECKING:
-    from advanced_alchemy.service import ModelDictT
+from app.lib.service import SluggedNameServiceMixin
 
 
-class RoleService(service.SQLAlchemyAsyncRepositoryService[m.Role]):
+class RoleService(SluggedNameServiceMixin[m.Role]):
     """Handles database operations for roles with automatic unique slug generation."""
 
     class Repo(repository.SQLAlchemyAsyncSlugRepository[m.Role]):
@@ -25,17 +21,6 @@ class RoleService(service.SQLAlchemyAsyncRepositoryService[m.Role]):
 
     repository_type = Repo
     match_fields = ["name"]
-
-    async def to_model_on_create(self, data: ModelDictT[m.Role]) -> ModelDictT[m.Role]:
-        """Populate a unique slug from the role name when creating a new role.
-
-        Returns:
-            Prepared role payload with a unique slug populated when omitted.
-        """
-        data = service.schema_dump(data)
-        if service.is_dict_without_field(data, "slug") and service.is_dict_with_field(data, "name"):
-            data["slug"] = await self.repository.get_available_slug(data["name"])
-        return data
 
     async def ensure_default_access_role(self) -> m.Role:
         """Load the default access role, creating it inside the caller's transaction when it is missing.

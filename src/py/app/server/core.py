@@ -11,7 +11,7 @@ from typing import TYPE_CHECKING, Any, cast
 from uuid import UUID, uuid4
 
 import structlog
-from advanced_alchemy.exceptions import DuplicateKeyError, RepositoryError
+from advanced_alchemy.exceptions import RepositoryError
 from advanced_alchemy.filters import FilterTypes
 from advanced_alchemy.service import CursorPagination, OffsetPagination
 from litestar.di import Provide
@@ -19,7 +19,7 @@ from litestar.enums import RequestEncodingType
 from litestar.openapi.config import OpenAPIConfig
 from litestar.openapi.plugins import ScalarRenderPlugin
 from litestar.params import Body
-from litestar.plugins import CLIPluginProtocol, InitPluginProtocol
+from litestar.plugins import CLIPlugin, InitPlugin
 from litestar.status_codes import HTTP_500_INTERNAL_SERVER_ERROR
 from litestar_email import EmailService
 from litestar_queues import QueueService
@@ -32,7 +32,6 @@ from app.db import models as m
 from app.domain.accounts.security import AuditLogEventSink, sanitize_event_details
 from app.lib.email import AppEmailService
 from app.lib.exceptions import (
-    ApplicationClientError,
     ApplicationError,
     exception_to_http_response,
 )
@@ -142,7 +141,7 @@ def build_mcp_audit_hooks(
     return _before_tool_call, _after_tool_call
 
 
-class ApplicationCore(InitPluginProtocol, CLIPluginProtocol):
+class ApplicationCore(InitPlugin, CLIPlugin):
     """Primary Litestar initialization and CLI plugin assembling the first-party stack."""
 
     __slots__ = (
@@ -286,9 +285,7 @@ class ApplicationCore(InitPluginProtocol, CLIPluginProtocol):
         handlers.update(
             {
                 ApplicationError: exception_to_http_response,
-                ApplicationClientError: exception_to_http_response,
                 RepositoryError: exception_to_http_response,
-                DuplicateKeyError: exception_to_http_response,
                 HTTP_500_INTERNAL_SERVER_ERROR: exception_to_http_response,
             }
         )

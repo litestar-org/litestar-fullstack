@@ -6,8 +6,8 @@ from uuid import UUID
 from advanced_alchemy.filters import FilterTypes
 from advanced_alchemy.service import OffsetPagination
 from litestar import delete, get, patch, post
-from litestar.di import Provide
-from litestar.params import Dependency, Parameter
+from litestar.di import NamedDependency, Provide
+from litestar.params import Parameter, SkipValidation
 from litestar_security import AuthenticationPolicy, SecureController, required, requires_role
 
 from app.domain.accounts.deps import UserFilterSet, create_filter_dependencies, provide_users_service
@@ -31,7 +31,7 @@ class UserController(SecureController):
     async def list_users(
         self,
         users_service: UserService,
-        filters: Annotated[list[FilterTypes], Dependency(skip_validation=True)],
+        filters: NamedDependency[SkipValidation[list[FilterTypes]]],
     ) -> OffsetPagination[User]:
         """List user accounts using Advanced Alchemy filters.
 

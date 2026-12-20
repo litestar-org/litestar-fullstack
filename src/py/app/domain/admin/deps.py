@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import datetime  # noqa: TC003
 from typing import TYPE_CHECKING, ClassVar
 from uuid import UUID
 
@@ -11,6 +12,7 @@ from advanced_alchemy.extensions.litestar.providers import (
     create_service_provider,
 )
 from advanced_alchemy.filters import FilterSet
+from sqlalchemy import ColumnElement  # noqa: TC002
 
 from app.db import models as m
 from app.domain.admin.services import AuditLogService, DashboardQueryService
@@ -33,6 +35,22 @@ class AuditFilterSet(FilterSet[m.AuditLog]):
         "sort_field": "created_at",
         "sort_order": "desc",
     }
+
+    def filter_action(self, value: str) -> ColumnElement[bool]:
+        """Filter audit logs to one exact action name.
+
+        Returns:
+            SQLAlchemy equality predicate on ``AuditLog.action``.
+        """
+        return m.AuditLog.action == value
+
+    def filter_end_date(self, value: datetime) -> ColumnElement[bool]:
+        """Filter audit logs created on or before ``value``.
+
+        Returns:
+            SQLAlchemy upper-bound predicate on ``AuditLog.created_at``.
+        """
+        return m.AuditLog.created_at <= value
 
 
 provide_audit_log_service = create_service_provider(

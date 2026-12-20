@@ -29,7 +29,7 @@ from advanced_alchemy.base import UUIDv7AuditBase
 from advanced_alchemy.extensions.litestar import AsyncSessionConfig, SQLAlchemyAsyncConfig
 from litestar_autowire import clear_autowire_cache
 from litestar_email import EmailConfig, EmailService, InMemoryBackend
-from sqlalchemy import URL, text
+from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from sqlalchemy.pool import NullPool
 
@@ -97,14 +97,7 @@ def postgres_template_setup() -> Callable[[PostgresService], None]:
 
     def _setup_template(service: PostgresService) -> None:
         async def _create_all() -> None:
-            template_url = URL.create(
-                drivername="postgresql+asyncpg",
-                username=service.user,
-                password=service.password,
-                host=service.host,
-                port=service.port,
-                database=service.database,
-            )
+            template_url = service.url("postgresql+asyncpg")
             template_engine = create_async_engine(template_url, echo=False, poolclass=NullPool)
             try:
                 async with template_engine.begin() as conn:
@@ -126,15 +119,8 @@ def rustfs_image() -> str:
 @pytest.fixture(name="engine", scope="session")
 def fx_engine(postgres_service: PostgresService) -> Generator[AsyncEngine, None, None]:
     """Create a session-scoped asyncpg engine bound to the cloned PostgreSQL worker database."""
-    db_url = URL.create(
-        drivername="postgresql+asyncpg",
-        username=postgres_service.user,
-        password=postgres_service.password,
-        host=postgres_service.host,
-        port=postgres_service.port,
-        database=postgres_service.database,
-    )
-    os.environ["DATABASE_URL"] = db_url.render_as_string(hide_password=False)
+    db_url = postgres_service.url("postgresql+asyncpg")
+    os.environ["DATABASE_URL"] = db_url
 
     engine = create_async_engine(db_url, echo=False, poolclass=NullPool)
     yield engine

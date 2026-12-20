@@ -6,9 +6,9 @@ from uuid import UUID
 from advanced_alchemy.filters import FilterTypes
 from advanced_alchemy.service import OffsetPagination
 from litestar import delete, get, patch, post
-from litestar.di import Provide
+from litestar.di import NamedDependency, Provide
 from litestar.exceptions import HTTPException
-from litestar.params import Dependency, Parameter
+from litestar.params import Parameter, SkipValidation
 from litestar_security import AuthenticationPolicy, CurrentUser, SecureController, required, requires_role
 
 from app.db import models as m
@@ -42,7 +42,7 @@ class RoleController(SecureController):
     async def list_roles(
         self,
         roles_service: RoleService,
-        filters: Annotated[list[FilterTypes], Dependency(skip_validation=True)],
+        filters: NamedDependency[SkipValidation[list[FilterTypes]]],
     ) -> OffsetPagination[Role]:
         """List roles using Advanced Alchemy filters.
 
