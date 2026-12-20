@@ -1,4 +1,5 @@
 import { createRootRoute, Outlet } from "@tanstack/react-router"
+import { MotionConfig } from "framer-motion"
 import { Toaster } from "sonner"
 import { useTheme } from "@/lib/theme-context"
 
@@ -7,11 +8,11 @@ export const Route = createRootRoute({
 })
 
 function RootRoute() {
-  const { theme } = useTheme()
+  const { resolvedTheme } = useTheme()
   return (
-    <>
-      <Toaster richColors theme={theme} position="top-right" />
+    <MotionConfig reducedMotion="user">
+      <Toaster richColors theme={resolvedTheme} position="top-right" />
       <Outlet />
-    </>
+    </MotionConfig>
   )
 }

@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query"
-import { Home, ShieldCheck, Users } from "lucide-react"
+import { Activity, Building2, FileText, Home, Key, Shield, ShieldCheck, User, Users } from "lucide-react"
 import type * as React from "react"
 import { useEffect } from "react"
 import { NavMain, type NavSection } from "@/components/nav-main"
@@ -12,8 +12,8 @@ import { useAuthStore } from "@/lib/auth"
 import type { Team } from "@/lib/generated/api"
 import { listTeamsOptions } from "@/lib/generated/api/@tanstack/react-query.gen"
 
-const MEMBER_NAV_SECTIONS: NavSection[] = [
-  { title: "Home", to: "/home", icon: Home },
+const WORKSPACE_NAV_SECTIONS: NavSection[] = [
+  { title: "Home", to: "/home", icon: Home, exact: true },
   {
     title: "Teams",
     to: "/teams",
@@ -24,7 +24,20 @@ const MEMBER_NAV_SECTIONS: NavSection[] = [
     ],
   },
 ]
-const ADMIN_NAV_SECTION: NavSection = { title: "Admin", to: "/admin", icon: ShieldCheck }
+
+const SETTINGS_NAV_SECTIONS: NavSection[] = [
+  { title: "Profile", to: "/profile", icon: User, exact: true },
+  { title: "Security", to: "/settings/security", icon: Shield, exact: true },
+  { title: "API Keys", to: "/settings/api-keys", icon: Key, exact: true },
+]
+
+const ADMIN_NAV_SECTIONS: NavSection[] = [
+  { title: "Overview", to: "/admin", icon: ShieldCheck, exact: true },
+  { title: "Users", to: "/admin/users", icon: Users },
+  { title: "Teams", to: "/admin/teams", icon: Building2 },
+  { title: "Queues", to: "/admin/queues", icon: Activity },
+  { title: "Audit Logs", to: "/admin/audit", icon: FileText },
+]
 
 function joinTeamIds(teams: Team[]): string {
   return teams.map((team) => team.id).join("|")
@@ -53,7 +66,6 @@ export function AppSidebar(props: React.ComponentProps<typeof Sidebar>) {
     setTeams(fetchedTeams)
   }, [isError, isLoading, setTeams, storedTeamIds, fetchedTeamIds, fetchedTeams])
 
-  const navSections = user?.isSuperuser ? [...MEMBER_NAV_SECTIONS, ADMIN_NAV_SECTION] : MEMBER_NAV_SECTIONS
   const switchableTeams = fetchedTeams.length > 0 ? fetchedTeams : teams
 
   return (
@@ -62,12 +74,14 @@ export function AppSidebar(props: React.ComponentProps<typeof Sidebar>) {
         <TeamSwitcher teams={switchableTeams} currentTeam={currentTeam} onTeamSelect={setCurrentTeam} />
       </SidebarHeader>
       <SidebarContent>
-        <NavMain sections={navSections} />
+        <NavMain label="Workspace" sections={WORKSPACE_NAV_SECTIONS} />
+        <NavMain label="Settings" sections={SETTINGS_NAV_SECTIONS} />
+        {user?.isSuperuser && <NavMain label="Admin" sections={ADMIN_NAV_SECTIONS} />}
         {teams.length > 0 && <NavTeams teams={teams} />}
       </SidebarContent>
       <SidebarFooter>
         <div className="flex items-center gap-2">
-          <div className="flex-1 min-w-0">
+          <div className="min-w-0 flex-1">
             <NavUser />
           </div>
           <div className="shrink-0 group-data-[collapsible=icon]:hidden">

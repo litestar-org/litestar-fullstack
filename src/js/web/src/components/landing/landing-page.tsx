@@ -1,9 +1,9 @@
 import { Link } from "@tanstack/react-router"
-import { ArrowRight, KeyRound, Moon, Radio, ShieldCheck, Sun, Users } from "lucide-react"
+import { ArrowRight, KeyRound, Radio, ShieldCheck, Users } from "lucide-react"
 import { AuthHeroPanel } from "@/components/auth/auth-hero-panel"
 import { Icons } from "@/components/icons"
+import { ThemeToggle } from "@/components/theme-toggle"
 import { Button } from "@/components/ui/button"
-import { useTheme } from "@/lib/theme-context"
 
 const STACK_CAPABILITIES = [
   { icon: ShieldCheck, label: "Passkeys, MFA & OAuth" },
@@ -13,23 +13,19 @@ const STACK_CAPABILITIES = [
 ] as const
 
 export function LandingPage() {
-  const { toggleTheme, theme } = useTheme()
-
   return (
     <div className="relative flex min-h-dvh w-full">
       <AuthHeroPanel description="Build high-performance web applications with Python and React. Seamless SPA experience powered by Vite." />
 
       <div className="flex flex-1 flex-col bg-brand-gray-light dark:bg-background">
         <div className="flex items-center justify-end gap-2 p-4 md:p-8">
-          <Button variant="ghost" size="icon" onClick={toggleTheme} className="size-9 rounded-full" aria-label={`Switch to ${theme === "light" ? "dark" : "light"} mode`}>
-            {theme === "light" ? <Moon className="size-4" /> : <Sun className="size-4" />}
-          </Button>
+          <ThemeToggle className="size-9 rounded-full text-foreground" />
           <Button asChild variant="ghost">
             <Link to="/login">Sign in</Link>
           </Button>
         </div>
 
-        <main className="flex flex-1 flex-col items-center justify-center px-4 pb-16">
+        <section className="flex flex-1 flex-col items-center justify-center px-4 pb-16">
           <Icons.LogoBrand className="h-16 w-16" />
 
           <h1 className="mt-8 font-heading text-4xl font-bold tracking-tight text-foreground sm:text-5xl">Litestar Fullstack</h1>
@@ -55,11 +51,11 @@ export function LandingPage() {
             <Button asChild variant="outline" size="lg">
               <a href="https://github.com/litestar-org/litestar-fullstack" target="_blank" rel="noopener noreferrer">
                 View source
-                <ArrowRight className="ml-2 h-4 w-4" />
+                <ArrowRight className="ml-2 h-4 w-4" aria-hidden="true" />
               </a>
             </Button>
           </div>
-        </main>
+        </section>
 
         <footer className="py-6 text-center text-sm text-muted-foreground">© {new Date().getFullYear()} Litestar Organization · MIT License</footer>
       </div>

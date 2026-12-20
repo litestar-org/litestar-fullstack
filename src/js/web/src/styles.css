@@ -72,47 +72,16 @@
 
   /* Shadows */
   --shadow-glow-sm: 0 0 10px hsl(var(--brand-gold) / 0.3);
-  --shadow-glow-md: 0 0 20px hsl(var(--brand-gold) / 0.4);
   --shadow-glow-lg: 0 0 40px hsl(var(--brand-gold) / 0.5);
 
   /* Animations */
-  --animate-accordion-down: accordion-down 0.2s ease-out;
-  --animate-accordion-up: accordion-up 0.2s ease-out;
   --animate-shimmer: shimmer 2s linear infinite;
-  --animate-fade-in-up: fade-in-up 0.5s ease-out;
-  --animate-fade-in: fade-in 0.3s ease-out;
-  --animate-glow-pulse: glow-pulse 2s ease-in-out infinite;
-  --animate-float: float 3s ease-in-out infinite;
   --animate-grid: grid 15s linear infinite;
   --animate-star-drift: star-drift 22s linear infinite;
 
-  @keyframes accordion-down {
-    from { height: 0; }
-    to { height: var(--radix-accordion-content-height); }
-  }
-  @keyframes accordion-up {
-    from { height: var(--radix-accordion-content-height); }
-    to { height: 0; }
-  }
   @keyframes shimmer {
     0% { background-position: -200% 0; }
     100% { background-position: 200% 0; }
-  }
-  @keyframes fade-in-up {
-    0% { opacity: 0; transform: translateY(20px); }
-    100% { opacity: 1; transform: translateY(0); }
-  }
-  @keyframes fade-in {
-    0% { opacity: 0; }
-    100% { opacity: 1; }
-  }
-  @keyframes glow-pulse {
-    0%, 100% { box-shadow: 0 0 20px hsl(var(--brand-gold) / 0.3); }
-    50% { box-shadow: 0 0 40px hsl(var(--brand-gold) / 0.5); }
-  }
-  @keyframes float {
-    0%, 100% { transform: translateY(0); }
-    50% { transform: translateY(-10px); }
   }
   @keyframes grid {
     0% { transform: translateY(-50%); }
@@ -125,19 +94,19 @@
 }
 
 :root {
-  /* Litestar Brand Identity */
-  --brand-blue: 217 91% 60%; /* #3B82F6 - Primary Blue */
-  --brand-blue-light: 213 94% 68%;
-  --brand-gold: 41 83% 59%; /* #EDB641 - Official Gold (highlights) */
-  --brand-gold-light: 40 100% 75%; /* #FFD480 */
-  --brand-navy: 234 25% 17%; /* #202235 - Official Navy */
-  --brand-gray: 218 13% 88%; /* #DCDFE4 */
-  --brand-gray-light: 220 14% 96%; /* Very light gray */
+  color-scheme: light;
 
-  /* Radius - Softer, more modern */
+  /* Litestar Brand Identity */
+  --brand-gold: 41 83% 59%;
+  --brand-gold-light: 40 100% 75%;
+  --brand-navy: 234 25% 17%;
+  --brand-gray: 218 13% 88%;
+  --brand-gray-light: 220 14% 96%;
+
+  /* Radius */
   --radius: 0.75rem;
 
-  /* Light Theme - Clean, Professional */
+  /* Light Theme */
   --background: 210 20% 98%;
   --foreground: 222 47% 11%;
 
@@ -147,26 +116,26 @@
   --popover: 0 0% 100%;
   --popover-foreground: 222 47% 11%;
 
-  --primary: 234 25% 17%; /* Brand Navy */
+  --primary: 234 25% 17%;
   --primary-foreground: 0 0% 100%;
 
   --secondary: 214 32% 91%;
   --secondary-foreground: 222 47% 11%;
 
   --muted: 214 32% 91%;
-  --muted-foreground: 215 16% 47%;
+  --muted-foreground: 215 16% 42%;
 
   --accent: 214 32% 91%;
   --accent-foreground: 222 47% 11%;
 
-  --destructive: 0 84% 60%;
+  --destructive: 0 74% 48%;
   --destructive-foreground: 0 0% 98%;
 
-  --warning: 38 92% 50%;
+  --warning: 38 92% 45%;
   --warning-foreground: 0 0% 100%;
-  --success: 142 76% 36%;
+  --success: 142 76% 32%;
   --success-foreground: 0 0% 100%;
-  --info: 199 89% 48%;
+  --info: 199 89% 42%;
   --info-foreground: 0 0% 100%;
 
   --border: 214 32% 91%;
@@ -183,7 +152,7 @@
   --sidebar-border: 220 14% 92%;
   --sidebar-ring: 234 25% 17%;
 
-  /* RetroGrid Light - Gold accents on navy hero panel */
+  /* RetroGrid Light */
   --grid-line: rgba(255, 255, 255, 0.06);
   --grid-line-strong: rgba(255, 255, 255, 0.12);
   --grid-glow: rgba(237, 182, 65, 0.25);
@@ -198,65 +167,66 @@
 }
 
 .dark {
-  /* Dark Theme - Deep Navy with Blue Primary */
-  --background: 234 25% 7%; /* Brand navy darker */
+  color-scheme: dark;
+
+  /* Dark Theme - Deep Navy with WCAG-compliant Primary Accent */
+  --background: 234 25% 7%;
   --foreground: 220 20% 97%;
 
-  /* Glass Cards */
   --card: 234 25% 10%;
   --card-foreground: 220 20% 97%;
 
   --popover: 234 25% 10%;
   --popover-foreground: 220 20% 97%;
 
-  --primary: 234 25% 30%; /* Lighter navy for contrast */
-  --primary-foreground: 0 0% 100%;
+  --primary: 217 91% 68%;
+  --primary-foreground: 222 47% 8%;
 
-  --secondary: 234 25% 15%;
+  --secondary: 234 25% 16%;
   --secondary-foreground: 220 20% 97%;
 
-  --muted: 234 25% 15%;
-  --muted-foreground: 220 15% 65%;
+  --muted: 234 25% 16%;
+  --muted-foreground: 220 15% 68%;
 
-  --accent: 234 25% 15%;
+  --accent: 234 25% 16%;
   --accent-foreground: 220 20% 97%;
 
-  --destructive: 0 62.8% 30.6%;
+  --destructive: 0 72% 55%;
   --destructive-foreground: 0 0% 98%;
 
-  --warning: 38 92% 50%;
-  --warning-foreground: 0 0% 100%;
+  --warning: 38 92% 54%;
+  --warning-foreground: 222 47% 8%;
   --success: 142 71% 45%;
-  --success-foreground: 0 0% 100%;
-  --info: 199 89% 48%;
-  --info-foreground: 0 0% 100%;
+  --success-foreground: 222 47% 8%;
+  --info: 199 89% 54%;
+  --info-foreground: 222 47% 8%;
 
-  --border: 234 25% 18%;
-  --input: 234 25% 18%;
-  --ring: 234 25% 30%;
+  --border: 234 25% 20%;
+  --input: 234 25% 20%;
+  --ring: 217 91% 68%;
 
   /* Sidebar Dark */
   --sidebar: 234 25% 6%;
   --sidebar-foreground: 220 20% 97%;
-  --sidebar-primary: 234 25% 30%;
-  --sidebar-primary-foreground: 0 0% 100%;
-  --sidebar-accent: 234 25% 15%;
+  --sidebar-primary: 217 91% 68%;
+  --sidebar-primary-foreground: 222 47% 8%;
+  --sidebar-accent: 234 25% 16%;
   --sidebar-accent-foreground: 220 20% 97%;
-  --sidebar-border: 234 25% 15%;
-  --sidebar-ring: 234 25% 30%;
+  --sidebar-border: 234 25% 16%;
+  --sidebar-ring: 217 91% 68%;
 
-  /* RetroGrid Dark - Gold highlights */
+  /* RetroGrid Dark */
   --grid-line: rgba(255, 255, 255, 0.06);
   --grid-line-strong: rgba(255, 255, 255, 0.12);
-  --grid-glow: rgba(237, 182, 65, 0.25); /* #EDB641 gold */
+  --grid-glow: rgba(237, 182, 65, 0.25);
   --grid-star: rgba(237, 182, 65, 0.5);
 
   /* Charts */
-  --chart-1: 217 91% 60%;
+  --chart-1: 217 91% 68%;
   --chart-2: 160 60% 45%;
-  --chart-3: 41 83% 59%; /* Gold accent */
-  --chart-4: 280 65% 60%;
-  --chart-5: 340 75% 55%;
+  --chart-3: 41 83% 59%;
+  --chart-4: 280 65% 65%;
+  --chart-5: 340 75% 60%;
 }
 
 @layer base {
@@ -271,26 +241,40 @@
   h1, h2, h3, h4, h5, h6 {
     font-family: var(--font-heading);
   }
+  h1 {
+    text-wrap: balance;
+  }
 }
 
-/* Utilities */
 @layer utilities {
-  .no-scrollbar::-webkit-scrollbar {
-    display: none;
+  .visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border-width: 0;
   }
-  .no-scrollbar {
-    -ms-overflow-style: none;
-    scrollbar-width: none;
-  }
-  /* Border opacity semantic tokens:
-   * /40 - subtle: glass cards, decorative backgrounds
-   * /60 - standard: containers, list items, dividers (default)
-   * /80 - strong: interactive elements, inputs, focus states
-   */
-  .glass {
-    @apply bg-background/60 backdrop-blur-lg border-border/40;
-  }
-  .glass-card {
-    @apply bg-card/60 backdrop-blur-md border-border/40 shadow-xl;
+  .visually-hidden:focus {
+    position: fixed;
+    top: 0.75rem;
+    left: 0.75rem;
+    z-index: 100;
+    width: auto;
+    height: auto;
+    padding: 0.5rem 1rem;
+    margin: 0;
+    overflow: visible;
+    clip: auto;
+    white-space: normal;
+    border-radius: var(--radius-md);
+    background-color: hsl(var(--primary));
+    color: hsl(var(--primary-foreground));
+    font-size: 0.875rem;
+    font-weight: 500;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
   }
 }
