@@ -1557,9 +1557,7 @@ class APIKeyStore:
             return
         async with self._alchemy_config.get_session() as db_session:
             for key_id, used_at in updates.items():
-                await db_session.execute(
-                    update(m.APIKey).where(m.APIKey.key_id == key_id).values(last_used_at=used_at)
-                )
+                await db_session.execute(update(m.APIKey).where(m.APIKey.key_id == key_id).values(last_used_at=used_at))
             await db_session.commit()
 
     @classmethod

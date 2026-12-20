@@ -40,9 +40,7 @@ async def test_create_list_and_delete_team_invitation(
     assert invitation["isAccepted"] is False
 
     queued_task = await session.scalar(
-        select(m.QueueTask)
-        .where(m.QueueTask.task_name == "email.send")
-        .order_by(m.QueueTask.created_at.desc())
+        select(m.QueueTask).where(m.QueueTask.task_name == "email.send").order_by(m.QueueTask.created_at.desc())
     )
     assert queued_task is not None
 

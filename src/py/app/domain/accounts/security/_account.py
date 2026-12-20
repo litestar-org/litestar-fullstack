@@ -359,7 +359,9 @@ async def unlink_oauth_account(
         return UnlinkStatus.NOT_FOUND
     if require_remaining and login_method_count <= 1:
         return UnlinkStatus.FINAL_METHOD
-    unlinked = await affected_rows(db_session, delete(m.UserOAuthAccount).where(m.UserOAuthAccount.id == oauth_account.id))
+    unlinked = await affected_rows(
+        db_session, delete(m.UserOAuthAccount).where(m.UserOAuthAccount.id == oauth_account.id)
+    )
     return UnlinkStatus.UNLINKED if unlinked == 1 else UnlinkStatus.NOT_FOUND
 
 
@@ -952,7 +954,9 @@ class AccountStore:
         *,
         user_id: UUID | None,
     ) -> m.PurposeToken:
-        existing = await db_session.scalar(select(m.PurposeToken.id).where(m.PurposeToken.token_id == token_issue.token_id))
+        existing = await db_session.scalar(
+            select(m.PurposeToken.id).where(m.PurposeToken.token_id == token_issue.token_id)
+        )
         if existing is not None:
             raise ValueError(_ISSUE_COLLISION)
         token = m.PurposeToken(

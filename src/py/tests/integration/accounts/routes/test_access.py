@@ -67,9 +67,7 @@ async def test_registration_login_csrf_and_logout_lifecycle(
     assert user is not None
 
     verify_task = await session.scalar(
-        select(m.QueueTask)
-        .where(m.QueueTask.task_name == "email.send")
-        .order_by(m.QueueTask.created_at.desc())
+        select(m.QueueTask).where(m.QueueTask.task_name == "email.send").order_by(m.QueueTask.created_at.desc())
     )
     assert verify_task is not None
     payload = (verify_task.kwargs_json or {}).get("payload") or {}

@@ -43,7 +43,9 @@ async def test_tag_service_slugs_and_controller_auth_matrix(tmp_path: Path) -> N
         t2 = await tag_svc.create({"name": "Python API"}, auto_commit=True)
         assert t1.slug == "python-api"
         assert t2.slug != t1.slug
-        t1_unchanged = await tag_svc.update({"name": "Python API", "description": "Updated"}, item_id=t1.id, auto_commit=True)
+        t1_unchanged = await tag_svc.update(
+            {"name": "Python API", "description": "Updated"}, item_id=t1.id, auto_commit=True
+        )
         assert t1_unchanged.slug == "python-api"
 
     key_svc = build_api_key_service(
