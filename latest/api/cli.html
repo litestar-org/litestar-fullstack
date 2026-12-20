@@ -179,6 +179,7 @@ data-aria-dark="Switch to auto color mode">
 <li><a class="reference internal" href="#app-database-list-templates">list-templates</a></li>
 <li><a class="reference internal" href="#app-database-make-migrations">make-migrations</a></li>
 <li><a class="reference internal" href="#app-database-merge">merge</a></li>
+<li><a class="reference internal" href="#app-database-shell">shell</a></li>
 <li><a class="reference internal" href="#app-database-show">show</a></li>
 <li><a class="reference internal" href="#app-database-show-config">show-config</a></li>
 <li><a class="reference internal" href="#app-database-show-current-revision">show-current-revision</a></li>
@@ -1600,6 +1601,54 @@ which include this module.</p>
 <span class="sig-name descname"><span class="pre">ALCHEMY_CONFIG</span></span></dt>
 <dd><blockquote>
 <div><p>Provide a default for <a class="reference internal" href="#cmdoption-app-database-merge-c"><code class="xref std std-option docutils literal notranslate"><span class="pre">--config</span></code></a></p>
+</div></blockquote>
+</dd></dl>
+
+</section>
+<section id="app-database-shell">
+<h5>shell<a class="headerlink" href="#app-database-shell" title="Link to this heading">#</a></h5>
+<p>Launch an interactive Python shell with database models and session helpers. Install ‘advanced-alchemy[shell]’ for IPython.</p>
+<p class="rubric">Usage</p>
+<div class="highlight-shell notranslate"><div class="highlight"><pre><span></span><span data-line="1">app<span class="w"> </span>database<span class="w"> </span>shell<span class="w"> </span><span class="o">[</span>OPTIONS<span class="o">]</span>
+</span></pre></div>
+</div>
+<p class="rubric">Options</p>
+<dl class="std option">
+<dt class="sig sig-object std" id="cmdoption-app-database-shell-c">
+<span id="cmdoption-app-database-shell-config"></span><span class="sig-name descname"><span class="pre">-c</span></span><span class="sig-prename descclassname"></span><span class="sig-prename descclassname"><span class="pre">,</span> </span><span class="sig-name descname"><span class="pre">--config</span></span><span class="sig-prename descclassname"> <span class="pre">&lt;config&gt;</span></span><a class="headerlink" href="#cmdoption-app-database-shell-c" title="Link to this definition">#</a></dt>
+<dd><p>Dotted or colon path to SQLAlchemy config(s) or factory callable (env: ALCHEMY_CONFIG)</p>
+</dd></dl>
+
+<dl class="std option">
+<dt class="sig sig-object std" id="cmdoption-app-database-shell-validate-config">
+<span class="sig-name descname"><span class="pre">--validate-config</span></span><span class="sig-prename descclassname"></span><a class="headerlink" href="#cmdoption-app-database-shell-validate-config" title="Link to this definition">#</a></dt>
+<dd><p>Validate configuration before executing migrations</p>
+</dd></dl>
+
+<dl class="std option">
+<dt class="sig sig-object std" id="cmdoption-app-database-shell-bind-key">
+<span class="sig-name descname"><span class="pre">--bind-key</span></span><span class="sig-prename descclassname"> <span class="pre">&lt;bind_key&gt;</span></span><a class="headerlink" href="#cmdoption-app-database-shell-bind-key" title="Link to this definition">#</a></dt>
+<dd><p>Specify which SQLAlchemy config to use by bind key</p>
+</dd></dl>
+
+<dl class="std option">
+<dt class="sig sig-object std" id="cmdoption-app-database-shell-plain">
+<span class="sig-name descname"><span class="pre">--plain</span></span><span class="sig-prename descclassname"></span><a class="headerlink" href="#cmdoption-app-database-shell-plain" title="Link to this definition">#</a></dt>
+<dd><p>Use the standard Python REPL instead of IPython.</p>
+</dd></dl>
+
+<dl class="std option">
+<dt class="sig sig-object std" id="cmdoption-app-database-shell-i">
+<span id="cmdoption-app-database-shell-import"></span><span class="sig-name descname"><span class="pre">-i</span></span><span class="sig-prename descclassname"></span><span class="sig-prename descclassname"><span class="pre">,</span> </span><span class="sig-name descname"><span class="pre">--import</span></span><span class="sig-prename descclassname"> <span class="pre">&lt;MODULE&gt;</span></span><a class="headerlink" href="#cmdoption-app-database-shell-i" title="Link to this definition">#</a></dt>
+<dd><p>Python module(s) to import before discovering SQLAlchemy models.</p>
+</dd></dl>
+
+<p class="rubric">Environment variables</p>
+<dl class="std envvar" id="app-database-shell-config-alchemy-config">
+<dt class="sig sig-object std">
+<span class="sig-name descname"><span class="pre">ALCHEMY_CONFIG</span></span></dt>
+<dd><blockquote>
+<div><p>Provide a default for <a class="reference internal" href="#cmdoption-app-database-shell-c"><code class="xref std std-option docutils literal notranslate"><span class="pre">--config</span></code></a></p>
 </div></blockquote>
 </dd></dl>
 

@@ -165,299 +165,313 @@ data-aria-dark="Switch to auto color mode">
       <div class="relative min-w-0 max-w-6xl px-6 pb-6 pt-8 xl:px-12">
   <article class="yue" role="main">
           <h1>Source code for app.lib.email.service</h1><div class="highlight"><pre>
-<span></span><span data-line="1"><span class="sd">"""Application-specific email service with template rendering for ``litestar-email`` 0.4.0."""</span>
+<span></span><span data-line="1"><span class="sd">"""Application-specific email service with ``litestar-email`` 0.5.1 ``TemplateRenderer``."""</span>
 </span><span data-line="2">
 </span><span data-line="3"><span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 </span><span data-line="4">
-</span><span data-line="5"><span class="kn">import</span><span class="w"> </span><span class="nn">html</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">html_lib</span>
-</span><span data-line="6"><span class="kn">import</span><span class="w"> </span><span class="nn">re</span>
-</span><span data-line="7"><span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
-</span><span data-line="8"><span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Protocol</span>
-</span><span data-line="9"><span class="kn">from</span><span class="w"> </span><span class="nn">urllib.parse</span><span class="w"> </span><span class="kn">import</span> <span class="n">urlsplit</span>
-</span><span data-line="10">
-</span><span data-line="11"><span class="kn">import</span><span class="w"> </span><span class="nn">structlog</span>
-</span><span data-line="12"><span class="kn">from</span><span class="w"> </span><span class="nn">litestar_email</span><span class="w"> </span><span class="kn">import</span> <span class="n">EmailMultiAlternatives</span><span class="p">,</span> <span class="n">EmailService</span>
-</span><span data-line="13"><span class="kn">from</span><span class="w"> </span><span class="nn">litestar_email.exceptions</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
-</span><span data-line="14">    <span class="n">EmailAuthenticationError</span><span class="p">,</span>
-</span><span data-line="15">    <span class="n">EmailConnectionError</span><span class="p">,</span>
-</span><span data-line="16">    <span class="n">EmailDeliveryError</span><span class="p">,</span>
-</span><span data-line="17">    <span class="n">EmailRateLimitError</span><span class="p">,</span>
-</span><span data-line="18"><span class="p">)</span>
+</span><span data-line="5"><span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
+</span><span data-line="6"><span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">TYPE_CHECKING</span><span class="p">,</span> <span class="n">Protocol</span>
+</span><span data-line="7">
+</span><span data-line="8"><span class="kn">import</span><span class="w"> </span><span class="nn">structlog</span>
+</span><span data-line="9"><span class="kn">from</span><span class="w"> </span><span class="nn">litestar.di</span><span class="w"> </span><span class="kn">import</span> <span class="n">NamedDependency</span>  <span class="c1"># noqa: TC002</span>
+</span><span data-line="10"><span class="kn">from</span><span class="w"> </span><span class="nn">litestar_email</span><span class="w"> </span><span class="kn">import</span> <span class="n">EmailMultiAlternatives</span><span class="p">,</span> <span class="n">EmailService</span><span class="p">,</span> <span class="n">TemplateRenderer</span><span class="p">,</span> <span class="n">html_to_text</span>
+</span><span data-line="11"><span class="kn">from</span><span class="w"> </span><span class="nn">litestar_email.exceptions</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+</span><span data-line="12">    <span class="n">EmailAuthenticationError</span><span class="p">,</span>
+</span><span data-line="13">    <span class="n">EmailConnectionError</span><span class="p">,</span>
+</span><span data-line="14">    <span class="n">EmailDeliveryError</span><span class="p">,</span>
+</span><span data-line="15">    <span class="n">EmailRateLimitError</span><span class="p">,</span>
+</span><span data-line="16"><span class="p">)</span>
+</span><span data-line="17">
+</span><span data-line="18"><span class="kn">from</span><span class="w"> </span><span class="nn">app.lib.settings</span><span class="w"> </span><span class="kn">import</span> <span class="n">BASE_DIR</span><span class="p">,</span> <span class="n">get_settings</span>
 </span><span data-line="19">
-</span><span data-line="20"><span class="kn">from</span><span class="w"> </span><span class="nn">app.lib.settings</span><span class="w"> </span><span class="kn">import</span> <span class="n">BASE_DIR</span><span class="p">,</span> <span class="n">get_settings</span>
-</span><span data-line="21">
-</span><span data-line="22"><span class="n">logger</span> <span class="o">=</span> <span class="n">structlog</span><span class="o">.</span><span class="n">get_logger</span><span class="p">(</span><span class="vm">__name__</span><span class="p">)</span>
-</span><span data-line="23">
-</span><span data-line="24"><span class="n">HTML_TAG_PATTERN</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"&lt;[^&lt;]+?&gt;"</span><span class="p">)</span>
-</span><span data-line="25"><span class="n">_URL_KEYS</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"VERIFICATION_URL"</span><span class="p">,</span> <span class="s2">"RESET_URL"</span><span class="p">,</span> <span class="s2">"LOGIN_URL"</span><span class="p">,</span> <span class="s2">"INVITATION_URL"</span><span class="p">})</span>
-</span><span data-line="26"><span class="n">_ALLOWED_URL_SCHEMES</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"http"</span><span class="p">,</span> <span class="s2">"https"</span><span class="p">})</span>
-</span><span data-line="27">
-</span><span data-line="28">
+</span><span data-line="20"><span class="k">if</span> <span class="n">TYPE_CHECKING</span><span class="p">:</span>
+</span><span data-line="21">    <span class="kn">from</span><span class="w"> </span><span class="nn">app.lib.settings</span><span class="w"> </span><span class="kn">import</span> <span class="n">Settings</span>
+</span><span data-line="22">
+</span><span data-line="23"><span class="n">logger</span> <span class="o">=</span> <span class="n">structlog</span><span class="o">.</span><span class="n">get_logger</span><span class="p">(</span><span class="vm">__name__</span><span class="p">)</span>
+</span><span data-line="24">
+</span><span data-line="25"><span class="n">_TEMPLATE_ALIASES</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span>
+</span><span data-line="26">    <span class="s2">"local.verify"</span><span class="p">:</span> <span class="s2">"email-verification.html"</span><span class="p">,</span>
+</span><span data-line="27">    <span class="s2">"verification"</span><span class="p">:</span> <span class="s2">"email-verification.html"</span><span class="p">,</span>
+</span><span data-line="28">    <span class="s2">"email_verification"</span><span class="p">:</span> <span class="s2">"email-verification.html"</span><span class="p">,</span>
+</span><span data-line="29">    <span class="s2">"local.recovery"</span><span class="p">:</span> <span class="s2">"password-reset.html"</span><span class="p">,</span>
+</span><span data-line="30">    <span class="s2">"recovery"</span><span class="p">:</span> <span class="s2">"password-reset.html"</span><span class="p">,</span>
+</span><span data-line="31">    <span class="s2">"password_reset"</span><span class="p">:</span> <span class="s2">"password-reset.html"</span><span class="p">,</span>
+</span><span data-line="32">    <span class="s2">"password_reset_confirmation"</span><span class="p">:</span> <span class="s2">"password-reset-confirmation.html"</span><span class="p">,</span>
+</span><span data-line="33">    <span class="s2">"welcome"</span><span class="p">:</span> <span class="s2">"welcome.html"</span><span class="p">,</span>
+</span><span data-line="34">    <span class="s2">"team_invitation"</span><span class="p">:</span> <span class="s2">"team-invitation.html"</span><span class="p">,</span>
+</span><span data-line="35"><span class="p">}</span>
+</span><span data-line="36"><span class="n">_URL_KEYS</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"VERIFICATION_URL"</span><span class="p">,</span> <span class="s2">"RESET_URL"</span><span class="p">,</span> <span class="s2">"LOGIN_URL"</span><span class="p">,</span> <span class="s2">"INVITATION_URL"</span><span class="p">,</span> <span class="s2">"ACTION_URL"</span><span class="p">})</span>
+</span><span data-line="37">
+</span><span data-line="38">
+<div class="viewcode-block" id="build_template_renderer">
+<a class="viewcode-back" href="../../../../api/lib/email.html#app.lib.email.build_template_renderer">[docs]</a>
+</span><span data-line="39"><span class="k">def</span><span class="w"> </span><span class="nf">build_template_renderer</span><span class="p">(</span><span class="n">settings</span><span class="p">:</span> <span class="n">Settings</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">TemplateRenderer</span><span class="p">:</span>
+</span><span data-line="40"><span class="w">    </span><span class="sd">"""Build a strict ``TemplateRenderer`` for compiled React Email templates.</span>
+</span><span data-line="41">
+</span><span data-line="42"><span class="sd">    Returns:</span>
+</span><span data-line="43"><span class="sd">        Configured ``TemplateRenderer`` with security notification aliases and URL validation.</span>
+</span><span data-line="44"><span class="sd">    """</span>
+</span><span data-line="45">    <span class="n">resolved</span> <span class="o">=</span> <span class="n">settings</span> <span class="ow">or</span> <span class="n">get_settings</span><span class="p">()</span>
+</span><span data-line="46">    <span class="n">base_url</span> <span class="o">=</span> <span class="n">resolved</span><span class="o">.</span><span class="n">app</span><span class="o">.</span><span class="n">URL</span><span class="o">.</span><span class="n">rstrip</span><span class="p">(</span><span class="s2">"/"</span><span class="p">)</span>
+</span><span data-line="47">    <span class="k">return</span> <span class="n">TemplateRenderer</span><span class="p">(</span>
+</span><span data-line="48">        <span class="n">template_dir</span><span class="o">=</span><span class="n">Path</span><span class="p">(</span><span class="n">BASE_DIR</span> <span class="o">/</span> <span class="s2">"server"</span> <span class="o">/</span> <span class="s2">"static"</span> <span class="o">/</span> <span class="s2">"email"</span><span class="p">),</span>
+</span><span data-line="49">        <span class="n">aliases</span><span class="o">=</span><span class="n">_TEMPLATE_ALIASES</span><span class="p">,</span>
+</span><span data-line="50">        <span class="n">url_keys</span><span class="o">=</span><span class="n">_URL_KEYS</span><span class="p">,</span>
+</span><span data-line="51">        <span class="n">defaults</span><span class="o">=</span><span class="p">{</span>
+</span><span data-line="52">            <span class="s2">"APP_NAME"</span><span class="p">:</span> <span class="n">resolved</span><span class="o">.</span><span class="n">app</span><span class="o">.</span><span class="n">NAME</span><span class="p">,</span>
+</span><span data-line="53">            <span class="s2">"USER_NAME"</span><span class="p">:</span> <span class="s2">"there"</span><span class="p">,</span>
+</span><span data-line="54">            <span class="s2">"LOGIN_URL"</span><span class="p">:</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">base_url</span><span class="si">}</span><span class="s2">/login"</span><span class="p">,</span>
+</span><span data-line="55">        <span class="p">},</span>
+</span><span data-line="56">        <span class="n">strict</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+</span><span data-line="57">    <span class="p">)</span></div>
+
+</span><span data-line="58">
+</span><span data-line="59">
 <div class="viewcode-block" id="UserProtocol">
 <a class="viewcode-back" href="../../../../api/lib/email.html#app.lib.email.UserProtocol">[docs]</a>
-</span><span data-line="29"><span class="k">class</span><span class="w"> </span><span class="nc">UserProtocol</span><span class="p">(</span><span class="n">Protocol</span><span class="p">):</span>
-</span><span data-line="30"><span class="w">    </span><span class="sd">"""Protocol for User objects used in email methods."""</span>
-</span><span data-line="31">
-</span><span data-line="32">    <span class="nd">@property</span>
-</span><span data-line="33">    <span class="k">def</span><span class="w"> </span><span class="nf">email</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-</span><span data-line="34"><span class="w">        </span><span class="sd">"""User email address."""</span>
-</span><span data-line="35">        <span class="o">...</span>
-</span><span data-line="36">
-</span><span data-line="37">    <span class="nd">@property</span>
-</span><span data-line="38">    <span class="k">def</span><span class="w"> </span><span class="nf">name</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="39"><span class="w">        </span><span class="sd">"""Optional display name."""</span>
-</span><span data-line="40">        <span class="o">...</span></div>
+</span><span data-line="60"><span class="k">class</span><span class="w"> </span><span class="nc">UserProtocol</span><span class="p">(</span><span class="n">Protocol</span><span class="p">):</span>
+</span><span data-line="61"><span class="w">    </span><span class="sd">"""Protocol for User objects used in email methods."""</span>
+</span><span data-line="62">
+</span><span data-line="63">    <span class="nd">@property</span>
+</span><span data-line="64">    <span class="k">def</span><span class="w"> </span><span class="nf">email</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span data-line="65"><span class="w">        </span><span class="sd">"""User email address."""</span>
+</span><span data-line="66">        <span class="o">...</span>
+</span><span data-line="67">
+</span><span data-line="68">    <span class="nd">@property</span>
+</span><span data-line="69">    <span class="k">def</span><span class="w"> </span><span class="nf">name</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="70"><span class="w">        </span><span class="sd">"""Optional display name."""</span>
+</span><span data-line="71">        <span class="o">...</span></div>
 
-</span><span data-line="41">
-</span><span data-line="42">
+</span><span data-line="72">
+</span><span data-line="73">
 <div class="viewcode-block" id="AppEmailService">
 <a class="viewcode-back" href="../../../../api/lib/email.html#app.lib.email.AppEmailService">[docs]</a>
-</span><span data-line="43"><span class="k">class</span><span class="w"> </span><span class="nc">AppEmailService</span><span class="p">:</span>
-</span><span data-line="44"><span class="w">    </span><span class="sd">"""Template-rendering transactional email adapter over ``litestar-email`` ``EmailService``."""</span>
-</span><span data-line="45">
-</span><span data-line="46">    <span class="vm">__slots__</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"_mailer"</span><span class="p">,</span> <span class="s2">"_settings"</span><span class="p">,</span> <span class="s2">"_template_cache"</span><span class="p">,</span> <span class="s2">"_template_dir"</span><span class="p">)</span>
-</span><span data-line="47">
+</span><span data-line="74"><span class="k">class</span><span class="w"> </span><span class="nc">AppEmailService</span><span class="p">:</span>
+</span><span data-line="75"><span class="w">    </span><span class="sd">"""Template-rendering transactional email adapter over ``litestar-email`` ``EmailService``."""</span>
+</span><span data-line="76">
+</span><span data-line="77">    <span class="vm">__slots__</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"_mailer"</span><span class="p">,</span> <span class="s2">"_renderer"</span><span class="p">,</span> <span class="s2">"_settings"</span><span class="p">)</span>
+</span><span data-line="78">
 <div class="viewcode-block" id="AppEmailService.__init__">
 <a class="viewcode-back" href="../../../../api/lib/email.html#app.lib.email.AppEmailService.__init__">[docs]</a>
-</span><span data-line="48">    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">mailer</span><span class="p">:</span> <span class="n">EmailService</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="49"><span class="w">        </span><span class="sd">"""Initialize the email service with a request- or task-scoped ``EmailService``."""</span>
-</span><span data-line="50">        <span class="bp">self</span><span class="o">.</span><span class="n">_mailer</span> <span class="o">=</span> <span class="n">mailer</span>
-</span><span data-line="51">        <span class="bp">self</span><span class="o">.</span><span class="n">_settings</span> <span class="o">=</span> <span class="n">get_settings</span><span class="p">()</span>
-</span><span data-line="52">        <span class="bp">self</span><span class="o">.</span><span class="n">_template_dir</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">BASE_DIR</span> <span class="o">/</span> <span class="s2">"server"</span> <span class="o">/</span> <span class="s2">"static"</span> <span class="o">/</span> <span class="s2">"email"</span><span class="p">)</span>
-</span><span data-line="53">        <span class="bp">self</span><span class="o">.</span><span class="n">_template_cache</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span></div>
+</span><span data-line="79">    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">mailer</span><span class="p">:</span> <span class="n">NamedDependency</span><span class="p">[</span><span class="n">EmailService</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="80"><span class="w">        </span><span class="sd">"""Initialize the email service with a request- or task-scoped ``EmailService``."""</span>
+</span><span data-line="81">        <span class="bp">self</span><span class="o">.</span><span class="n">_mailer</span> <span class="o">=</span> <span class="n">mailer</span>
+</span><span data-line="82">        <span class="bp">self</span><span class="o">.</span><span class="n">_settings</span> <span class="o">=</span> <span class="n">get_settings</span><span class="p">()</span>
+</span><span data-line="83">        <span class="bp">self</span><span class="o">.</span><span class="n">_renderer</span> <span class="o">=</span> <span class="n">build_template_renderer</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_settings</span><span class="p">)</span></div>
 
-</span><span data-line="54">
-</span><span data-line="55">    <span class="nd">@property</span>
-</span><span data-line="56">    <span class="k">def</span><span class="w"> </span><span class="nf">app_name</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-</span><span data-line="57"><span class="w">        </span><span class="sd">"""Configured application display name."""</span>
-</span><span data-line="58">        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_settings</span><span class="o">.</span><span class="n">app</span><span class="o">.</span><span class="n">NAME</span>
-</span><span data-line="59">
-</span><span data-line="60">    <span class="nd">@property</span>
-</span><span data-line="61">    <span class="k">def</span><span class="w"> </span><span class="nf">base_url</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-</span><span data-line="62"><span class="w">        </span><span class="sd">"""Configured application base URL."""</span>
-</span><span data-line="63">        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_settings</span><span class="o">.</span><span class="n">app</span><span class="o">.</span><span class="n">URL</span>
-</span><span data-line="64">
+</span><span data-line="84">
+</span><span data-line="85">    <span class="nd">@property</span>
+</span><span data-line="86">    <span class="k">def</span><span class="w"> </span><span class="nf">app_name</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span data-line="87"><span class="w">        </span><span class="sd">"""Configured application display name."""</span>
+</span><span data-line="88">        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_settings</span><span class="o">.</span><span class="n">app</span><span class="o">.</span><span class="n">NAME</span>
+</span><span data-line="89">
+</span><span data-line="90">    <span class="nd">@property</span>
+</span><span data-line="91">    <span class="k">def</span><span class="w"> </span><span class="nf">base_url</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span data-line="92"><span class="w">        </span><span class="sd">"""Configured application base URL."""</span>
+</span><span data-line="93">        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_settings</span><span class="o">.</span><span class="n">app</span><span class="o">.</span><span class="n">URL</span>
+</span><span data-line="94">
 <div class="viewcode-block" id="AppEmailService.send_email">
 <a class="viewcode-back" href="../../../../api/lib/email.html#app.lib.email.AppEmailService.send_email">[docs]</a>
-</span><span data-line="65">    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">send_email</span><span class="p">(</span>
-</span><span data-line="66">        <span class="bp">self</span><span class="p">,</span>
-</span><span data-line="67">        <span class="n">to_email</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span>
-</span><span data-line="68">        <span class="n">subject</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
-</span><span data-line="69">        <span class="n">html_content</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
-</span><span data-line="70">        <span class="n">text_content</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="71">        <span class="n">from_email</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="72">        <span class="n">reply_to</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="73">        <span class="o">*</span><span class="p">,</span>
-</span><span data-line="74">        <span class="n">template_name</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="75">    <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-</span><span data-line="76"><span class="w">        </span><span class="sd">"""Send an HTML + plain-text multipart email and log structured delivery failures.</span>
-</span><span data-line="77">
-</span><span data-line="78"><span class="sd">        Returns:</span>
-</span><span data-line="79"><span class="sd">            ``True`` if at least one message was accepted by the email backend.</span>
-</span><span data-line="80">
-</span><span data-line="81"><span class="sd">        Raises:</span>
-</span><span data-line="82"><span class="sd">            EmailRateLimitError: If the email backend rejects the request due to rate limiting.</span>
-</span><span data-line="83"><span class="sd">            EmailAuthenticationError: If backend authentication fails.</span>
-</span><span data-line="84"><span class="sd">            EmailConnectionError: If the backend connection fails.</span>
-</span><span data-line="85"><span class="sd">            EmailDeliveryError: If the backend reports a delivery failure.</span>
-</span><span data-line="86"><span class="sd">        """</span>
-</span><span data-line="87">        <span class="n">recipients</span> <span class="o">=</span> <span class="p">[</span><span class="n">to_email</span><span class="p">]</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">to_email</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="k">else</span> <span class="nb">list</span><span class="p">(</span><span class="n">to_email</span><span class="p">)</span>
-</span><span data-line="88">        <span class="n">message</span> <span class="o">=</span> <span class="n">EmailMultiAlternatives</span><span class="p">(</span>
-</span><span data-line="89">            <span class="n">subject</span><span class="o">=</span><span class="n">subject</span><span class="p">,</span>
-</span><span data-line="90">            <span class="n">body</span><span class="o">=</span><span class="n">text_content</span> <span class="ow">or</span> <span class="bp">self</span><span class="o">.</span><span class="n">_html_to_text</span><span class="p">(</span><span class="n">html_content</span><span class="p">),</span>
-</span><span data-line="91">            <span class="n">html_body</span><span class="o">=</span><span class="n">html_content</span><span class="p">,</span>
-</span><span data-line="92">            <span class="n">from_email</span><span class="o">=</span><span class="n">from_email</span><span class="p">,</span>
-</span><span data-line="93">            <span class="n">to</span><span class="o">=</span><span class="n">recipients</span><span class="p">,</span>
-</span><span data-line="94">            <span class="n">reply_to</span><span class="o">=</span><span class="p">[</span><span class="n">reply_to</span><span class="p">]</span> <span class="k">if</span> <span class="n">reply_to</span> <span class="k">else</span> <span class="p">[],</span>
-</span><span data-line="95">        <span class="p">)</span>
-</span><span data-line="96">        <span class="n">delivery</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"recipient_count"</span><span class="p">:</span> <span class="nb">len</span><span class="p">(</span><span class="n">recipients</span><span class="p">),</span> <span class="s2">"template"</span><span class="p">:</span> <span class="n">template_name</span><span class="p">}</span>
-</span><span data-line="97">        <span class="k">try</span><span class="p">:</span>
-</span><span data-line="98">            <span class="n">sent_count</span> <span class="o">=</span> <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">_mailer</span><span class="o">.</span><span class="n">send_message</span><span class="p">(</span><span class="n">message</span><span class="p">)</span>
-</span><span data-line="99">        <span class="k">except</span> <span class="n">EmailRateLimitError</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
-</span><span data-line="100">            <span class="k">await</span> <span class="n">logger</span><span class="o">.</span><span class="n">awarning</span><span class="p">(</span><span class="s2">"Email delivery rate limited"</span><span class="p">,</span> <span class="o">**</span><span class="n">delivery</span><span class="p">,</span> <span class="n">error_type</span><span class="o">=</span><span class="nb">type</span><span class="p">(</span><span class="n">exc</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="p">)</span>
-</span><span data-line="101">            <span class="k">raise</span>
-</span><span data-line="102">        <span class="k">except</span> <span class="n">EmailAuthenticationError</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
-</span><span data-line="103">            <span class="k">await</span> <span class="n">logger</span><span class="o">.</span><span class="n">aerror</span><span class="p">(</span><span class="s2">"Email backend authentication failed"</span><span class="p">,</span> <span class="o">**</span><span class="n">delivery</span><span class="p">,</span> <span class="n">error_type</span><span class="o">=</span><span class="nb">type</span><span class="p">(</span><span class="n">exc</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="p">)</span>
-</span><span data-line="104">            <span class="k">raise</span>
-</span><span data-line="105">        <span class="k">except</span> <span class="n">EmailConnectionError</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
-</span><span data-line="106">            <span class="k">await</span> <span class="n">logger</span><span class="o">.</span><span class="n">awarning</span><span class="p">(</span><span class="s2">"Email backend connection failed"</span><span class="p">,</span> <span class="o">**</span><span class="n">delivery</span><span class="p">,</span> <span class="n">error_type</span><span class="o">=</span><span class="nb">type</span><span class="p">(</span><span class="n">exc</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="p">)</span>
-</span><span data-line="107">            <span class="k">raise</span>
-</span><span data-line="108">        <span class="k">except</span> <span class="n">EmailDeliveryError</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
-</span><span data-line="109">            <span class="k">await</span> <span class="n">logger</span><span class="o">.</span><span class="n">aerror</span><span class="p">(</span><span class="s2">"Email delivery failed"</span><span class="p">,</span> <span class="o">**</span><span class="n">delivery</span><span class="p">,</span> <span class="n">error_type</span><span class="o">=</span><span class="nb">type</span><span class="p">(</span><span class="n">exc</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="p">)</span>
-</span><span data-line="110">            <span class="k">raise</span>
-</span><span data-line="111">        <span class="k">return</span> <span class="n">sent_count</span> <span class="o">&gt;</span> <span class="mi">0</span></div>
+</span><span data-line="95">    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">send_email</span><span class="p">(</span>
+</span><span data-line="96">        <span class="bp">self</span><span class="p">,</span>
+</span><span data-line="97">        <span class="n">to_email</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span>
+</span><span data-line="98">        <span class="n">subject</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+</span><span data-line="99">        <span class="n">html_content</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+</span><span data-line="100">        <span class="n">text_content</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="101">        <span class="n">from_email</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="102">        <span class="n">reply_to</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="103">        <span class="o">*</span><span class="p">,</span>
+</span><span data-line="104">        <span class="n">template_name</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="105">    <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+</span><span data-line="106"><span class="w">        </span><span class="sd">"""Send an HTML + plain-text multipart email and log structured delivery failures.</span>
+</span><span data-line="107">
+</span><span data-line="108"><span class="sd">        Returns:</span>
+</span><span data-line="109"><span class="sd">            ``True`` if at least one message was accepted by the email backend.</span>
+</span><span data-line="110"><span class="sd">        """</span>
+</span><span data-line="111">        <span class="n">recipients</span> <span class="o">=</span> <span class="p">[</span><span class="n">to_email</span><span class="p">]</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">to_email</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="k">else</span> <span class="nb">list</span><span class="p">(</span><span class="n">to_email</span><span class="p">)</span>
+</span><span data-line="112">        <span class="n">message</span> <span class="o">=</span> <span class="n">EmailMultiAlternatives</span><span class="p">(</span>
+</span><span data-line="113">            <span class="n">subject</span><span class="o">=</span><span class="n">subject</span><span class="p">,</span>
+</span><span data-line="114">            <span class="n">body</span><span class="o">=</span><span class="n">text_content</span> <span class="ow">or</span> <span class="n">html_to_text</span><span class="p">(</span><span class="n">html_content</span><span class="p">),</span>
+</span><span data-line="115">            <span class="n">html_body</span><span class="o">=</span><span class="n">html_content</span><span class="p">,</span>
+</span><span data-line="116">            <span class="n">from_email</span><span class="o">=</span><span class="n">from_email</span><span class="p">,</span>
+</span><span data-line="117">            <span class="n">to</span><span class="o">=</span><span class="n">recipients</span><span class="p">,</span>
+</span><span data-line="118">            <span class="n">reply_to</span><span class="o">=</span><span class="p">[</span><span class="n">reply_to</span><span class="p">]</span> <span class="k">if</span> <span class="n">reply_to</span> <span class="k">else</span> <span class="p">[],</span>
+</span><span data-line="119">        <span class="p">)</span>
+</span><span data-line="120">        <span class="k">return</span> <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">_deliver</span><span class="p">(</span><span class="n">message</span><span class="p">,</span> <span class="n">template_name</span><span class="o">=</span><span class="n">template_name</span><span class="p">)</span></div>
 
-</span><span data-line="112">
+</span><span data-line="121">
 <div class="viewcode-block" id="AppEmailService.send_verification_email">
 <a class="viewcode-back" href="../../../../api/lib/email.html#app.lib.email.AppEmailService.send_verification_email">[docs]</a>
-</span><span data-line="113">    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">send_verification_email</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">user</span><span class="p">:</span> <span class="n">UserProtocol</span><span class="p">,</span> <span class="n">verification_token</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-</span><span data-line="114"><span class="w">        </span><span class="sd">"""Send an account email verification message.</span>
-</span><span data-line="115">
-</span><span data-line="116"><span class="sd">        Returns:</span>
-</span><span data-line="117"><span class="sd">            ``True`` if the message was sent.</span>
-</span><span data-line="118"><span class="sd">        """</span>
-</span><span data-line="119">        <span class="n">verification_url</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">base_url</span><span class="o">.</span><span class="n">rstrip</span><span class="p">(</span><span class="s1">'/'</span><span class="p">)</span><span class="si">}</span><span class="s2">/verify-email?token=</span><span class="si">{</span><span class="n">verification_token</span><span class="si">}</span><span class="s2">"</span>
-</span><span data-line="120">        <span class="n">user_email</span><span class="p">,</span> <span class="n">user_name</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_resolve_user_details</span><span class="p">(</span><span class="n">user</span><span class="p">)</span>
-</span><span data-line="121">        <span class="n">html_content</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_render_template</span><span class="p">(</span>
-</span><span data-line="122">            <span class="s2">"email-verification.html"</span><span class="p">,</span>
-</span><span data-line="123">            <span class="p">{</span>
-</span><span data-line="124">                <span class="s2">"USER_NAME"</span><span class="p">:</span> <span class="n">user_name</span><span class="p">,</span>
-</span><span data-line="125">                <span class="s2">"VERIFICATION_URL"</span><span class="p">:</span> <span class="n">verification_url</span><span class="p">,</span>
-</span><span data-line="126">                <span class="s2">"EXPIRES_HOURS"</span><span class="p">:</span> <span class="mi">24</span><span class="p">,</span>
-</span><span data-line="127">            <span class="p">},</span>
-</span><span data-line="128">        <span class="p">)</span>
-</span><span data-line="129">        <span class="k">return</span> <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">send_email</span><span class="p">(</span>
-</span><span data-line="130">            <span class="n">to_email</span><span class="o">=</span><span class="n">user_email</span><span class="p">,</span>
-</span><span data-line="131">            <span class="n">subject</span><span class="o">=</span><span class="sa">f</span><span class="s2">"Verify your email address for </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">app_name</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
-</span><span data-line="132">            <span class="n">html_content</span><span class="o">=</span><span class="n">html_content</span><span class="p">,</span>
-</span><span data-line="133">            <span class="n">template_name</span><span class="o">=</span><span class="s2">"email-verification.html"</span><span class="p">,</span>
-</span><span data-line="134">        <span class="p">)</span></div>
+</span><span data-line="122">    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">send_verification_email</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">user</span><span class="p">:</span> <span class="n">UserProtocol</span><span class="p">,</span> <span class="n">verification_token</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+</span><span data-line="123"><span class="w">        </span><span class="sd">"""Send an account email verification message.</span>
+</span><span data-line="124">
+</span><span data-line="125"><span class="sd">        Returns:</span>
+</span><span data-line="126"><span class="sd">            ``True`` if the message was sent.</span>
+</span><span data-line="127"><span class="sd">        """</span>
+</span><span data-line="128">        <span class="n">verification_url</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">base_url</span><span class="o">.</span><span class="n">rstrip</span><span class="p">(</span><span class="s1">'/'</span><span class="p">)</span><span class="si">}</span><span class="s2">/verify-email?token=</span><span class="si">{</span><span class="n">verification_token</span><span class="si">}</span><span class="s2">"</span>
+</span><span data-line="129">        <span class="n">user_email</span><span class="p">,</span> <span class="n">user_name</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_resolve_user_details</span><span class="p">(</span><span class="n">user</span><span class="p">)</span>
+</span><span data-line="130">        <span class="n">message</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_renderer</span><span class="o">.</span><span class="n">render_message</span><span class="p">(</span>
+</span><span data-line="131">            <span class="s2">"email-verification.html"</span><span class="p">,</span>
+</span><span data-line="132">            <span class="n">to</span><span class="o">=</span><span class="n">user_email</span><span class="p">,</span>
+</span><span data-line="133">            <span class="n">subject</span><span class="o">=</span><span class="sa">f</span><span class="s2">"Verify your email address for </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">app_name</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
+</span><span data-line="134">            <span class="n">context</span><span class="o">=</span><span class="p">{</span><span class="s2">"USER_NAME"</span><span class="p">:</span> <span class="n">user_name</span><span class="p">,</span> <span class="s2">"VERIFICATION_URL"</span><span class="p">:</span> <span class="n">verification_url</span><span class="p">,</span> <span class="s2">"EXPIRES_HOURS"</span><span class="p">:</span> <span class="mi">24</span><span class="p">},</span>
+</span><span data-line="135">        <span class="p">)</span>
+</span><span data-line="136">        <span class="k">return</span> <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">_deliver</span><span class="p">(</span><span class="n">message</span><span class="p">,</span> <span class="n">template_name</span><span class="o">=</span><span class="s2">"email-verification.html"</span><span class="p">)</span></div>
 
-</span><span data-line="135">
+</span><span data-line="137">
 <div class="viewcode-block" id="AppEmailService.send_welcome_email">
 <a class="viewcode-back" href="../../../../api/lib/email.html#app.lib.email.AppEmailService.send_welcome_email">[docs]</a>
-</span><span data-line="136">    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">send_welcome_email</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">user</span><span class="p">:</span> <span class="n">UserProtocol</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-</span><span data-line="137"><span class="w">        </span><span class="sd">"""Send a welcome message to a newly verified user.</span>
-</span><span data-line="138">
-</span><span data-line="139"><span class="sd">        Returns:</span>
-</span><span data-line="140"><span class="sd">            ``True`` if the message was sent.</span>
-</span><span data-line="141"><span class="sd">        """</span>
-</span><span data-line="142">        <span class="n">login_url</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">base_url</span><span class="o">.</span><span class="n">rstrip</span><span class="p">(</span><span class="s1">'/'</span><span class="p">)</span><span class="si">}</span><span class="s2">/login"</span>
-</span><span data-line="143">        <span class="n">user_email</span><span class="p">,</span> <span class="n">user_name</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_resolve_user_details</span><span class="p">(</span><span class="n">user</span><span class="p">)</span>
-</span><span data-line="144">        <span class="n">html_content</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_render_template</span><span class="p">(</span>
-</span><span data-line="145">            <span class="s2">"welcome.html"</span><span class="p">,</span>
-</span><span data-line="146">            <span class="p">{</span>
-</span><span data-line="147">                <span class="s2">"USER_NAME"</span><span class="p">:</span> <span class="n">user_name</span><span class="p">,</span>
-</span><span data-line="148">                <span class="s2">"LOGIN_URL"</span><span class="p">:</span> <span class="n">login_url</span><span class="p">,</span>
-</span><span data-line="149">            <span class="p">},</span>
-</span><span data-line="150">        <span class="p">)</span>
-</span><span data-line="151">        <span class="k">return</span> <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">send_email</span><span class="p">(</span>
-</span><span data-line="152">            <span class="n">to_email</span><span class="o">=</span><span class="n">user_email</span><span class="p">,</span>
-</span><span data-line="153">            <span class="n">subject</span><span class="o">=</span><span class="sa">f</span><span class="s2">"Welcome to </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">app_name</span><span class="si">}</span><span class="s2">!"</span><span class="p">,</span>
-</span><span data-line="154">            <span class="n">html_content</span><span class="o">=</span><span class="n">html_content</span><span class="p">,</span>
-</span><span data-line="155">            <span class="n">template_name</span><span class="o">=</span><span class="s2">"welcome.html"</span><span class="p">,</span>
-</span><span data-line="156">        <span class="p">)</span></div>
+</span><span data-line="138">    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">send_welcome_email</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">user</span><span class="p">:</span> <span class="n">UserProtocol</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+</span><span data-line="139"><span class="w">        </span><span class="sd">"""Send a welcome message to a newly verified user.</span>
+</span><span data-line="140">
+</span><span data-line="141"><span class="sd">        Returns:</span>
+</span><span data-line="142"><span class="sd">            ``True`` if the message was sent.</span>
+</span><span data-line="143"><span class="sd">        """</span>
+</span><span data-line="144">        <span class="n">user_email</span><span class="p">,</span> <span class="n">user_name</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_resolve_user_details</span><span class="p">(</span><span class="n">user</span><span class="p">)</span>
+</span><span data-line="145">        <span class="n">message</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">build_welcome_message</span><span class="p">(</span><span class="n">email</span><span class="o">=</span><span class="n">user_email</span><span class="p">,</span> <span class="n">user_name</span><span class="o">=</span><span class="n">user_name</span><span class="p">,</span> <span class="n">settings</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_settings</span><span class="p">)</span>
+</span><span data-line="146">        <span class="k">return</span> <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">_deliver</span><span class="p">(</span><span class="n">message</span><span class="p">,</span> <span class="n">template_name</span><span class="o">=</span><span class="s2">"welcome.html"</span><span class="p">)</span></div>
 
-</span><span data-line="157">
+</span><span data-line="147">
 <div class="viewcode-block" id="AppEmailService.send_password_reset_email">
 <a class="viewcode-back" href="../../../../api/lib/email.html#app.lib.email.AppEmailService.send_password_reset_email">[docs]</a>
-</span><span data-line="158">    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">send_password_reset_email</span><span class="p">(</span>
-</span><span data-line="159">        <span class="bp">self</span><span class="p">,</span>
-</span><span data-line="160">        <span class="n">user</span><span class="p">:</span> <span class="n">UserProtocol</span><span class="p">,</span>
-</span><span data-line="161">        <span class="n">reset_token</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
-</span><span data-line="162">        <span class="n">expires_in_minutes</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">60</span><span class="p">,</span>
-</span><span data-line="163">    <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-</span><span data-line="164"><span class="w">        </span><span class="sd">"""Send a password reset message.</span>
-</span><span data-line="165">
-</span><span data-line="166"><span class="sd">        Returns:</span>
-</span><span data-line="167"><span class="sd">            ``True`` if the message was sent.</span>
-</span><span data-line="168"><span class="sd">        """</span>
-</span><span data-line="169">        <span class="n">reset_url</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">base_url</span><span class="o">.</span><span class="n">rstrip</span><span class="p">(</span><span class="s1">'/'</span><span class="p">)</span><span class="si">}</span><span class="s2">/reset-password?token=</span><span class="si">{</span><span class="n">reset_token</span><span class="si">}</span><span class="s2">"</span>
-</span><span data-line="170">        <span class="n">user_email</span><span class="p">,</span> <span class="n">user_name</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_resolve_user_details</span><span class="p">(</span><span class="n">user</span><span class="p">)</span>
-</span><span data-line="171">        <span class="n">expires_hours</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="p">(</span><span class="n">expires_in_minutes</span> <span class="o">+</span> <span class="mi">59</span><span class="p">)</span> <span class="o">//</span> <span class="mi">60</span><span class="p">)</span>
-</span><span data-line="172">        <span class="n">html_content</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_render_template</span><span class="p">(</span>
-</span><span data-line="173">            <span class="s2">"password-reset.html"</span><span class="p">,</span>
-</span><span data-line="174">            <span class="p">{</span>
-</span><span data-line="175">                <span class="s2">"USER_NAME"</span><span class="p">:</span> <span class="n">user_name</span><span class="p">,</span>
-</span><span data-line="176">                <span class="s2">"RESET_URL"</span><span class="p">:</span> <span class="n">reset_url</span><span class="p">,</span>
-</span><span data-line="177">                <span class="s2">"EXPIRES_HOURS"</span><span class="p">:</span> <span class="n">expires_hours</span><span class="p">,</span>
-</span><span data-line="178">            <span class="p">},</span>
-</span><span data-line="179">        <span class="p">)</span>
-</span><span data-line="180">        <span class="k">return</span> <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">send_email</span><span class="p">(</span>
-</span><span data-line="181">            <span class="n">to_email</span><span class="o">=</span><span class="n">user_email</span><span class="p">,</span>
-</span><span data-line="182">            <span class="n">subject</span><span class="o">=</span><span class="sa">f</span><span class="s2">"Reset your password for </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">app_name</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
-</span><span data-line="183">            <span class="n">html_content</span><span class="o">=</span><span class="n">html_content</span><span class="p">,</span>
-</span><span data-line="184">            <span class="n">template_name</span><span class="o">=</span><span class="s2">"password-reset.html"</span><span class="p">,</span>
-</span><span data-line="185">        <span class="p">)</span></div>
+</span><span data-line="148">    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">send_password_reset_email</span><span class="p">(</span>
+</span><span data-line="149">        <span class="bp">self</span><span class="p">,</span>
+</span><span data-line="150">        <span class="n">user</span><span class="p">:</span> <span class="n">UserProtocol</span><span class="p">,</span>
+</span><span data-line="151">        <span class="n">reset_token</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+</span><span data-line="152">        <span class="n">expires_in_minutes</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">60</span><span class="p">,</span>
+</span><span data-line="153">    <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+</span><span data-line="154"><span class="w">        </span><span class="sd">"""Send a password reset message.</span>
+</span><span data-line="155">
+</span><span data-line="156"><span class="sd">        Returns:</span>
+</span><span data-line="157"><span class="sd">            ``True`` if the message was sent.</span>
+</span><span data-line="158"><span class="sd">        """</span>
+</span><span data-line="159">        <span class="n">reset_url</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">base_url</span><span class="o">.</span><span class="n">rstrip</span><span class="p">(</span><span class="s1">'/'</span><span class="p">)</span><span class="si">}</span><span class="s2">/reset-password?token=</span><span class="si">{</span><span class="n">reset_token</span><span class="si">}</span><span class="s2">"</span>
+</span><span data-line="160">        <span class="n">user_email</span><span class="p">,</span> <span class="n">user_name</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_resolve_user_details</span><span class="p">(</span><span class="n">user</span><span class="p">)</span>
+</span><span data-line="161">        <span class="n">expires_hours</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="p">(</span><span class="n">expires_in_minutes</span> <span class="o">+</span> <span class="mi">59</span><span class="p">)</span> <span class="o">//</span> <span class="mi">60</span><span class="p">)</span>
+</span><span data-line="162">        <span class="n">message</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_renderer</span><span class="o">.</span><span class="n">render_message</span><span class="p">(</span>
+</span><span data-line="163">            <span class="s2">"password-reset.html"</span><span class="p">,</span>
+</span><span data-line="164">            <span class="n">to</span><span class="o">=</span><span class="n">user_email</span><span class="p">,</span>
+</span><span data-line="165">            <span class="n">subject</span><span class="o">=</span><span class="sa">f</span><span class="s2">"Reset your password for </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">app_name</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
+</span><span data-line="166">            <span class="n">context</span><span class="o">=</span><span class="p">{</span><span class="s2">"USER_NAME"</span><span class="p">:</span> <span class="n">user_name</span><span class="p">,</span> <span class="s2">"RESET_URL"</span><span class="p">:</span> <span class="n">reset_url</span><span class="p">,</span> <span class="s2">"EXPIRES_HOURS"</span><span class="p">:</span> <span class="n">expires_hours</span><span class="p">},</span>
+</span><span data-line="167">        <span class="p">)</span>
+</span><span data-line="168">        <span class="k">return</span> <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">_deliver</span><span class="p">(</span><span class="n">message</span><span class="p">,</span> <span class="n">template_name</span><span class="o">=</span><span class="s2">"password-reset.html"</span><span class="p">)</span></div>
 
-</span><span data-line="186">
+</span><span data-line="169">
 <div class="viewcode-block" id="AppEmailService.send_password_reset_confirmation_email">
 <a class="viewcode-back" href="../../../../api/lib/email.html#app.lib.email.AppEmailService.send_password_reset_confirmation_email">[docs]</a>
-</span><span data-line="187">    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">send_password_reset_confirmation_email</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">user</span><span class="p">:</span> <span class="n">UserProtocol</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-</span><span data-line="188"><span class="w">        </span><span class="sd">"""Send a password reset confirmation message.</span>
-</span><span data-line="189">
-</span><span data-line="190"><span class="sd">        Returns:</span>
-</span><span data-line="191"><span class="sd">            ``True`` if the message was sent.</span>
-</span><span data-line="192"><span class="sd">        """</span>
-</span><span data-line="193">        <span class="n">login_url</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">base_url</span><span class="o">.</span><span class="n">rstrip</span><span class="p">(</span><span class="s1">'/'</span><span class="p">)</span><span class="si">}</span><span class="s2">/login"</span>
-</span><span data-line="194">        <span class="n">user_email</span><span class="p">,</span> <span class="n">user_name</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_resolve_user_details</span><span class="p">(</span><span class="n">user</span><span class="p">)</span>
-</span><span data-line="195">        <span class="n">html_content</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_render_template</span><span class="p">(</span>
-</span><span data-line="196">            <span class="s2">"password-reset-confirmation.html"</span><span class="p">,</span>
-</span><span data-line="197">            <span class="p">{</span>
-</span><span data-line="198">                <span class="s2">"USER_NAME"</span><span class="p">:</span> <span class="n">user_name</span><span class="p">,</span>
-</span><span data-line="199">                <span class="s2">"LOGIN_URL"</span><span class="p">:</span> <span class="n">login_url</span><span class="p">,</span>
-</span><span data-line="200">            <span class="p">},</span>
-</span><span data-line="201">        <span class="p">)</span>
-</span><span data-line="202">        <span class="k">return</span> <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">send_email</span><span class="p">(</span>
-</span><span data-line="203">            <span class="n">to_email</span><span class="o">=</span><span class="n">user_email</span><span class="p">,</span>
-</span><span data-line="204">            <span class="n">subject</span><span class="o">=</span><span class="sa">f</span><span class="s2">"Your password has been reset for </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">app_name</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
-</span><span data-line="205">            <span class="n">html_content</span><span class="o">=</span><span class="n">html_content</span><span class="p">,</span>
-</span><span data-line="206">            <span class="n">template_name</span><span class="o">=</span><span class="s2">"password-reset-confirmation.html"</span><span class="p">,</span>
-</span><span data-line="207">        <span class="p">)</span></div>
+</span><span data-line="170">    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">send_password_reset_confirmation_email</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">user</span><span class="p">:</span> <span class="n">UserProtocol</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+</span><span data-line="171"><span class="w">        </span><span class="sd">"""Send a password reset confirmation message.</span>
+</span><span data-line="172">
+</span><span data-line="173"><span class="sd">        Returns:</span>
+</span><span data-line="174"><span class="sd">            ``True`` if the message was sent.</span>
+</span><span data-line="175"><span class="sd">        """</span>
+</span><span data-line="176">        <span class="n">user_email</span><span class="p">,</span> <span class="n">user_name</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_resolve_user_details</span><span class="p">(</span><span class="n">user</span><span class="p">)</span>
+</span><span data-line="177">        <span class="n">message</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_renderer</span><span class="o">.</span><span class="n">render_message</span><span class="p">(</span>
+</span><span data-line="178">            <span class="s2">"password-reset-confirmation.html"</span><span class="p">,</span>
+</span><span data-line="179">            <span class="n">to</span><span class="o">=</span><span class="n">user_email</span><span class="p">,</span>
+</span><span data-line="180">            <span class="n">subject</span><span class="o">=</span><span class="sa">f</span><span class="s2">"Your password has been reset for </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">app_name</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
+</span><span data-line="181">            <span class="n">context</span><span class="o">=</span><span class="p">{</span><span class="s2">"USER_NAME"</span><span class="p">:</span> <span class="n">user_name</span><span class="p">},</span>
+</span><span data-line="182">        <span class="p">)</span>
+</span><span data-line="183">        <span class="k">return</span> <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">_deliver</span><span class="p">(</span><span class="n">message</span><span class="p">,</span> <span class="n">template_name</span><span class="o">=</span><span class="s2">"password-reset-confirmation.html"</span><span class="p">)</span></div>
 
-</span><span data-line="208">
+</span><span data-line="184">
 <div class="viewcode-block" id="AppEmailService.send_team_invitation_email">
 <a class="viewcode-back" href="../../../../api/lib/email.html#app.lib.email.AppEmailService.send_team_invitation_email">[docs]</a>
-</span><span data-line="209">    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">send_team_invitation_email</span><span class="p">(</span>
-</span><span data-line="210">        <span class="bp">self</span><span class="p">,</span>
-</span><span data-line="211">        <span class="n">invitee_email</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
-</span><span data-line="212">        <span class="n">inviter_name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
-</span><span data-line="213">        <span class="n">team_name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
-</span><span data-line="214">        <span class="n">invitation_url</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
-</span><span data-line="215">    <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-</span><span data-line="216"><span class="w">        </span><span class="sd">"""Send a team invitation message.</span>
-</span><span data-line="217">
-</span><span data-line="218"><span class="sd">        Returns:</span>
-</span><span data-line="219"><span class="sd">            ``True`` if the message was sent.</span>
-</span><span data-line="220"><span class="sd">        """</span>
-</span><span data-line="221">        <span class="n">html_content</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_render_template</span><span class="p">(</span>
-</span><span data-line="222">            <span class="s2">"team-invitation.html"</span><span class="p">,</span>
-</span><span data-line="223">            <span class="p">{</span>
-</span><span data-line="224">                <span class="s2">"INVITER_NAME"</span><span class="p">:</span> <span class="n">inviter_name</span><span class="p">,</span>
-</span><span data-line="225">                <span class="s2">"TEAM_NAME"</span><span class="p">:</span> <span class="n">team_name</span><span class="p">,</span>
-</span><span data-line="226">                <span class="s2">"INVITATION_URL"</span><span class="p">:</span> <span class="n">invitation_url</span><span class="p">,</span>
-</span><span data-line="227">            <span class="p">},</span>
-</span><span data-line="228">        <span class="p">)</span>
-</span><span data-line="229">        <span class="k">return</span> <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">send_email</span><span class="p">(</span>
-</span><span data-line="230">            <span class="n">to_email</span><span class="o">=</span><span class="n">invitee_email</span><span class="p">,</span>
-</span><span data-line="231">            <span class="n">subject</span><span class="o">=</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">inviter_name</span><span class="si">}</span><span class="s2"> invited you to join </span><span class="si">{</span><span class="n">team_name</span><span class="si">}</span><span class="s2"> on </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">app_name</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
-</span><span data-line="232">            <span class="n">html_content</span><span class="o">=</span><span class="n">html_content</span><span class="p">,</span>
-</span><span data-line="233">            <span class="n">template_name</span><span class="o">=</span><span class="s2">"team-invitation.html"</span><span class="p">,</span>
-</span><span data-line="234">        <span class="p">)</span></div>
+</span><span data-line="185">    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">send_team_invitation_email</span><span class="p">(</span>
+</span><span data-line="186">        <span class="bp">self</span><span class="p">,</span>
+</span><span data-line="187">        <span class="n">invitee_email</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+</span><span data-line="188">        <span class="n">inviter_name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+</span><span data-line="189">        <span class="n">team_name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+</span><span data-line="190">        <span class="n">invitation_url</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+</span><span data-line="191">    <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+</span><span data-line="192"><span class="w">        </span><span class="sd">"""Send a team invitation message.</span>
+</span><span data-line="193">
+</span><span data-line="194"><span class="sd">        Returns:</span>
+</span><span data-line="195"><span class="sd">            ``True`` if the message was sent.</span>
+</span><span data-line="196"><span class="sd">        """</span>
+</span><span data-line="197">        <span class="n">message</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">build_team_invitation_message</span><span class="p">(</span>
+</span><span data-line="198">            <span class="n">invitee_email</span><span class="o">=</span><span class="n">invitee_email</span><span class="p">,</span>
+</span><span data-line="199">            <span class="n">inviter_name</span><span class="o">=</span><span class="n">inviter_name</span><span class="p">,</span>
+</span><span data-line="200">            <span class="n">team_name</span><span class="o">=</span><span class="n">team_name</span><span class="p">,</span>
+</span><span data-line="201">            <span class="n">invitation_url</span><span class="o">=</span><span class="n">invitation_url</span><span class="p">,</span>
+</span><span data-line="202">            <span class="n">settings</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_settings</span><span class="p">,</span>
+</span><span data-line="203">        <span class="p">)</span>
+</span><span data-line="204">        <span class="k">return</span> <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">_deliver</span><span class="p">(</span><span class="n">message</span><span class="p">,</span> <span class="n">template_name</span><span class="o">=</span><span class="s2">"team-invitation.html"</span><span class="p">)</span></div>
 
-</span><span data-line="235">
-</span><span data-line="236">    <span class="nd">@staticmethod</span>
-</span><span data-line="237">    <span class="k">def</span><span class="w"> </span><span class="nf">_html_to_text</span><span class="p">(</span><span class="n">html_content</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-</span><span data-line="238">        <span class="n">text</span> <span class="o">=</span> <span class="n">HTML_TAG_PATTERN</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span><span class="s2">""</span><span class="p">,</span> <span class="n">html_content</span><span class="p">)</span>
-</span><span data-line="239">        <span class="n">text</span> <span class="o">=</span> <span class="n">html_lib</span><span class="o">.</span><span class="n">unescape</span><span class="p">(</span><span class="n">text</span><span class="p">)</span>
-</span><span data-line="240">        <span class="n">text</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span><span class="sa">r</span><span class="s2">"\s+"</span><span class="p">,</span> <span class="s2">" "</span><span class="p">,</span> <span class="n">text</span><span class="p">)</span>
-</span><span data-line="241">        <span class="k">return</span> <span class="n">text</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
-</span><span data-line="242">
-</span><span data-line="243">    <span class="nd">@staticmethod</span>
-</span><span data-line="244">    <span class="k">def</span><span class="w"> </span><span class="nf">_resolve_user_details</span><span class="p">(</span><span class="n">user</span><span class="p">:</span> <span class="n">UserProtocol</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]:</span>
-</span><span data-line="245">        <span class="k">return</span> <span class="n">user</span><span class="o">.</span><span class="n">email</span><span class="p">,</span> <span class="n">user</span><span class="o">.</span><span class="n">name</span> <span class="ow">or</span> <span class="s2">"there"</span>
-</span><span data-line="246">
-</span><span data-line="247">    <span class="k">def</span><span class="w"> </span><span class="nf">_render_template</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">template_name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">context</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span> <span class="o">|</span> <span class="nb">int</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-</span><span data-line="248">        <span class="n">html_content</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_load_template</span><span class="p">(</span><span class="n">template_name</span><span class="p">)</span>
-</span><span data-line="249">        <span class="k">for</span> <span class="n">placeholder</span><span class="p">,</span> <span class="n">value</span> <span class="ow">in</span> <span class="p">{</span><span class="s2">"APP_NAME"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">app_name</span><span class="p">,</span> <span class="o">**</span><span class="n">context</span><span class="p">}</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
-</span><span data-line="250">            <span class="n">text</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_validate_http_url</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">value</span><span class="p">))</span> <span class="k">if</span> <span class="n">placeholder</span> <span class="ow">in</span> <span class="n">_URL_KEYS</span> <span class="k">else</span> <span class="nb">str</span><span class="p">(</span><span class="n">value</span><span class="p">)</span>
-</span><span data-line="251">            <span class="n">html_content</span> <span class="o">=</span> <span class="n">html_content</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="se">{{{{</span><span class="si">{</span><span class="n">placeholder</span><span class="si">}</span><span class="se">}}}}</span><span class="s2">"</span><span class="p">,</span> <span class="n">html_lib</span><span class="o">.</span><span class="n">escape</span><span class="p">(</span><span class="n">text</span><span class="p">,</span> <span class="n">quote</span><span class="o">=</span><span class="kc">True</span><span class="p">))</span>
-</span><span data-line="252">        <span class="k">return</span> <span class="n">html_content</span>
-</span><span data-line="253">
-</span><span data-line="254">    <span class="k">def</span><span class="w"> </span><span class="nf">_load_template</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">template_name</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-</span><span data-line="255">        <span class="k">if</span> <span class="n">template_name</span> <span class="ow">not</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_template_cache</span><span class="p">:</span>
-</span><span data-line="256">            <span class="n">template_path</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_template_dir</span> <span class="o">/</span> <span class="n">template_name</span>
-</span><span data-line="257">            <span class="bp">self</span><span class="o">.</span><span class="n">_template_cache</span><span class="p">[</span><span class="n">template_name</span><span class="p">]</span> <span class="o">=</span> <span class="n">template_path</span><span class="o">.</span><span class="n">read_text</span><span class="p">(</span><span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">)</span>
-</span><span data-line="258">        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_template_cache</span><span class="p">[</span><span class="n">template_name</span><span class="p">]</span>
-</span><span data-line="259">
-</span><span data-line="260">    <span class="nd">@staticmethod</span>
-</span><span data-line="261">    <span class="k">def</span><span class="w"> </span><span class="nf">_validate_http_url</span><span class="p">(</span><span class="n">url</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-</span><span data-line="262">        <span class="n">stripped</span> <span class="o">=</span> <span class="n">url</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
-</span><span data-line="263">        <span class="n">parsed</span> <span class="o">=</span> <span class="n">urlsplit</span><span class="p">(</span><span class="n">stripped</span><span class="p">)</span>
-</span><span data-line="264">        <span class="k">if</span> <span class="n">parsed</span><span class="o">.</span><span class="n">scheme</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">_ALLOWED_URL_SCHEMES</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">parsed</span><span class="o">.</span><span class="n">netloc</span><span class="p">:</span>
-</span><span data-line="265">            <span class="n">msg</span> <span class="o">=</span> <span class="s2">"Template URL must use http or https scheme with a valid host"</span>
-</span><span data-line="266">            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="n">msg</span><span class="p">)</span>
-</span><span data-line="267">        <span class="k">return</span> <span class="n">stripped</span></div>
+</span><span data-line="205">
+<div class="viewcode-block" id="AppEmailService.build_welcome_message">
+<a class="viewcode-back" href="../../../../api/lib/email.html#app.lib.email.AppEmailService.build_welcome_message">[docs]</a>
+</span><span data-line="206">    <span class="nd">@staticmethod</span>
+</span><span data-line="207">    <span class="k">def</span><span class="w"> </span><span class="nf">build_welcome_message</span><span class="p">(</span>
+</span><span data-line="208">        <span class="o">*</span><span class="p">,</span>
+</span><span data-line="209">        <span class="n">email</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+</span><span data-line="210">        <span class="n">user_name</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="211">        <span class="n">settings</span><span class="p">:</span> <span class="n">Settings</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="212">    <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">EmailMultiAlternatives</span><span class="p">:</span>
+</span><span data-line="213"><span class="w">        </span><span class="sd">"""Render a serialized welcome ``EmailMultiAlternatives`` ready for queue delivery.</span>
+</span><span data-line="214">
+</span><span data-line="215"><span class="sd">        Returns:</span>
+</span><span data-line="216"><span class="sd">            Rendered multipart welcome email message.</span>
+</span><span data-line="217"><span class="sd">        """</span>
+</span><span data-line="218">        <span class="n">resolved</span> <span class="o">=</span> <span class="n">settings</span> <span class="ow">or</span> <span class="n">get_settings</span><span class="p">()</span>
+</span><span data-line="219">        <span class="k">return</span> <span class="n">build_template_renderer</span><span class="p">(</span><span class="n">resolved</span><span class="p">)</span><span class="o">.</span><span class="n">render_message</span><span class="p">(</span>
+</span><span data-line="220">            <span class="s2">"welcome.html"</span><span class="p">,</span>
+</span><span data-line="221">            <span class="n">to</span><span class="o">=</span><span class="n">email</span><span class="p">,</span>
+</span><span data-line="222">            <span class="n">subject</span><span class="o">=</span><span class="sa">f</span><span class="s2">"Welcome to </span><span class="si">{</span><span class="n">resolved</span><span class="o">.</span><span class="n">app</span><span class="o">.</span><span class="n">NAME</span><span class="si">}</span><span class="s2">!"</span><span class="p">,</span>
+</span><span data-line="223">            <span class="n">context</span><span class="o">=</span><span class="p">{</span><span class="s2">"USER_NAME"</span><span class="p">:</span> <span class="n">user_name</span> <span class="ow">or</span> <span class="s2">"there"</span><span class="p">},</span>
+</span><span data-line="224">        <span class="p">)</span></div>
+
+</span><span data-line="225">
+<div class="viewcode-block" id="AppEmailService.build_team_invitation_message">
+<a class="viewcode-back" href="../../../../api/lib/email.html#app.lib.email.AppEmailService.build_team_invitation_message">[docs]</a>
+</span><span data-line="226">    <span class="nd">@staticmethod</span>
+</span><span data-line="227">    <span class="k">def</span><span class="w"> </span><span class="nf">build_team_invitation_message</span><span class="p">(</span>
+</span><span data-line="228">        <span class="o">*</span><span class="p">,</span>
+</span><span data-line="229">        <span class="n">invitee_email</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+</span><span data-line="230">        <span class="n">inviter_name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+</span><span data-line="231">        <span class="n">team_name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+</span><span data-line="232">        <span class="n">invitation_url</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+</span><span data-line="233">        <span class="n">settings</span><span class="p">:</span> <span class="n">Settings</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="234">    <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">EmailMultiAlternatives</span><span class="p">:</span>
+</span><span data-line="235"><span class="w">        </span><span class="sd">"""Render a serialized team invitation ``EmailMultiAlternatives`` ready for queue delivery.</span>
+</span><span data-line="236">
+</span><span data-line="237"><span class="sd">        Returns:</span>
+</span><span data-line="238"><span class="sd">            Rendered multipart team invitation email message.</span>
+</span><span data-line="239"><span class="sd">        """</span>
+</span><span data-line="240">        <span class="n">resolved</span> <span class="o">=</span> <span class="n">settings</span> <span class="ow">or</span> <span class="n">get_settings</span><span class="p">()</span>
+</span><span data-line="241">        <span class="k">return</span> <span class="n">build_template_renderer</span><span class="p">(</span><span class="n">resolved</span><span class="p">)</span><span class="o">.</span><span class="n">render_message</span><span class="p">(</span>
+</span><span data-line="242">            <span class="s2">"team-invitation.html"</span><span class="p">,</span>
+</span><span data-line="243">            <span class="n">to</span><span class="o">=</span><span class="n">invitee_email</span><span class="p">,</span>
+</span><span data-line="244">            <span class="n">subject</span><span class="o">=</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">inviter_name</span><span class="si">}</span><span class="s2"> invited you to join </span><span class="si">{</span><span class="n">team_name</span><span class="si">}</span><span class="s2"> on </span><span class="si">{</span><span class="n">resolved</span><span class="o">.</span><span class="n">app</span><span class="o">.</span><span class="n">NAME</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
+</span><span data-line="245">            <span class="n">context</span><span class="o">=</span><span class="p">{</span>
+</span><span data-line="246">                <span class="s2">"INVITER_NAME"</span><span class="p">:</span> <span class="n">inviter_name</span><span class="p">,</span>
+</span><span data-line="247">                <span class="s2">"TEAM_NAME"</span><span class="p">:</span> <span class="n">team_name</span><span class="p">,</span>
+</span><span data-line="248">                <span class="s2">"INVITATION_URL"</span><span class="p">:</span> <span class="n">invitation_url</span><span class="p">,</span>
+</span><span data-line="249">            <span class="p">},</span>
+</span><span data-line="250">        <span class="p">)</span></div>
+
+</span><span data-line="251">
+</span><span data-line="252">    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">_deliver</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">message</span><span class="p">:</span> <span class="n">EmailMultiAlternatives</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">template_name</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+</span><span data-line="253">        <span class="n">delivery</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"recipient_count"</span><span class="p">:</span> <span class="nb">len</span><span class="p">(</span><span class="n">message</span><span class="o">.</span><span class="n">to</span><span class="p">),</span> <span class="s2">"template"</span><span class="p">:</span> <span class="n">template_name</span><span class="p">}</span>
+</span><span data-line="254">        <span class="k">try</span><span class="p">:</span>
+</span><span data-line="255">            <span class="n">sent_count</span> <span class="o">=</span> <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">_mailer</span><span class="o">.</span><span class="n">send_message</span><span class="p">(</span><span class="n">message</span><span class="p">)</span>
+</span><span data-line="256">        <span class="k">except</span> <span class="n">EmailRateLimitError</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
+</span><span data-line="257">            <span class="k">await</span> <span class="n">logger</span><span class="o">.</span><span class="n">awarning</span><span class="p">(</span><span class="s2">"Email delivery rate limited"</span><span class="p">,</span> <span class="o">**</span><span class="n">delivery</span><span class="p">,</span> <span class="n">error_type</span><span class="o">=</span><span class="nb">type</span><span class="p">(</span><span class="n">exc</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="p">)</span>
+</span><span data-line="258">            <span class="k">raise</span>
+</span><span data-line="259">        <span class="k">except</span> <span class="n">EmailAuthenticationError</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
+</span><span data-line="260">            <span class="k">await</span> <span class="n">logger</span><span class="o">.</span><span class="n">aerror</span><span class="p">(</span><span class="s2">"Email backend authentication failed"</span><span class="p">,</span> <span class="o">**</span><span class="n">delivery</span><span class="p">,</span> <span class="n">error_type</span><span class="o">=</span><span class="nb">type</span><span class="p">(</span><span class="n">exc</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="p">)</span>
+</span><span data-line="261">            <span class="k">raise</span>
+</span><span data-line="262">        <span class="k">except</span> <span class="n">EmailConnectionError</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
+</span><span data-line="263">            <span class="k">await</span> <span class="n">logger</span><span class="o">.</span><span class="n">awarning</span><span class="p">(</span><span class="s2">"Email backend connection failed"</span><span class="p">,</span> <span class="o">**</span><span class="n">delivery</span><span class="p">,</span> <span class="n">error_type</span><span class="o">=</span><span class="nb">type</span><span class="p">(</span><span class="n">exc</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="p">)</span>
+</span><span data-line="264">            <span class="k">raise</span>
+</span><span data-line="265">        <span class="k">except</span> <span class="n">EmailDeliveryError</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
+</span><span data-line="266">            <span class="k">await</span> <span class="n">logger</span><span class="o">.</span><span class="n">aerror</span><span class="p">(</span><span class="s2">"Email delivery failed"</span><span class="p">,</span> <span class="o">**</span><span class="n">delivery</span><span class="p">,</span> <span class="n">error_type</span><span class="o">=</span><span class="nb">type</span><span class="p">(</span><span class="n">exc</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="p">)</span>
+</span><span data-line="267">            <span class="k">raise</span>
+</span><span data-line="268">        <span class="k">return</span> <span class="n">sent_count</span> <span class="o">&gt;</span> <span class="mi">0</span>
+</span><span data-line="269">
+</span><span data-line="270">    <span class="nd">@staticmethod</span>
+</span><span data-line="271">    <span class="k">def</span><span class="w"> </span><span class="nf">_resolve_user_details</span><span class="p">(</span><span class="n">user</span><span class="p">:</span> <span class="n">UserProtocol</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]:</span>
+</span><span data-line="272">        <span class="k">return</span> <span class="n">user</span><span class="o">.</span><span class="n">email</span><span class="p">,</span> <span class="n">user</span><span class="o">.</span><span class="n">name</span> <span class="ow">or</span> <span class="s2">"there"</span></div>
 
 </span></pre></div>
         </article><button class="back-to-top" type="button">

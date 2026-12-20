@@ -135,11 +135,11 @@ data-aria-dark="Switch to auto color mode">
 <li><a class="reference internal" href="#app.domain.system.controllers.SystemController"><code class="docutils literal notranslate"><span class="pre">SystemController</span></code></a><ul>
 <li><a class="reference internal" href="#app.domain.system.controllers.SystemController.path"><code class="docutils literal notranslate"><span class="pre">SystemController.path</span></code></a></li>
 <li><a class="reference internal" href="#app.domain.system.controllers.SystemController.tags"><code class="docutils literal notranslate"><span class="pre">SystemController.tags</span></code></a></li>
-<li><a class="reference internal" href="#app.domain.system.controllers.SystemController.dependencies"><code class="docutils literal notranslate"><span class="pre">SystemController.dependencies</span></code></a></li>
 <li><a class="reference internal" href="#app.domain.system.controllers.SystemController.after_request"><code class="docutils literal notranslate"><span class="pre">SystemController.after_request</span></code></a></li>
 <li><a class="reference internal" href="#app.domain.system.controllers.SystemController.after_response"><code class="docutils literal notranslate"><span class="pre">SystemController.after_response</span></code></a></li>
 <li><a class="reference internal" href="#app.domain.system.controllers.SystemController.before_request"><code class="docutils literal notranslate"><span class="pre">SystemController.before_request</span></code></a></li>
 <li><a class="reference internal" href="#app.domain.system.controllers.SystemController.cache_control"><code class="docutils literal notranslate"><span class="pre">SystemController.cache_control</span></code></a></li>
+<li><a class="reference internal" href="#app.domain.system.controllers.SystemController.dependencies"><code class="docutils literal notranslate"><span class="pre">SystemController.dependencies</span></code></a></li>
 <li><a class="reference internal" href="#app.domain.system.controllers.SystemController.dto"><code class="docutils literal notranslate"><span class="pre">SystemController.dto</span></code></a></li>
 <li><a class="reference internal" href="#app.domain.system.controllers.SystemController.etag"><code class="docutils literal notranslate"><span class="pre">SystemController.etag</span></code></a></li>
 <li><a class="reference internal" href="#app.domain.system.controllers.SystemController.exception_handlers"><code class="docutils literal notranslate"><span class="pre">SystemController.exception_handlers</span></code></a></li>
@@ -266,12 +266,6 @@ data-aria-dark="Switch to auto color mode">
 </dd></dl>
 
 <dl class="py attribute">
-<dt class="sig sig-object py" id="app.domain.system.controllers.SystemController.dependencies">
-<span class="sig-name descname"><span class="pre">dependencies</span></span><a class="headerlink" href="#app.domain.system.controllers.SystemController.dependencies" title="Link to this definition">#</a></dt>
-<dd><p>A string keyed dictionary of dependency <code class="xref py py-class docutils literal notranslate"><span class="pre">Provider</span></code> instances.</p>
-</dd></dl>
-
-<dl class="py attribute">
 <dt class="sig sig-object py" id="app.domain.system.controllers.SystemController.after_request">
 <span class="sig-name descname"><span class="pre">after_request</span></span><a class="headerlink" href="#app.domain.system.controllers.SystemController.after_request" title="Link to this definition">#</a></dt>
 <dd><p>A sync or async function executed before a <code class="xref py py-class docutils literal notranslate"><span class="pre">Request</span></code> is passed to any route handler.</p>
@@ -299,6 +293,12 @@ response, bypassing the route handler.</p>
 <dd><p>A <code class="xref py py-class docutils literal notranslate"><span class="pre">CacheControlHeader</span></code> header to add to route handlers of this
 controller.</p>
 <p>Can be overridden by route handlers.</p>
+</dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="app.domain.system.controllers.SystemController.dependencies">
+<span class="sig-name descname"><span class="pre">dependencies</span></span><a class="headerlink" href="#app.domain.system.controllers.SystemController.dependencies" title="Link to this definition">#</a></dt>
+<dd><p>A string keyed dictionary of dependency <code class="xref py py-class docutils literal notranslate"><span class="pre">Provider</span></code> instances.</p>
 </dd></dl>
 
 <dl class="py attribute">

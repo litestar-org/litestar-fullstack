@@ -133,7 +133,7 @@ data-aria-dark="Switch to auto color mode">
     </button>
     <div class="sy-scrollbar sy-rside-inner px-6 xl:top-16 xl:sticky xl:pl-0 pt-6 pb-4"><div class="localtoc"><h3>On this page</h3><ul>
 <li><a class="reference internal" href="#postgresql-background-queues">PostgreSQL Background Queues</a></li>
-<li><a class="reference internal" href="#realtime-queue-events-asyncapi">Realtime Queue Events (AsyncAPI)</a></li>
+<li><a class="reference internal" href="#realtime-queue-events-asyncapi-3-1-0">Realtime Queue Events (AsyncAPI 3.1.0)</a></li>
 <li><a class="reference internal" href="#model-context-protocol-mcp">Model Context Protocol (MCP)</a></li>
 </ul>
 </div><div id="ethical-ad-placement" data-ea-publisher="readthedocs"></div></div>
@@ -177,6 +177,10 @@ data-aria-dark="Switch to auto color mode">
 <code class="docutils literal notranslate"><span class="pre">worker_wakeups=True</span></code> for <code class="docutils literal notranslate"><span class="pre">LISTEN</span></code>/<code class="docutils literal notranslate"><span class="pre">NOTIFY</span></code>). Tasks are discovered automatically via
 <code class="docutils literal notranslate"><span class="pre">AutowirePlugin(integrations=[&quot;queues&quot;])</span></code> across four queues: <code class="docutils literal notranslate"><span class="pre">default</span></code>, <code class="docutils literal notranslate"><span class="pre">emails</span></code>,
 <code class="docutils literal notranslate"><span class="pre">reports</span></code>, and <code class="docutils literal notranslate"><span class="pre">maintenance</span></code>.</p>
+<p>Worker and delivery defaults include <code class="docutils literal notranslate"><span class="pre">cancel_on_claim_loss=True</span></code>, <code class="docutils literal notranslate"><span class="pre">resident_only=True</span></code> for
+in-process workers, and <code class="docutils literal notranslate"><span class="pre">non_retryable(...)</span></code> wrappers for permanent authentication or configuration
+failures. Email delivery uses <code class="docutils literal notranslate"><span class="pre">create_send_email_task</span></code> on the <code class="docutils literal notranslate"><span class="pre">emails</span></code> queue with
+<code class="docutils literal notranslate"><span class="pre">unique_by=&quot;arguments&quot;</span></code>.</p>
 <ul>
 <li><p>Run a dedicated worker: <code class="docutils literal notranslate"><span class="pre">uv</span> <span class="pre">run</span> <span class="pre">app</span> <span class="pre">queues</span> <span class="pre">run</span></code></p></li>
 <li><p>Inspect worker status: <code class="docutils literal notranslate"><span class="pre">uv</span> <span class="pre">run</span> <span class="pre">app</span> <span class="pre">queues</span> <span class="pre">status</span></code></p></li>
@@ -187,22 +191,31 @@ data-aria-dark="Switch to auto color mode">
 </li>
 </ul>
 </section>
-<section id="realtime-queue-events-asyncapi">
-<h2>Realtime Queue Events (AsyncAPI)<a class="headerlink" href="#realtime-queue-events-asyncapi" title="Link to this heading">#</a></h2>
-<p><code class="docutils literal notranslate"><span class="pre">QueueEventsConfig</span></code> publishes task lifecycle and progress events on <code class="docutils literal notranslate"><span class="pre">/api/queues/events</span></code> over
-SSE and WebSocket, gated by authentication and per-task/superuser channel authorization.
-<code class="docutils literal notranslate"><span class="pre">AsyncAPIPlugin</span></code> exposes the AsyncAPI document at <code class="docutils literal notranslate"><span class="pre">/asyncapi/asyncapi.json</span></code>, and
-<code class="docutils literal notranslate"><span class="pre">litestar-vite</span></code> generates typed frontend channel helpers under <code class="docutils literal notranslate"><span class="pre">src/js/web/src/lib/generated</span></code>.</p>
+<section id="realtime-queue-events-asyncapi-3-1-0">
+<h2>Realtime Queue Events (AsyncAPI 3.1.0)<a class="headerlink" href="#realtime-queue-events-asyncapi-3-1-0" title="Link to this heading">#</a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">ChannelsPlugin</span></code> is registered immediately before <code class="docutils literal notranslate"><span class="pre">QueuePlugin</span></code> so <code class="docutils literal notranslate"><span class="pre">QueueEventsConfig</span></code> shares
+the application’s channels backend. <code class="docutils literal notranslate"><span class="pre">EventStreamConfig(include_in_schema=True)</span></code> exposes task,
+queue, worker, global, and custom streams under <code class="docutils literal notranslate"><span class="pre">/api/queues/events</span></code> over WebSocket and SSE, gated
+by authentication and per-task/superuser channel authorization.</p>
+<p><code class="docutils literal notranslate"><span class="pre">AsyncAPIPlugin</span></code> exposes the AsyncAPI 3.1.0 document at <code class="docutils literal notranslate"><span class="pre">/asyncapi/asyncapi.json</span></code> with the
+Scalar documentation renderer (<code class="docutils literal notranslate"><span class="pre">DocsConfig(renderer=&quot;scalar&quot;)</span></code>). <code class="docutils literal notranslate"><span class="pre">litestar-vite</span></code> generates typed
+<code class="docutils literal notranslate"><span class="pre">QueueEvent</span></code> channel definitions under <code class="docutils literal notranslate"><span class="pre">src/js/web/src/lib/generated/channels.ts</span></code> consumed by
+<code class="docutils literal notranslate"><span class="pre">createQueueEventStream</span></code> in both <code class="docutils literal notranslate"><span class="pre">/tasks</span></code> (task-scoped) and <code class="docutils literal notranslate"><span class="pre">/admin/queues</span></code> (global).</p>
 </section>
 <section id="model-context-protocol-mcp">
 <h2>Model Context Protocol (MCP)<a class="headerlink" href="#model-context-protocol-mcp" title="Link to this heading">#</a></h2>
-<p><code class="docutils literal notranslate"><span class="pre">LitestarMCP</span></code> mounts a JSON-RPC server at <code class="docutils literal notranslate"><span class="pre">/mcp</span></code> protected by <code class="docutils literal notranslate"><span class="pre">required(&quot;api-key&quot;)</span></code> with
-redacted audit hooks writing to <code class="docutils literal notranslate"><span class="pre">audit_log</span></code>. Only curated user-scoped resources
+<p><code class="docutils literal notranslate"><span class="pre">LitestarMCP</span></code> (installed with <code class="docutils literal notranslate"><span class="pre">litestar-mcp[queues]</span></code>) mounts a Streamable HTTP JSON-RPC server
+at <code class="docutils literal notranslate"><span class="pre">/mcp</span></code> protected by <code class="docutils literal notranslate"><span class="pre">required(&quot;api-key&quot;)</span></code> with DNS-rebinding <code class="docutils literal notranslate"><span class="pre">MCP_ALLOWED_HOSTS</span></code> protection
+and redacted audit hooks writing to <code class="docutils literal notranslate"><span class="pre">audit_log</span></code>. Only curated user-scoped resources
 (<code class="docutils literal notranslate"><span class="pre">system_health</span></code>, <code class="docutils literal notranslate"><span class="pre">user_profile</span></code>, <code class="docutils literal notranslate"><span class="pre">teams_list</span></code>, <code class="docutils literal notranslate"><span class="pre">tags_catalog</span></code>, <code class="docutils literal notranslate"><span class="pre">app://teams/{team_id}</span></code>)
-and safe tools (<code class="docutils literal notranslate"><span class="pre">create_tag</span></code>, <code class="docutils literal notranslate"><span class="pre">list_my_tasks</span></code>, <code class="docutils literal notranslate"><span class="pre">enqueue_team_report</span></code>) are exposed; admin and
-destructive routes are excluded.</p>
-<p>Validate tool description bounds in CI or locally:</p>
+and annotated safe tools (<code class="docutils literal notranslate"><span class="pre">create_tag</span></code>, <code class="docutils literal notranslate"><span class="pre">list_my_tasks</span></code>, <code class="docutils literal notranslate"><span class="pre">enqueue_team_report</span></code>) are exposed;
+admin and destructive routes are excluded.</p>
+<p>Users can issue scoped <code class="docutils literal notranslate"><span class="pre">mcp</span></code> API keys and copy ready-to-use client JSON and <code class="docutils literal notranslate"><span class="pre">curl</span></code> snippets
+directly from <code class="docutils literal notranslate"><span class="pre">/settings/api-keys</span></code>, and monitor queued reports live at <code class="docutils literal notranslate"><span class="pre">/tasks</span></code>.</p>
+<p>Validate tool description bounds and readiness in CI or locally:</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span data-line="1">uv<span class="w"> </span>run<span class="w"> </span>app<span class="w"> </span>mcp<span class="w"> </span>export-tool-spec<span class="w"> </span>--strict-bounds
+</span><span data-line="2">uv<span class="w"> </span>run<span class="w"> </span>app<span class="w"> </span>mcp<span class="w"> </span>validate<span class="w"> </span>--require-annotations
+</span><span data-line="3">uv<span class="w"> </span>run<span class="w"> </span>app<span class="w"> </span>mcp<span class="w"> </span>validate<span class="w"> </span>--strict
 </span></pre></div>
 </div>
 </section>
