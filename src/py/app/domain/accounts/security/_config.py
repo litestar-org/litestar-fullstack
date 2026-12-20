@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING, Any, cast
 from urllib.parse import urlparse
 
@@ -25,14 +25,18 @@ from litestar_security.accounts import (
     LocalAuthSecrets,
     NotificationCommand,
     PurposeTokenCodec,
+    RateLimiter,
+    RateLimitPolicy,
     RecoveryCodePepper,
     RegistrationMode,
     RegistrationPolicy,
     SessionBindingConfig,
     StepUpService,
+    StoreRateLimiter,
     forwarded_client_key,
     trusted_client_key,
 )
+from litestar_security.accounts._rate_limits import DEFAULT_RATE_LIMIT_POLICIES
 from litestar_security.providers.api_key import APIKeyConfig
 from litestar_security.providers.oauth import (
     GitHubOAuthProvider,
@@ -51,23 +55,20 @@ from litestar_security.providers.oauth import (
 )
 
 from app.db import models as m
-from app.domain.accounts.security._account import AccountStore
-from app.domain.accounts.security._api_key import APIKeyIdentityResolver, APIKeyStore
-from app.domain.accounts.security._audit import AuditLogEventSink
+from app.domain.accounts.security._account import AccountStore, AuditLogEventSink
 from app.domain.accounts.security._authorization import RoleResolver
-from app.domain.accounts.security._mfa import (
+from app.domain.accounts.security._stores import (
+    APIKeyIdentityResolver,
+    APIKeyStore,
     MFAChallengeStore,
     MFAFactorStore,
-    StepUpGrantStore,
-    build_secret_protector,
-)
-from app.domain.accounts.security._oauth import (
     OAuthAccountStore,
     OAuthTransactionStore,
+    PasskeyStore,
+    StepUpGrantStore,
     build_oauth_protector,
+    build_secret_protector,
 )
-from app.domain.accounts.security._passkey import PasskeyStore
-from app.domain.accounts.security._rate_limit import build_rate_limiter
 from app.domain.accounts.services import PASSWORD_POLICY
 from app.lib.secrets import (
     API_KEY_PEPPER_INFO,
@@ -80,7 +81,7 @@ from app.lib.secrets import (
 )
 
 if TYPE_CHECKING:
-    from collections.abc import Awaitable, Callable, Sequence
+    from collections.abc import Awaitable, Callable, Mapping, Sequence
 
     from advanced_alchemy.extensions.litestar import SQLAlchemyAsyncConfig
     from litestar import Request
@@ -112,10 +113,30 @@ _KNOWN_NOTIFICATION_TEMPLATES = frozenset(
 __all__ = (
     "build_csrf_config",
     "build_notification_handler",
+    "build_rate_limiter",
     "build_security_config",
     "build_session_middleware",
     "build_session_store",
 )
+
+
+def build_rate_limiter(
+    alchemy_config: SQLAlchemyAsyncConfig,
+    *,
+    policies: Mapping[str, RateLimitPolicy] | None = None,
+    clock: Callable[[], datetime] | None = None,
+) -> RateLimiter:
+    """Construct a database-backed ``StoreRateLimiter`` over Advanced Alchemy's ``SQLAlchemyStore``.
+
+    Returns:
+        Configured ``RateLimiter`` backed by the ``app_store`` table.
+    """
+    store = SQLAlchemyStore(config=alchemy_config, model=m.AppStore, namespace="rate_limit")
+    return StoreRateLimiter(
+        policies=policies if policies is not None else DEFAULT_RATE_LIMIT_POLICIES,
+        store=store,
+        clock=clock if clock is not None else (lambda: datetime.now(UTC)),
+    )
 
 
 def build_session_store(alchemy_config: SQLAlchemyAsyncConfig) -> SQLAlchemyStore[SQLAlchemyAsyncConfig]:

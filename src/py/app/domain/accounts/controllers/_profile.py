@@ -3,7 +3,7 @@
 from typing import Annotated, Any, ClassVar, cast
 
 from litestar import Request, Response, delete, get, patch, post
-from litestar.di import NamedDependency, Provide
+from litestar.di import Provide
 from litestar.enums import RequestEncodingType
 from litestar.exceptions import NotFoundException, ServiceUnavailableException
 from litestar.params import Body
@@ -11,7 +11,6 @@ from litestar_security import (
     AuthenticationPolicy,
     CurrentUser,
     SecureController,
-    SecurityContext,
     SecurityPlugin,
     any_of,
     required,
@@ -52,10 +51,8 @@ class ProfileController(SecureController):
         self,
         users_service: UserService,
         current_user: CurrentUser[m.User],
-        security_context: NamedDependency[SecurityContext],
     ) -> User:
         """Return the authenticated user's profile."""
-        _ = security_context
         user = await users_service.get(current_user.id)
         return users_service.to_schema(user, schema_type=User)
 

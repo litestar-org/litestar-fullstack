@@ -18,7 +18,6 @@ from litestar_security.providers.oauth import (
 )
 
 from app.domain.accounts.security import OAuthAccountStore, build_oauth_protector
-from app.domain.accounts.services import OAuthAccountService
 from app.lib.settings import Settings, get_settings
 
 if TYPE_CHECKING:
@@ -65,10 +64,7 @@ async def run_refresh_oauth_tokens(
     refresh_service = SecurityOAuthAccountService(store=store)
     now = datetime.now(UTC)
     try:
-        async with OAuthAccountService.new(config=alchemy_config) as oauth_accounts:
-            expiring_accounts = await oauth_accounts.list_expiring(
-                before=now + timedelta(minutes=REFRESH_WINDOW_MINUTES)
-            )
+        expiring_accounts = await store.list_expiring(before=now + timedelta(minutes=REFRESH_WINDOW_MINUTES))
         for position, oauth_account in enumerate(expiring_accounts, start=1):
             counts["processed"] += 1
             if context is not None:

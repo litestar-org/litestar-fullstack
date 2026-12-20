@@ -15,6 +15,7 @@ from litestar.exceptions import ClientException
 from rich import get_console
 
 from app.config import alchemy
+from app.db import models as m
 from app.domain.accounts.schemas import UserCreate
 from app.domain.accounts.services import AccountServices
 from app.lib.settings import get_settings
@@ -165,9 +166,7 @@ async def _create_default_roles_async(alchemy_config: SQLAlchemyAsyncConfig | No
         for user in active_users:
             if any(user_role.role_id == default_access_role.id for user_role in user.roles):
                 continue
-            await accounts.user_roles.create(
-                data={"user_id": user.id, "role_id": default_access_role.id, "assigned_at": now}
-            )
+            accounts.session.add(m.UserRole(user_id=user.id, role_id=default_access_role.id, assigned_at=now))
             assigned += 1
         await accounts.session.commit()
     return assigned

@@ -209,7 +209,7 @@ async def test_account_services_group_atomic_transaction_and_rollback(tmp_path: 
     async with AccountServices.new(config=db_cfg) as accounts:
         user = await accounts.users.create({"email": "group@example.com", "password": "StrongPassword!123"})
         role = await accounts.roles.create({"name": "Operator"})
-        await accounts.user_roles.create({"user_id": user.id, "role_id": role.id, "assigned_at": datetime.now(UTC)})
+        accounts.session.add(m.UserRole(user_id=user.id, role_id=role.id, assigned_at=datetime.now(UTC)))
         await accounts.audit_logs.log_action(action="role.assigned", actor_id=user.id, target_id=str(role.id))
         await accounts.session.commit()
 

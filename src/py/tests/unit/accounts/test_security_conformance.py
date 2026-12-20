@@ -189,7 +189,12 @@ def test_security_routes_posture_and_cli_inspection(tmp_path: Path) -> None:
     cli = litestar_group
     security_plugin.on_cli_init(cli)
     runner = CliRunner()
-    result = runner.invoke(cli, ["security", "routes"], obj=LitestarEnv(app_path="test:app", app=app, cwd=tmp_path))
+    result = runner.invoke(
+        cli,
+        ["security", "routes"],
+        obj=LitestarEnv(app_path="test:app", app=app, cwd=tmp_path),
+        env={"COLUMNS": "200"},
+    )
     assert result.exit_code == 0, result.output
     assert "/api/me" in result.output
     assert "/api/me/api-keys" in result.output

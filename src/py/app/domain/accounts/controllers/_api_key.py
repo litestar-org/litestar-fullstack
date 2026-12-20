@@ -13,7 +13,6 @@ from litestar_security.providers.api_key import APIKeyService, IssuedAPIKey
 from app.db import models as m
 from app.domain.accounts.schemas import APIKeyCreate, APIKeyIssued, APIKeyItem, PasswordConfirmation
 from app.domain.accounts.security import APIKeyStore, build_api_key_service, confirm_authentication
-from app.domain.accounts.services import APIKeyRecordService
 
 _SECRET_PREFIX_LENGTH = 12
 _ROTATION_OVERLAP = timedelta(hours=24)
@@ -38,7 +37,7 @@ class ApiKeyController(SecureController):
             List of API key metadata items owned by the authenticated user.
         """
         store, _ = self._api_key_components(request)
-        return [APIKeyRecordService.to_item(api_key) for api_key in await store.list_for_user(current_user.id)]
+        return [APIKeyStore.to_item(api_key) for api_key in await store.list_for_user(current_user.id)]
 
     @post(operation_id="CreateApiKey", path="")
     async def create_api_key(

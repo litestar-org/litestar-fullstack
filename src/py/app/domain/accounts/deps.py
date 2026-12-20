@@ -17,7 +17,6 @@ from app.db import models as m
 from app.domain.accounts.services import (
     AccountServices,
     RoleService,
-    UserRoleService,
     UserService,
 )
 
@@ -83,18 +82,6 @@ provide_roles_service = create_service_provider(
     },
 )
 
-provide_user_roles_service = create_service_provider(
-    UserRoleService,
-    load=[
-        selectinload(m.UserRole.user),
-        selectinload(m.UserRole.role),
-    ],
-    error_messages={
-        "duplicate_key": "User already has this role.",
-        "integrity": "User role operation failed.",
-    },
-)
-
 provide_account_services = create_service_provider(
     AccountServices,
     uniquify=True,
@@ -107,6 +94,5 @@ __all__ = (
     "create_filter_dependencies",
     "provide_account_services",
     "provide_roles_service",
-    "provide_user_roles_service",
     "provide_users_service",
 )
