@@ -491,17 +491,17 @@ async def test_mfa_enrollment_enforces_login_challenge_and_expired_key_rotation_
 
         enroll = await client.post(
             "/api/access/mfa/totp/enroll",
-            json={"label": "mfa-alice@example.com", "step_up_grant": step_up_grant},
+            json={"label": "mfa-alice@example.com", "stepUpGrant": step_up_grant},
             headers={"X-XSRF-TOKEN": csrf},
         )
         assert enroll.status_code in {200, 201}, enroll.text
         enroll_data = enroll.json()
-        uri = enroll_data["provisioning_uri"]
+        uri = enroll_data["provisioningUri"]
         totp = pyotp.parse_uri(uri)
         assert isinstance(totp, pyotp.TOTP)
         confirm = await client.post(
             "/api/access/mfa/totp/verify",
-            json={"enrollment_id": enroll_data["enrollment_id"], "code": totp.now()},
+            json={"enrollmentId": enroll_data["enrollmentId"], "code": totp.now()},
             headers={"X-XSRF-TOKEN": csrf},
         )
         assert confirm.status_code in {200, 201}, confirm.text

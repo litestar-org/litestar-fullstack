@@ -61,8 +61,12 @@ def test_security_config_cookie_flags_and_exclusions(tmp_path: Path) -> None:
         security=SecuritySettings(COOKIE_SECURE=False),
     )
     dev_cfg = build_security_config(dev_settings, db_cfg)
+    assert dev_cfg.wire_rename == "camel"
+    assert dev_cfg.csrf_exempt_header_credentials is True
     assert dev_cfg.exclude == ("^/static",)
     assert dev_cfg.headers is not None
+    assert dev_cfg.websocket is not None
+    assert dev_cfg.websocket.current_security_epoch is not None
     assert dev_cfg.local_auth is not None
     assert dev_cfg.local_auth.binding is not None
     assert dev_cfg.local_auth.binding.cookie_name == "app-binding"
@@ -72,6 +76,7 @@ def test_security_config_cookie_flags_and_exclusions(tmp_path: Path) -> None:
     assert dev_cfg.mfa.require_at_login == "enrolled"
     assert dev_cfg.mfa.route_prefix == "/api/access"
     assert dev_cfg.passkeys is not None
+    assert dev_cfg.passkeys.discoverable_authentication is True
     assert dev_cfg.passkeys.route_prefix == "/api/access"
     assert dev_cfg.oauth is None
     assert dev_cfg.api_key is not None
@@ -98,6 +103,8 @@ def test_security_config_cookie_flags_and_exclusions(tmp_path: Path) -> None:
     assert prod_cfg.local_auth.binding.allow_insecure is False
     assert prod_cfg.oauth is not None
     assert prod_cfg.oauth.route_prefix == "/api/auth"
+    assert prod_cfg.oauth.callback_redirect is True
+    assert prod_cfg.oauth.failure_redirect == "/auth/github/callback"
     oauth_service = prod_cfg.oauth.oauth_service
     assert isinstance(oauth_service, OAuthLifecycleService)
     assert set(oauth_service.provider_names) == {"github"}

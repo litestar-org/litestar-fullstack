@@ -25,6 +25,7 @@ from litestar_security.providers.oauth import (
     UnlinkStatus,
     decode_provider_tokens,
     encode_provider_tokens,
+    oauth_transaction_associated_data,
 )
 
 from app.domain.accounts.services import (
@@ -134,7 +135,11 @@ class OAuthTransactionStore:
         }
         return await self._protector.protect(
             json.dumps(secrets).encode("utf-8"),
-            associated_data=self._transaction_aad(transaction.provider, transaction.state_digest.hex()),
+            associated_data=oauth_transaction_associated_data(
+                transaction.state_digest,
+                transaction.binding_digest,
+                transaction.provider,
+            ),
         )
 
     async def _unprotect_secrets(self, oauth_transaction: m.OAuthTransaction) -> tuple[SecretStr, SecretStr | None]:
@@ -143,15 +148,15 @@ class OAuthTransactionStore:
                 ciphertext=oauth_transaction.protected_payload,
                 key_version=oauth_transaction.key_version,
             ),
-            associated_data=self._transaction_aad(oauth_transaction.provider, oauth_transaction.state_hash),
+            associated_data=oauth_transaction_associated_data(
+                bytes.fromhex(oauth_transaction.state_hash),
+                bytes.fromhex(oauth_transaction.binding_digest),
+                oauth_transaction.provider,
+            ),
         )
         secrets = json.loads(serialized_secrets.decode("utf-8"))
         nonce = secrets.get("nonce")
         return SecretStr(secrets["pkce_verifier"]), SecretStr(nonce) if nonce else None
-
-    @staticmethod
-    def _transaction_aad(provider: str, state_hash: str) -> bytes:
-        return f"oauth_tx|{provider}|{state_hash}".encode()
 
 
 class OAuthAccountStore:

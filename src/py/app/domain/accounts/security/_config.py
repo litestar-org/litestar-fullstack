@@ -261,9 +261,11 @@ def build_security_config(
             resource=settings.app.URL.rstrip("/"),
             scopes_supported=("read", "write", "mcp"),
         ),
-        websocket=_build_websocket_config(settings, accounts, passkey_origins=passkey_config.origins),
+        websocket=_build_websocket_config(settings, passkey_origins=passkey_config.origins),
         headers=SecurityHeadersConfig.hardened(),
         authorization_resolver=RoleResolver(),
+        wire_rename="camel",
+        csrf_exempt_header_credentials=True,
         exclude=["^/static"],
     )
 
@@ -349,6 +351,7 @@ def _build_passkey_config(
         login_methods=accounts,
         events=event_sink,
         step_up_store=step_up_store,
+        discoverable_authentication=True,
         route_prefix=_ACCESS_ROUTE_PREFIX,
         register_routes=True,
     )
@@ -435,6 +438,7 @@ def _build_oauth_config(
         oauth_service=lifecycle,
         route_prefix=_OAUTH_ROUTE_PREFIX,
         register_routes=True,
+        callback_redirect=True,
         failure_redirect=_GITHUB_CALLBACK_PAGE,
     )
 
@@ -486,12 +490,10 @@ def _build_api_key_config(settings: Settings, alchemy_config: SQLAlchemyAsyncCon
 
 def _build_websocket_config(
     settings: Settings,
-    accounts: AccountStore,
     *,
     passkey_origins: Sequence[str],
 ) -> WebSocketSecurityConfig:
     cors_origins = (_normalize_origin(url) for url in settings.app.ALLOWED_CORS_ORIGINS)
     return WebSocketSecurityConfig(
         allowed_origins=frozenset({*passkey_origins, *(origin for origin in cors_origins if origin is not None)}),
-        current_security_epoch=accounts.current_epoch,
     )
