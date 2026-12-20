@@ -80,7 +80,10 @@ export function MfaDisableDialog({ disabled, methodId }: Readonly<MfaDisableDial
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Disable multi-factor authentication</DialogTitle>
-          <DialogDescription>Disabling MFA requires password step-up verification. Set a password in your profile settings before disabling MFA.</DialogDescription>
+          <DialogDescription>
+            Disabling MFA requires password step-up verification, which is only available for accounts with a local password. Contact an administrator if you need assistance
+            recovering access.
+          </DialogDescription>
         </DialogHeader>
         <DialogFooter>
           <Button variant="outline" onClick={() => setOpen(false)}>

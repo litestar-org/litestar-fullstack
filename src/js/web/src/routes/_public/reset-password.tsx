@@ -53,6 +53,8 @@ function ResetPasswordPage() {
       password: "",
       confirmPassword: "",
     },
+    mode: "onBlur",
+    reValidateMode: "onChange",
   })
 
   const password = form.watch("password")
@@ -137,14 +139,29 @@ function ResetPasswordPage() {
             render={({ field }) => (
               <FormItem>
                 <FormLabel>New Password</FormLabel>
-                <FormControl>
-                  <div className="relative">
-                    <Input type={isPasswordVisible ? "text" : "password"} placeholder="Enter new password" {...field} />
-                    <Button type="button" variant="ghost" size="icon" className="absolute top-0 right-0 h-full px-3" onClick={() => setIsPasswordVisible(!isPasswordVisible)}>
-                      {isPasswordVisible ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                    </Button>
-                  </div>
-                </FormControl>
+                <div className="relative">
+                  <FormControl>
+                    <Input
+                      type={isPasswordVisible ? "text" : "password"}
+                      autoComplete="new-password"
+                      enterKeyHint="next"
+                      className="pr-10"
+                      placeholder="Enter new password"
+                      {...field}
+                    />
+                  </FormControl>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    className="absolute top-0 right-0 h-full px-3"
+                    aria-label={isPasswordVisible ? "Hide new password" : "Show new password"}
+                    aria-pressed={isPasswordVisible}
+                    onClick={() => setIsPasswordVisible((visible) => !visible)}
+                  >
+                    {isPasswordVisible ? <EyeOff className="h-4 w-4" aria-hidden="true" /> : <Eye className="h-4 w-4" aria-hidden="true" />}
+                  </Button>
+                </div>
                 {password && <PasswordStrength password={password} className="pt-2" />}
                 <FormMessage />
               </FormItem>
@@ -157,20 +174,29 @@ function ResetPasswordPage() {
             render={({ field }) => (
               <FormItem>
                 <FormLabel>Confirm Password</FormLabel>
-                <FormControl>
-                  <div className="relative">
-                    <Input type={isConfirmPasswordVisible ? "text" : "password"} placeholder="Confirm new password" {...field} />
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon"
-                      className="absolute top-0 right-0 h-full px-3"
-                      onClick={() => setIsConfirmPasswordVisible(!isConfirmPasswordVisible)}
-                    >
-                      {isConfirmPasswordVisible ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                    </Button>
-                  </div>
-                </FormControl>
+                <div className="relative">
+                  <FormControl>
+                    <Input
+                      type={isConfirmPasswordVisible ? "text" : "password"}
+                      autoComplete="new-password"
+                      enterKeyHint="done"
+                      className="pr-10"
+                      placeholder="Confirm new password"
+                      {...field}
+                    />
+                  </FormControl>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    className="absolute top-0 right-0 h-full px-3"
+                    aria-label={isConfirmPasswordVisible ? "Hide confirm password" : "Show confirm password"}
+                    aria-pressed={isConfirmPasswordVisible}
+                    onClick={() => setIsConfirmPasswordVisible((visible) => !visible)}
+                  >
+                    {isConfirmPasswordVisible ? <EyeOff className="h-4 w-4" aria-hidden="true" /> : <Eye className="h-4 w-4" aria-hidden="true" />}
+                  </Button>
+                </div>
                 <FormMessage />
               </FormItem>
             )}

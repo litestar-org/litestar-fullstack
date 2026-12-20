@@ -1,9 +1,10 @@
 import { browserSupportsWebAuthn, startRegistration } from "@simplewebauthn/browser"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { KeyRound, Plus, Trash2 } from "lucide-react"
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { toast } from "sonner"
 import { StepUpPasswordDialog } from "@/components/auth/step-up-password-dialog"
+import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { useAuthConfig, useStepUpGrant } from "@/lib/api/hooks/auth"
@@ -17,6 +18,20 @@ import {
   passkeyRemoveMutation,
 } from "@/lib/generated/api/@tanstack/react-query.gen"
 
+type PublicKeyCredentialWithModernApis = typeof PublicKeyCredential & {
+  getClientCapabilities?: () => Promise<Record<string, boolean>>
+  signalAllAcceptedCredentials?: (options: { rpId: string; userId: string; allAcceptedCredentialIds: string[] }) => Promise<void>
+}
+
+function encodeBase64Url(value: string): string {
+  const bytes = new TextEncoder().encode(value)
+  let binary = ""
+  for (const byte of bytes) {
+    binary += String.fromCharCode(byte)
+  }
+  return btoa(binary).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/u, "")
+}
+
 export function PasskeysSection() {
   const queryClient = useQueryClient()
   const user = useAuthStore((state) => state.user)
@@ -29,12 +44,59 @@ export function PasskeysSection() {
 
   const [isRegisterDialogOpen, setIsRegisterDialogOpen] = useState(false)
   const [credentialIdToRemove, setCredentialIdToRemove] = useState<string | null>(null)
+  const [isWebAuthnSupported, setIsWebAuthnSupported] = useState<boolean>(() => browserSupportsWebAuthn())
+
+  useEffect(() => {
+    let active = true
+    const detectSupport = async () => {
+      const pkc = typeof window !== "undefined" ? (window.PublicKeyCredential as PublicKeyCredentialWithModernApis | undefined) : undefined
+      if (pkc && typeof pkc.getClientCapabilities === "function") {
+        try {
+          const capabilities = await pkc.getClientCapabilities()
+          if (active) {
+            setIsWebAuthnSupported(Boolean(capabilities.passkeyPlatformAuthenticator ?? capabilities.userVerifyingPlatformAuthenticator ?? browserSupportsWebAuthn()))
+          }
+          return
+        } catch {
+          // Fall back to synchronous WebAuthn detection below.
+        }
+      }
+      if (active) {
+        setIsWebAuthnSupported(browserSupportsWebAuthn())
+      }
+    }
+    void detectSupport()
+    return () => {
+      active = false
+    }
+  }, [])
+
+  useEffect(() => {
+    if (isLoading || !user?.id || typeof window === "undefined") {
+      return
+    }
+    const pkc = window.PublicKeyCredential as PublicKeyCredentialWithModernApis | undefined
+    if (!pkc || typeof pkc.signalAllAcceptedCredentials !== "function") {
+      return
+    }
+    const rpId = window.location.hostname
+    if (!rpId) {
+      return
+    }
+    void pkc
+      .signalAllAcceptedCredentials({
+        rpId,
+        userId: encodeBase64Url(user.id),
+        allAcceptedCredentialIds: passkeys.map((item) => item.credentialId),
+      })
+      .catch(() => undefined)
+  }, [isLoading, passkeys, user?.id])
 
   if (authConfig?.passkeysEnabled === false) {
     return null
   }
 
-  const isWebAuthnSupported = browserSupportsWebAuthn()
+  const hasPassword = user?.hasPassword ?? true
   const isBusy = isStepUpPending || beginRegistration.isPending || verifyRegistration.isPending || removePasskey.isPending
 
   const handleRegister = async (password: string) => {
@@ -101,7 +163,7 @@ export function PasskeysSection() {
           <CardTitle>Passkeys</CardTitle>
           <CardDescription>Sign in securely with biometrics or a hardware security key.</CardDescription>
         </div>
-        {isWebAuthnSupported && (
+        {isWebAuthnSupported && hasPassword && (
           <StepUpPasswordDialog
             open={isRegisterDialogOpen}
             onOpenChange={setIsRegisterDialogOpen}
@@ -111,8 +173,8 @@ export function PasskeysSection() {
             isPending={isBusy}
             onConfirm={handleRegister}
             trigger={
-              <Button size="sm">
-                <Plus className="mr-2 h-4 w-4" />
+              <Button type="button" size="sm">
+                <Plus className="mr-2 h-4 w-4" aria-hidden="true" />
                 Add passkey
               </Button>
             }
@@ -120,6 +182,11 @@ export function PasskeysSection() {
         )}
       </CardHeader>
       <CardContent className="space-y-3">
+        {!hasPassword && (
+          <Alert>
+            <AlertDescription>Managing passkeys requires password step-up verification, which is only available for accounts with a local password.</AlertDescription>
+          </Alert>
+        )}
         {!isWebAuthnSupported && <p className="text-muted-foreground text-sm">This browser does not support WebAuthn passkeys.</p>}
         {isLoading && <p className="text-muted-foreground text-sm">Loading passkeys...</p>}
         {!isLoading && passkeys.length === 0 && <p className="text-muted-foreground text-sm">No passkeys registered yet.</p>}
@@ -127,7 +194,7 @@ export function PasskeysSection() {
           passkeys.map((passkey) => (
             <div key={passkey.credentialId} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border/60 bg-muted/30 px-4 py-3">
               <div className="flex items-center gap-3">
-                <KeyRound className="h-4 w-4 text-muted-foreground" />
+                <KeyRound className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
                 <div>
                   <p className="font-medium">{passkey.displayName || "Passkey"}</p>
                   <p className="text-muted-foreground text-xs">
@@ -136,10 +203,12 @@ export function PasskeysSection() {
                   </p>
                 </div>
               </div>
-              <Button variant="outline" size="sm" onClick={() => setCredentialIdToRemove(passkey.credentialId)} disabled={isBusy}>
-                <Trash2 className="mr-1.5 h-3.5 w-3.5" />
-                Remove
-              </Button>
+              {hasPassword && (
+                <Button type="button" variant="outline" size="sm" onClick={() => setCredentialIdToRemove(passkey.credentialId)} disabled={isBusy}>
+                  <Trash2 className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
+                  Remove
+                </Button>
+              )}
             </div>
           ))}
       </CardContent>

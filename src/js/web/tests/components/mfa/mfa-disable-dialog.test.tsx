@@ -130,7 +130,7 @@ describe("MfaDisableDialog", () => {
       await user.click(screen.getByRole("button", { name: /disable mfa/i }))
 
       expect(screen.queryByPlaceholderText(/password/i)).not.toBeInTheDocument()
-      expect(screen.getByText(/set a password in your profile settings/i)).toBeInTheDocument()
+      expect(screen.getByText(/only available for accounts with a local password/i)).toBeInTheDocument()
     })
   })
 })

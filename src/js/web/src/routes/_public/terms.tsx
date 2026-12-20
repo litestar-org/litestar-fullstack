@@ -1,5 +1,4 @@
 import { createFileRoute } from "@tanstack/react-router"
-import { AuthHeroPanel } from "@/components/auth/auth-hero-panel"
 
 export const Route = createFileRoute("/_public/terms")({
   component: TermsPage,
@@ -7,35 +6,30 @@ export const Route = createFileRoute("/_public/terms")({
 
 function TermsPage() {
   return (
-    <div className="relative flex min-h-screen w-full">
-      <AuthHeroPanel showTestimonial={false} description="The terms that govern your use of this application." />
-      <div className="flex flex-1 flex-col items-center justify-center bg-brand-gray-light px-4 py-12 dark:bg-background">
-        <div className="w-full max-w-xl space-y-6">
-          <div className="space-y-2">
-            <p className="text-xs uppercase tracking-[0.2em] text-secondary-foreground/80">Legal</p>
-            <h1 className="text-3xl font-semibold tracking-tight">Terms of Service</h1>
-            <p className="text-muted-foreground">These terms govern your use of the Litestar reference application.</p>
-          </div>
-          <div className="space-y-6 text-muted-foreground">
-            <p>
-              By accessing the Litestar reference application you agree to use the service responsibly, follow applicable laws, and avoid any activity that could disrupt platform
-              reliability or security.
-            </p>
-            <div className="space-y-2">
-              <h3 className="text-lg font-semibold text-foreground">Usage</h3>
-              <p>Use the service for legitimate product evaluation. Do not probe for vulnerabilities, overwhelm shared infrastructure, or resell access.</p>
-            </div>
-            <div className="space-y-2">
-              <h3 className="text-lg font-semibold text-foreground">Data</h3>
-              <p>Your account data remains yours. Operational logs are stored to keep the platform secure and are retained only as long as necessary.</p>
-            </div>
-            <div className="space-y-2">
-              <h3 className="text-lg font-semibold text-foreground">Support</h3>
-              <p>Support requests are handled on a best-effort basis during the public preview. Critical issues are prioritized within business hours.</p>
-            </div>
-          </div>
-        </div>
+    <article className="mx-auto w-full max-w-3xl space-y-8 px-4 py-12 md:py-16">
+      <header className="space-y-2">
+        <p className="text-xs font-semibold uppercase tracking-[0.2em] text-muted-foreground">Legal</p>
+        <h1 className="font-heading text-3xl font-semibold tracking-tight md:text-4xl">Terms of Service</h1>
+        <p className="text-muted-foreground">These terms govern your use of the Litestar reference application.</p>
+      </header>
+      <div className="space-y-6 text-muted-foreground">
+        <p>
+          By accessing the Litestar reference application you agree to use the service responsibly, follow applicable laws, and avoid any activity that could disrupt platform
+          reliability or security.
+        </p>
+        <section className="space-y-2">
+          <h2 className="text-lg font-semibold text-foreground">Usage</h2>
+          <p>Use the service for legitimate product evaluation. Do not probe for vulnerabilities, overwhelm shared infrastructure, or resell access.</p>
+        </section>
+        <section className="space-y-2">
+          <h2 className="text-lg font-semibold text-foreground">Data</h2>
+          <p>Your account data remains yours. Operational logs are stored to keep the platform secure and are retained only as long as necessary.</p>
+        </section>
+        <section className="space-y-2">
+          <h2 className="text-lg font-semibold text-foreground">Support</h2>
+          <p>Support requests are handled on a best-effort basis during the public preview. Critical issues are prioritized within business hours.</p>
+        </section>
       </div>
-    </div>
+    </article>
   )
 }

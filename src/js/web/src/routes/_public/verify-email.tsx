@@ -1,16 +1,18 @@
 import { useMutation } from "@tanstack/react-query"
 import { createFileRoute, useNavigate, useSearch } from "@tanstack/react-router"
 import { CheckCircle2, XCircle } from "lucide-react"
-import { useEffect, useRef, useState } from "react"
+import { type FormEvent, useEffect, useId, useRef, useState } from "react"
 import { toast } from "sonner"
 import { z } from "zod"
 import { AuthSplitLayout } from "@/components/auth/auth-hero-panel"
 import { Icons } from "@/components/icons"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
 import { extractApiErrorMessage } from "@/lib/api-client"
 import { useAuthStore } from "@/lib/auth"
-import { localVerificationConfirmMutation } from "@/lib/generated/api/@tanstack/react-query.gen"
+import { localVerificationConfirmMutation, localVerificationResendMutation } from "@/lib/generated/api/@tanstack/react-query.gen"
 
 export const Route = createFileRoute("/_public/verify-email")({
   validateSearch: (search) =>
@@ -30,6 +32,8 @@ function VerifyEmailPage() {
   const checkAuth = useAuthStore((state) => state.checkAuth)
   const [status, setStatus] = useState<"verifying" | "success" | "error">("verifying")
   const [errorMessage, setErrorMessage] = useState("")
+  const [resendEmail, setResendEmail] = useState("")
+  const resendEmailId = useId()
   const submittedTokenRef = useRef<string | null>(null)
 
   const { mutate: verifyEmail, isPending: isVerifying } = useMutation({
@@ -44,6 +48,17 @@ function VerifyEmailPage() {
       setStatus("error")
       setErrorMessage(message)
       toast.error(message)
+    },
+  })
+
+  const resendVerification = useMutation({
+    ...localVerificationResendMutation(),
+    onSuccess: () => {
+      toast.success("If an unverified account exists for that email, a new verification link has been sent.")
+      setResendEmail("")
+    },
+    onError: (error) => {
+      toast.error(extractApiErrorMessage(error, "Unable to resend verification email"))
     },
   })
 
@@ -69,6 +84,16 @@ function VerifyEmailPage() {
     return () => clearTimeout(redirectTimer)
   }, [status, navigate])
 
+  const handleResend = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    const normalized = resendEmail.trim().toLowerCase()
+    if (!normalized) {
+      toast.error("Enter your email address")
+      return
+    }
+    resendVerification.mutate({ body: { identifier: normalized } })
+  }
+
   return (
     <AuthSplitLayout heroDescription="Verify your email to access all features.">
       <div className="text-center">
@@ -89,7 +114,7 @@ function VerifyEmailPage() {
       {status === "success" && (
         <div className="flex flex-col items-center space-y-4">
           <div className="flex h-12 w-12 items-center justify-center rounded-full bg-green-100 dark:bg-green-900">
-            <CheckCircle2 className="h-6 w-6 text-green-600 dark:text-green-400" />
+            <CheckCircle2 className="h-6 w-6 text-green-600 dark:text-green-400" aria-hidden="true" />
           </div>
           <div className="text-center">
             <p className="mb-2 font-medium">Your email has been verified successfully!</p>
@@ -104,30 +129,38 @@ function VerifyEmailPage() {
       {status === "error" && (
         <div className="flex flex-col items-center space-y-4">
           <div className="flex h-12 w-12 items-center justify-center rounded-full bg-red-100 dark:bg-red-900">
-            <XCircle className="h-6 w-6 text-red-600 dark:text-red-400" />
+            <XCircle className="h-6 w-6 text-red-600 dark:text-red-400" aria-hidden="true" />
           </div>
           <Alert variant="destructive">
             <AlertDescription>{errorMessage}</AlertDescription>
           </Alert>
+          <form onSubmit={handleResend} className="w-full space-y-2 rounded-lg border border-border/60 bg-card/60 p-4">
+            <Label htmlFor={resendEmailId}>Resend verification email</Label>
+            <div className="flex gap-2">
+              <Input
+                id={resendEmailId}
+                type="email"
+                autoComplete="email"
+                spellCheck={false}
+                enterKeyHint="send"
+                placeholder="name@example.com"
+                value={resendEmail}
+                onChange={(event) => setResendEmail(event.target.value)}
+                disabled={resendVerification.isPending}
+              />
+              <Button type="submit" disabled={resendVerification.isPending}>
+                {resendVerification.isPending ? "Sending..." : "Resend"}
+              </Button>
+            </div>
+          </form>
           <div className="flex w-full flex-col space-y-2">
-            {errorMessage.includes("expired") ? (
-              <>
-                <p className="mb-2 text-center text-sm text-muted-foreground">Your verification link has expired. Please request a new one.</p>
-                <Button onClick={() => navigate({ to: "/login" })} className="w-full">
-                  Go to Login
-                </Button>
-              </>
-            ) : (
-              <>
-                <Button onClick={() => navigate({ to: "/login" })} className="w-full">
-                  Back to Login
-                </Button>
-                {token && (
-                  <Button onClick={() => verifyEmail({ body: { token } })} variant="outline" className="w-full" disabled={isVerifying}>
-                    Try Again
-                  </Button>
-                )}
-              </>
+            <Button onClick={() => navigate({ to: "/login" })} className="w-full">
+              Back to Login
+            </Button>
+            {token && (
+              <Button onClick={() => verifyEmail({ body: { token } })} variant="outline" className="w-full" disabled={isVerifying}>
+                Try Again
+              </Button>
             )}
           </div>
         </div>

@@ -1,5 +1,5 @@
 import { useMutation } from "@tanstack/react-query"
-import { useState } from "react"
+import { type FormEvent, useId, useState } from "react"
 import { toast } from "sonner"
 import { BackupCodesDisplay } from "@/components/mfa/backup-codes-display"
 import { MfaDisableDialog } from "@/components/mfa/mfa-disable-dialog"
@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
 import { useAuthConfig, useStepUpGrant } from "@/lib/api/hooks/auth"
 import { extractApiErrorMessage } from "@/lib/api-client"
 import { useAuthStore } from "@/lib/auth"
@@ -36,7 +37,7 @@ export function MfaSection() {
         {isMfaEnabled ? (
           <div className="flex flex-wrap gap-2">
             <MfaDisableDialog methodId={activeMethodId} />
-            <Button variant="outline" onClick={() => setIsRegenerateDialogOpen(true)}>
+            <Button type="button" variant="outline" onClick={() => setIsRegenerateDialogOpen(true)}>
               Regenerate recovery codes
             </Button>
           </div>
@@ -55,11 +56,14 @@ interface RegenerateRecoveryCodesDialogProps {
 }
 
 function RegenerateRecoveryCodesDialog({ open, onOpenChange }: Readonly<RegenerateRecoveryCodesDialogProps>) {
+  const user = useAuthStore((state) => state.user)
   const { requestGrant, isPending: isStepUpPending } = useStepUpGrant()
   const replaceRecoveryCodes = useMutation(mfaReplaceRecoveryCodesMutation())
   const [password, setPassword] = useState("")
   const [recoveryCodes, setRecoveryCodes] = useState<string[] | null>(null)
+  const passwordId = useId()
 
+  const hasPassword = user?.hasPassword ?? true
   const isRegenerating = isStepUpPending || replaceRecoveryCodes.isPending
 
   const handleOpenChange = (nextOpen: boolean) => {
@@ -70,7 +74,8 @@ function RegenerateRecoveryCodesDialog({ open, onOpenChange }: Readonly<Regenera
     }
   }
 
-  const handleRegenerate = async () => {
+  const handleRegenerate = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
     if (!password) {
       toast.error("Enter your password to regenerate backup codes")
       return
@@ -93,22 +98,51 @@ function RegenerateRecoveryCodesDialog({ open, onOpenChange }: Readonly<Regenera
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Regenerate recovery codes</DialogTitle>
-          <DialogDescription>Confirm your password to generate a fresh set of one-time recovery codes.</DialogDescription>
+          <DialogDescription>
+            {hasPassword
+              ? "Confirm your password to generate a fresh set of one-time recovery codes."
+              : "Regenerating recovery codes requires password step-up verification, which is only available for accounts with a local password."}
+          </DialogDescription>
         </DialogHeader>
-        {recoveryCodes ? (
-          <BackupCodesDisplay codes={recoveryCodes} description="These codes replace your previous set. Store them securely." />
-        ) : (
-          <Input type="password" placeholder="Password" value={password} onChange={(event) => setPassword(event.target.value)} disabled={isRegenerating} />
-        )}
-        <DialogFooter>
-          {recoveryCodes ? (
-            <Button onClick={() => handleOpenChange(false)}>Done</Button>
-          ) : (
-            <Button onClick={handleRegenerate} disabled={isRegenerating}>
-              Regenerate
+        {!hasPassword ? (
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => handleOpenChange(false)}>
+              Close
             </Button>
-          )}
-        </DialogFooter>
+          </DialogFooter>
+        ) : recoveryCodes ? (
+          <>
+            <BackupCodesDisplay codes={recoveryCodes} description="These codes replace your previous set. Store them securely." />
+            <DialogFooter>
+              <Button type="button" onClick={() => handleOpenChange(false)}>
+                Done
+              </Button>
+            </DialogFooter>
+          </>
+        ) : (
+          <form onSubmit={handleRegenerate} className="space-y-4">
+            <div className="space-y-2">
+              <Label htmlFor={passwordId}>Password</Label>
+              <Input
+                id={passwordId}
+                type="password"
+                autoComplete="current-password"
+                placeholder="Password"
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
+                disabled={isRegenerating}
+              />
+            </div>
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => handleOpenChange(false)} disabled={isRegenerating}>
+                Cancel
+              </Button>
+              <Button type="submit" disabled={isRegenerating || !password}>
+                Regenerate
+              </Button>
+            </DialogFooter>
+          </form>
+        )}
       </DialogContent>
     </Dialog>
   )

@@ -33,6 +33,8 @@ function ForgotPasswordPage() {
     defaultValues: {
       email: "",
     },
+    mode: "onBlur",
+    reValidateMode: "onChange",
   })
 
   const { mutate: requestReset, isPending } = useMutation({
@@ -104,7 +106,7 @@ function ForgotPasswordPage() {
               <FormItem>
                 <FormLabel>Email</FormLabel>
                 <FormControl>
-                  <Input type="email" placeholder="you@example.com" autoComplete="email" {...field} />
+                  <Input type="email" placeholder="you@example.com" autoComplete="email" spellCheck={false} enterKeyHint="done" {...field} />
                 </FormControl>
                 <FormMessage />
               </FormItem>

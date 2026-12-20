@@ -73,6 +73,9 @@ export function StepUpPasswordDialog({
             />
           </div>
           <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => handleOpenChange(false)} disabled={isPending}>
+              Cancel
+            </Button>
             <Button type="submit" variant={submitVariant} disabled={isPending || (requirePassword && !password)}>
               {submitLabel}
             </Button>

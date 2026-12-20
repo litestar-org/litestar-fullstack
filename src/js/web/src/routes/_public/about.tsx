@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router"
-import { motion, useMotionValue, useTransform } from "framer-motion"
+import { motion, useMotionTemplate, useMotionValue, useTransform } from "framer-motion"
 import { ArrowLeft, Heart, Star, Zap } from "lucide-react"
 import { useCallback, useEffect, useRef, useState } from "react"
 import { Icons } from "@/components/icons"
@@ -41,10 +41,9 @@ function AboutPage() {
   const [isEasterEggActive, setIsEasterEggActive] = useState(false)
   const [konamiIndex, setKonamiIndex] = useState(0)
   const containerRef = useRef<HTMLDivElement>(null)
-  const mouseX = useMotionValue(0)
-  const mouseY = useMotionValue(0)
+  const mouseX = useMotionValue(400)
+  const mouseY = useMotionValue(300)
 
-  // Cursor-following gradient
   const handleMouseMove = useCallback(
     (event: React.MouseEvent) => {
       const rect = containerRef.current?.getBoundingClientRect()
@@ -58,8 +57,8 @@ function AboutPage() {
 
   const gradientX = useTransform(mouseX, [0, 800], [0, 100])
   const gradientY = useTransform(mouseY, [0, 600], [0, 100])
+  const background = useMotionTemplate`radial-gradient(circle at ${gradientX}% ${gradientY}%, hsl(var(--primary) / 0.1), transparent 50%)`
 
-  // Konami code listener
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
       if (isEasterEggActive) {
@@ -85,9 +84,8 @@ function AboutPage() {
   }, [konamiIndex, isEasterEggActive])
 
   return (
-    // biome-ignore lint/a11y/noStaticElementInteractions: Visual-only mouse tracker for cursor-following gradient effect
-    <div ref={containerRef} onMouseMove={handleMouseMove} role="presentation" className="relative min-h-screen">
-      {/* Easter egg overlay */}
+    // biome-ignore lint/a11y/noStaticElementInteractions: Visual-only pointer tracker for background glow effect
+    <div ref={containerRef} onMouseMove={handleMouseMove} className="relative min-h-dvh w-full">
       {isEasterEggActive && (
         <motion.div
           initial={{ opacity: 0 }}
@@ -95,9 +93,7 @@ function AboutPage() {
           className="fixed inset-0 z-50 flex items-center justify-center bg-brand-navy"
           onClick={() => setIsEasterEggActive(false)}
         >
-          {/* Animated star constellation */}
           <div className="relative">
-            {/* Orbiting particles */}
             {[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map((slot) => (
               <motion.div
                 key={`orbit-star-${slot}`}
@@ -124,7 +120,6 @@ function AboutPage() {
               />
             ))}
 
-            {/* Central glowing logo */}
             <motion.div
               animate={{
                 scale: [1, 1.1, 1],
@@ -140,10 +135,9 @@ function AboutPage() {
               }}
               className="relative flex h-32 w-32 items-center justify-center rounded-full bg-primary/20 shadow-glow-lg backdrop-blur"
             >
-              <Star className="h-16 w-16 text-primary" />
+              <Star className="h-16 w-16 text-primary" aria-hidden="true" />
             </motion.div>
 
-            {/* Celebration text */}
             <motion.p
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
@@ -158,62 +152,59 @@ function AboutPage() {
         </motion.div>
       )}
 
-      {/* Cursor-following glow effect */}
-      <motion.div
-        style={{
-          background: `radial-gradient(circle at ${gradientX.get()}% ${gradientY.get()}%, hsl(var(--primary) / 0.1), transparent 50%)`,
-        }}
-        className="pointer-events-none absolute inset-0"
-      />
+      <motion.div style={{ background }} className="pointer-events-none absolute inset-0" />
 
-      <PageContainer className="relative">
+      <PageContainer className="relative mx-auto">
         <div className="mb-6">
           <Button variant="ghost" size="sm" asChild>
             <Link to="/landing">
-              <ArrowLeft className="mr-2 h-4 w-4" /> Back to home
+              <ArrowLeft className="mr-2 h-4 w-4" aria-hidden="true" /> Back to home
             </Link>
           </Button>
         </div>
 
         <PageHeader eyebrow="About" title="The Litestar Fullstack Project" description="A production-grade reference implementation for modern Python web applications." />
 
-        {/* Features grid */}
-        <motion.div
-          initial="hidden"
-          animate="visible"
-          variants={{
-            hidden: { opacity: 0 },
-            visible: { opacity: 1, transition: { staggerChildren: 0.1 } },
-          }}
-          className="mb-12 grid gap-6 md:grid-cols-3"
-        >
-          {features.map((feature) => (
-            <motion.div
-              key={feature.title}
-              variants={{
-                hidden: { opacity: 0, y: 20 },
-                visible: { opacity: 1, y: 0 },
-              }}
-            >
-              <Card hover glow className="h-full">
-                <CardContent className="space-y-3 p-6">
-                  <motion.div
-                    whileHover={{ scale: 1.1, rotate: 5 }}
-                    transition={{ type: "spring", stiffness: 400, damping: 17 }}
-                    className="flex h-12 w-12 items-center justify-center rounded-xl bg-primary/15 text-primary"
-                  >
-                    <feature.icon className="h-6 w-6" />
-                  </motion.div>
-                  <h3 className="text-lg font-semibold">{feature.title}</h3>
-                  <p className="text-sm text-muted-foreground">{feature.description}</p>
-                </CardContent>
-              </Card>
-            </motion.div>
-          ))}
-        </motion.div>
+        <section aria-labelledby="about-highlights" className="mb-12">
+          <h2 id="about-highlights" className="sr-only">
+            Highlights
+          </h2>
+          <motion.div
+            initial="hidden"
+            animate="visible"
+            variants={{
+              hidden: { opacity: 0 },
+              visible: { opacity: 1, transition: { staggerChildren: 0.1 } },
+            }}
+            className="grid gap-6 md:grid-cols-3"
+          >
+            {features.map((feature) => (
+              <motion.div
+                key={feature.title}
+                variants={{
+                  hidden: { opacity: 0, y: 20 },
+                  visible: { opacity: 1, y: 0 },
+                }}
+              >
+                <Card hover glow className="h-full">
+                  <CardContent className="space-y-3 p-6">
+                    <motion.div
+                      whileHover={{ scale: 1.1, rotate: 5 }}
+                      transition={{ type: "spring", stiffness: 400, damping: 17 }}
+                      className="flex h-12 w-12 items-center justify-center rounded-xl bg-primary/15 text-primary"
+                    >
+                      <feature.icon className="h-6 w-6" aria-hidden="true" />
+                    </motion.div>
+                    <h3 className="text-lg font-semibold">{feature.title}</h3>
+                    <p className="text-sm text-muted-foreground">{feature.description}</p>
+                  </CardContent>
+                </Card>
+              </motion.div>
+            ))}
+          </motion.div>
+        </section>
 
-        {/* Team section */}
-        <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.3 }} className="mb-12">
+        <motion.section initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.3 }} className="mb-12">
           <h2 className="mb-6 text-2xl font-semibold">Built by the Community</h2>
           <div className="grid gap-6 md:grid-cols-3">
             {teamMembers.map((member, index) => (
@@ -233,9 +224,8 @@ function AboutPage() {
               </motion.div>
             ))}
           </div>
-        </motion.div>
+        </motion.section>
 
-        {/* Links */}
         <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.6 }} className="flex flex-wrap justify-center gap-4">
           <Button variant="outline" asChild>
             <a href="https://github.com/litestar-org" target="_blank" rel="noopener noreferrer">
@@ -249,7 +239,6 @@ function AboutPage() {
           </Button>
         </motion.div>
 
-        {/* Hidden hint */}
         <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 1 }} className="mt-16 text-center text-xs text-muted-foreground/40">
           Try the classic code...
         </motion.p>

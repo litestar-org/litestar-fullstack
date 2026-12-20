@@ -263,4 +263,56 @@ describe("PasskeysSection", () => {
     expect(await screen.findByText(/does not support webauthn passkeys/i)).toBeInTheDocument()
     expect(screen.queryByRole("button", { name: /add passkey/i })).not.toBeInTheDocument()
   })
+
+  it("hides passkey step-up actions and shows a notice when user has no local password", async () => {
+    useAuthStore.setState({
+      user: { id: "user-1", email: "oauth@example.com", hasPassword: false },
+    })
+
+    globalThis.fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const request = input instanceof Request ? input : new Request(input, init)
+      const pathname = new URL(request.url).pathname
+      if (pathname === "/api/config/auth") {
+        return jsonResponse({ githubEnabled: true, passkeysEnabled: true, mfaEnabled: true })
+      }
+      if (pathname === "/api/access/passkeys") {
+        return jsonResponse([])
+      }
+      return jsonResponse({ detail: "Not found" }, 404)
+    })
+
+    render(<PasskeysSection />, { wrapper: createQueryWrapper() })
+
+    expect(await screen.findByText(/only available for accounts with a local password/i)).toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: /add passkey/i })).not.toBeInTheDocument()
+  })
+
+  it("checks PublicKeyCredential.getClientCapabilities when available", async () => {
+    const getClientCapabilities = vi.fn().mockResolvedValue({ passkeyPlatformAuthenticator: true })
+    const pkc = Object.assign(() => undefined, { getClientCapabilities })
+    Object.defineProperty(window, "PublicKeyCredential", {
+      value: pkc,
+      writable: true,
+      configurable: true,
+    })
+
+    globalThis.fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const request = input instanceof Request ? input : new Request(input, init)
+      const pathname = new URL(request.url).pathname
+      if (pathname === "/api/config/auth") {
+        return jsonResponse({ githubEnabled: false, passkeysEnabled: true, mfaEnabled: true })
+      }
+      if (pathname === "/api/access/passkeys") {
+        return jsonResponse([])
+      }
+      return jsonResponse({ detail: "Not found" }, 404)
+    })
+
+    render(<PasskeysSection />, { wrapper: createQueryWrapper() })
+
+    await waitFor(() => {
+      expect(getClientCapabilities).toHaveBeenCalledTimes(1)
+    })
+    expect(await screen.findByRole("button", { name: /add passkey/i })).toBeInTheDocument()
+  })
 })
