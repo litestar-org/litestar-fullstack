@@ -454,6 +454,7 @@ class UserService(service.SQLAlchemyAsyncRepositoryService[m.User]):
             with suppress(Exception):
                 await avatar.delete_async()
             raise
+        await self.repository.session.refresh(user, ["has_password"])
         return user
 
     async def remove_avatar(self, user: m.User) -> m.User:
@@ -464,6 +465,7 @@ class UserService(service.SQLAlchemyAsyncRepositoryService[m.User]):
         """
         user.avatar = None
         await self.repository.session.commit()
+        await self.repository.session.refresh(user, ["has_password"])
         return user
 
     async def _populate_model(self, data: ModelDictT[m.User]) -> ModelDictT[m.User]:

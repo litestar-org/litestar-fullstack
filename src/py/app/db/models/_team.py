@@ -44,4 +44,5 @@ class Team(UUIDv7AuditBase, SlugKey):
         back_populates="teams",
         cascade="all, delete",
         passive_deletes=True,
+        lazy="selectin",
     )
