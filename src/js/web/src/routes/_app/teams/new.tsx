@@ -36,8 +36,8 @@ function NewTeamPage() {
     <PageContainer className="flex-1 space-y-8">
       <PageHeader eyebrow="Teams" title="Create New Team" description="Set up a new team to organize members and manage access." />
 
-      <div className="flex gap-6">
-        <Card className="min-w-0 flex-1">
+      <div className="grid gap-6 lg:grid-cols-[1fr_18rem]">
+        <Card className="min-w-0">
           <CardHeader>
             <CardTitle className="text-lg">Team Details</CardTitle>
           </CardHeader>
@@ -46,7 +46,7 @@ function NewTeamPage() {
           </CardContent>
         </Card>
 
-        <Card className="h-fit w-72 shrink-0 border-border/40 bg-linear-to-br from-muted/30 to-muted/10">
+        <Card className="h-fit border-border/40 bg-linear-to-br from-muted/30 to-muted/10">
           <CardHeader className="space-y-1 pb-3">
             <CardTitle className="text-lg">Getting Started</CardTitle>
             <CardDescription>Tips for your new team</CardDescription>
@@ -55,13 +55,13 @@ function NewTeamPage() {
             {GETTING_STARTED_TIPS.map((tip) => (
               <div key={tip.title} className="group flex items-center gap-3 rounded-lg bg-background/60 p-3">
                 <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
-                  <tip.icon className="h-4 w-4" />
+                  <tip.icon className="h-4 w-4" aria-hidden="true" />
                 </div>
                 <div className="min-w-0 flex-1">
-                  <p className="font-medium text-sm">{tip.title}</p>
+                  <p className="text-sm font-medium">{tip.title}</p>
                   <p className="text-xs text-muted-foreground">{tip.description}</p>
                 </div>
-                <ChevronRight className="h-4 w-4 text-muted-foreground/30" />
+                <ChevronRight className="h-4 w-4 text-muted-foreground/30" aria-hidden="true" />
               </div>
             ))}
           </CardContent>
