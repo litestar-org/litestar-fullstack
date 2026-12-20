@@ -2,11 +2,11 @@ import { createFileRoute, useNavigate, useSearch } from "@tanstack/react-router"
 import { useEffect, useState } from "react"
 import { toast } from "sonner"
 import { z } from "zod"
+import { AuthSplitLayout } from "@/components/auth/auth-hero-panel"
 import { GITHUB_AUTH_REDIRECT_KEY, startGitHubSignIn } from "@/components/auth/github-signin-button"
 import { Icons } from "@/components/icons"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { useAuthStore } from "@/lib/auth"
 import { getSafeRedirectUrl } from "@/lib/redirect-utils"
 
@@ -71,36 +71,33 @@ function GitHubCallbackPage() {
   }, [checkAuth, providerError, navigate])
 
   return (
-    <div className="relative flex min-h-screen items-center justify-center px-4 py-12">
-      <Card className="w-full max-w-md border-border/60 bg-card/80 shadow-xl shadow-primary/15">
-        <CardHeader>
-          <CardTitle className="text-center">{failureMessage ? "Authentication Failed" : "Completing sign in..."}</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          {!failureMessage && (
-            <div className="flex flex-col items-center space-y-4">
-              <Icons.Spinner className="h-8 w-8 animate-spin text-primary" />
-              <p className="text-muted-foreground text-sm">Please wait while we complete your sign in with GitHub...</p>
-            </div>
-          )}
+    <AuthSplitLayout heroDescription="Secure OAuth sign-in powered by GitHub and Litestar Security.">
+      <div className="text-center">
+        <h1 className="text-2xl font-semibold tracking-tight">{failureMessage ? "Authentication Failed" : "Completing sign in..."}</h1>
+      </div>
 
-          {failureMessage && (
-            <>
-              <Alert variant="destructive">
-                <AlertDescription>{failureMessage}</AlertDescription>
-              </Alert>
-              <div className="flex flex-col space-y-2">
-                <Button onClick={() => navigate({ to: "/login" })} variant="default" className="w-full">
-                  Back to Login
-                </Button>
-                <Button onClick={startGitHubSignIn} variant="outline" className="w-full">
-                  Try Again
-                </Button>
-              </div>
-            </>
-          )}
-        </CardContent>
-      </Card>
-    </div>
+      {!failureMessage && (
+        <div className="flex flex-col items-center space-y-4">
+          <Icons.Spinner className="h-8 w-8 animate-spin text-primary" />
+          <p className="text-sm text-muted-foreground">Please wait while we complete your sign in with GitHub...</p>
+        </div>
+      )}
+
+      {failureMessage && (
+        <div className="space-y-4">
+          <Alert variant="destructive">
+            <AlertDescription>{failureMessage}</AlertDescription>
+          </Alert>
+          <div className="flex flex-col space-y-2">
+            <Button onClick={() => navigate({ to: "/login" })} variant="default" className="w-full">
+              Back to Login
+            </Button>
+            <Button onClick={startGitHubSignIn} variant="outline" className="w-full">
+              Try Again
+            </Button>
+          </div>
+        </div>
+      )}
+    </AuthSplitLayout>
   )
 }

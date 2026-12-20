@@ -1,10 +1,13 @@
 import { zodResolver } from "@hookform/resolvers/zod"
 import { useMutation } from "@tanstack/react-query"
 import { useNavigate } from "@tanstack/react-router"
+import { Eye, EyeOff } from "lucide-react"
+import { useState } from "react"
 import { useForm } from "react-hook-form"
 import { toast } from "sonner"
 import { z } from "zod"
 import { GitHubSignInButton } from "@/components/auth/github-signin-button"
+import { OAuthDivider } from "@/components/auth/oauth-divider"
 import { Icons } from "@/components/icons"
 import { Button } from "@/components/ui/button"
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form"
@@ -40,6 +43,8 @@ export function UserSignupForm({ redirectUrl }: Readonly<UserSignupFormProps>) {
   const navigate = useNavigate()
   const { data: authConfig } = useAuthConfig()
   const registerMutation = useMutation(localRegisterMutation())
+  const [isPasswordVisible, setIsPasswordVisible] = useState(false)
+  const [isConfirmVisible, setIsConfirmVisible] = useState(false)
 
   const redirectTarget = redirectUrl || DEFAULT_AUTH_REDIRECT
   const isGithubEnabled = authConfig?.githubEnabled ?? false
@@ -53,7 +58,7 @@ export function UserSignupForm({ redirectUrl }: Readonly<UserSignupFormProps>) {
       confirmPassword: "",
     },
     mode: "onBlur",
-    reValidateMode: "onBlur",
+    reValidateMode: "onChange",
   })
   const password = form.watch("password")
 
@@ -63,7 +68,7 @@ export function UserSignupForm({ redirectUrl }: Readonly<UserSignupFormProps>) {
         body: {
           identifier: signup.email,
           password: signup.password,
-          display_name: signup.name,
+          displayName: signup.name,
         },
       })
       const isVerificationRequired = authConfig?.emailVerificationRequired ?? true
@@ -86,7 +91,15 @@ export function UserSignupForm({ redirectUrl }: Readonly<UserSignupFormProps>) {
                 <FormItem>
                   <FormLabel>Name</FormLabel>
                   <FormControl>
-                    <Input placeholder="Enter your name" autoCapitalize="none" autoComplete="name" autoCorrect="off" {...field} disabled={registerMutation.isPending} />
+                    <Input
+                      placeholder="Enter your name"
+                      autoCapitalize="words"
+                      autoComplete="name"
+                      autoCorrect="off"
+                      enterKeyHint="next"
+                      {...field}
+                      disabled={registerMutation.isPending}
+                    />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
@@ -103,8 +116,10 @@ export function UserSignupForm({ redirectUrl }: Readonly<UserSignupFormProps>) {
                     <Input
                       placeholder="name@example.com"
                       autoCapitalize="none"
-                      autoComplete="email"
+                      autoComplete="username"
                       autoCorrect="off"
+                      spellCheck={false}
+                      enterKeyHint="next"
                       {...field}
                       type="email"
                       disabled={registerMutation.isPending}
@@ -121,17 +136,32 @@ export function UserSignupForm({ redirectUrl }: Readonly<UserSignupFormProps>) {
               render={({ field }) => (
                 <FormItem>
                   <FormLabel>Password</FormLabel>
-                  <FormControl>
-                    <Input
-                      placeholder="Create a password"
-                      autoCapitalize="none"
-                      autoComplete="new-password"
-                      autoCorrect="off"
-                      {...field}
-                      type="password"
-                      disabled={registerMutation.isPending}
-                    />
-                  </FormControl>
+                  <div className="relative">
+                    <FormControl>
+                      <Input
+                        placeholder="Create a password"
+                        autoCapitalize="none"
+                        autoComplete="new-password"
+                        autoCorrect="off"
+                        enterKeyHint="next"
+                        className="pr-10"
+                        {...field}
+                        type={isPasswordVisible ? "text" : "password"}
+                        disabled={registerMutation.isPending}
+                      />
+                    </FormControl>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      className="absolute top-0 right-0 h-full px-3"
+                      aria-label={isPasswordVisible ? "Hide password" : "Show password"}
+                      aria-pressed={isPasswordVisible}
+                      onClick={() => setIsPasswordVisible((visible) => !visible)}
+                    >
+                      {isPasswordVisible ? <EyeOff className="h-4 w-4" aria-hidden="true" /> : <Eye className="h-4 w-4" aria-hidden="true" />}
+                    </Button>
+                  </div>
                   <PasswordStrength password={password} />
                   <FormMessage />
                 </FormItem>
@@ -144,17 +174,32 @@ export function UserSignupForm({ redirectUrl }: Readonly<UserSignupFormProps>) {
               render={({ field }) => (
                 <FormItem>
                   <FormLabel>Confirm Password</FormLabel>
-                  <FormControl>
-                    <Input
-                      placeholder="Confirm your password"
-                      autoCapitalize="none"
-                      autoComplete="new-password"
-                      autoCorrect="off"
-                      {...field}
-                      type="password"
-                      disabled={registerMutation.isPending}
-                    />
-                  </FormControl>
+                  <div className="relative">
+                    <FormControl>
+                      <Input
+                        placeholder="Confirm your password"
+                        autoCapitalize="none"
+                        autoComplete="new-password"
+                        autoCorrect="off"
+                        enterKeyHint="done"
+                        className="pr-10"
+                        {...field}
+                        type={isConfirmVisible ? "text" : "password"}
+                        disabled={registerMutation.isPending}
+                      />
+                    </FormControl>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      className="absolute top-0 right-0 h-full px-3"
+                      aria-label={isConfirmVisible ? "Hide confirm password" : "Show confirm password"}
+                      aria-pressed={isConfirmVisible}
+                      onClick={() => setIsConfirmVisible((visible) => !visible)}
+                    >
+                      {isConfirmVisible ? <EyeOff className="h-4 w-4" aria-hidden="true" /> : <Eye className="h-4 w-4" aria-hidden="true" />}
+                    </Button>
+                  </div>
                   <FormMessage />
                 </FormItem>
               )}
@@ -169,14 +214,7 @@ export function UserSignupForm({ redirectUrl }: Readonly<UserSignupFormProps>) {
 
         {isGithubEnabled && (
           <>
-            <div className="relative">
-              <div className="absolute inset-0 flex items-center">
-                <span className="w-full border-t" />
-              </div>
-              <div className="relative flex justify-center text-xs uppercase">
-                <span className="bg-background px-2 text-muted-foreground">Or continue with</span>
-              </div>
-            </div>
+            <OAuthDivider />
             <div className="grid gap-2">
               <GitHubSignInButton variant="signup" className="w-full" authRedirect={redirectTarget} />
             </div>

@@ -5,17 +5,28 @@ import react from "@vitejs/plugin-react"
 import litestar from "litestar-vite-plugin"
 import { defineConfig } from "vite"
 
+const isVitest = Boolean(process.env.VITEST)
+
 export default defineConfig({
   clearScreen: false,
   publicDir: "public",
   plugins: [
-    tanstackRouter({ target: "react", autoCodeSplitting: true }),
+    !isVitest && tanstackRouter({ target: "react", autoCodeSplitting: true }),
     tailwindcss(),
     react(),
-    litestar({
-      input: ["index.html"],
-    }),
-  ],
+    !isVitest &&
+      litestar({
+        input: ["index.html"],
+      }),
+  ].filter(Boolean),
+  build: {
+    sourcemap: "hidden",
+    rolldownOptions: {
+      output: {
+        manualChunks: (id) => (id.includes("node_modules/react") ? "react-vendor" : undefined),
+      },
+    },
+  },
   resolve: {
     alias: {
       "@": path.resolve(import.meta.dirname, "./src"),

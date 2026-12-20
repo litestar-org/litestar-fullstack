@@ -25,8 +25,7 @@ from sqlalchemy.orm import undefer_group
 
 from app.db import models as m
 from app.domain.accounts.services._role import RoleService
-from app.domain.accounts.services._session import UserSessionService
-from app.domain.accounts.services._statements import ACCOUNT_STATE_LOAD, affected_rows
+from app.domain.accounts.services._statements import ACCOUNT_STATE_LOAD, affected_rows, revoke_all_user_sessions
 from app.lib.storage import STORAGE_BACKEND_KEY, storage_available
 
 if TYPE_CHECKING:
@@ -391,7 +390,7 @@ class UserService(service.SQLAlchemyAsyncRepositoryService[m.User]):
         if not password_replaced:
             raise ClientException(detail="The account's credentials changed. Try again.", status_code=409)
         db_session = self.repository.session
-        await UserSessionService(session=db_session).revoke_all_for_user(user.id, now=datetime.now(UTC))
+        await revoke_all_user_sessions(db_session, user.id, now=datetime.now(UTC))
         await db_session.refresh(user, ["hashed_password", "has_password", "security_epoch"])
 
     async def update_password(self, user: m.User, *, current_password: str, new_password: str) -> None:
@@ -455,6 +454,7 @@ class UserService(service.SQLAlchemyAsyncRepositoryService[m.User]):
             with suppress(Exception):
                 await avatar.delete_async()
             raise
+        await self.repository.session.refresh(user, ["has_password"])
         return user
 
     async def remove_avatar(self, user: m.User) -> m.User:
@@ -465,12 +465,12 @@ class UserService(service.SQLAlchemyAsyncRepositoryService[m.User]):
         """
         user.avatar = None
         await self.repository.session.commit()
+        await self.repository.session.refresh(user, ["has_password"])
         return user
 
     async def _populate_model(self, data: ModelDictT[m.User]) -> ModelDictT[m.User]:
         dumped: ModelDictT[m.User] = self._normalize_email(service.schema_dump(data))
-        dumped = await self._populate_with_hashed_password(dumped)
-        return await self._populate_with_role(dumped)
+        return await self._populate_with_hashed_password(dumped)
 
     @staticmethod
     def _normalize_email(data: ModelDictT[m.User]) -> ModelDictT[m.User]:
@@ -481,11 +481,4 @@ class UserService(service.SQLAlchemyAsyncRepositoryService[m.User]):
     async def _populate_with_hashed_password(self, data: ModelDictT[m.User]) -> ModelDictT[m.User]:
         if service.is_dict(data) and (password := data.pop("password", None)) is not None:
             data["hashed_password"] = await self.hash_password(str(password), email=data.get("email"))
-        return data
-
-    async def _populate_with_role(self, data: ModelDictT[m.User]) -> ModelDictT[m.User]:
-        if service.is_dict(data) and (role_id := data.pop("role_id", None)) is not None:
-            user = await self.to_model(data)
-            user.roles.append(m.UserRole(role_id=role_id, assigned_at=datetime.now(UTC)))
-            return user
         return data

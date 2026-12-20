@@ -6,10 +6,9 @@ except ``AppSettings``.
 
 from __future__ import annotations
 
-import binascii
 import json
 import logging
-import os
+import secrets
 import sys
 from dataclasses import dataclass, field
 from functools import lru_cache, partial
@@ -26,7 +25,6 @@ from advanced_alchemy.extensions.litestar import (
 )
 from advanced_alchemy.utils.text import slugify
 from dotenv import load_dotenv
-from litestar.channels.backends.memory import MemoryChannelsBackend
 from litestar.cli._utils import console
 from litestar.config.cors import CORSConfig
 from litestar.data_extractors import RequestExtractorField, ResponseExtractorField
@@ -123,27 +121,25 @@ class DatabaseSettings:
         """
         url = self.normalized_url()
         use_null_pool = self.POOL_DISABLED or url.startswith("sqlite")
-        if use_null_pool:
-            engine_config = EngineConfig(
-                echo=self.ECHO,
-                echo_pool=self.ECHO_POOL,
-                poolclass=NullPool,
-                json_serializer=self._encode_json,
-                json_deserializer=decode_json,
-            )
-        else:
-            engine_config = EngineConfig(
-                echo=self.ECHO,
-                echo_pool=self.ECHO_POOL,
-                pool_size=self.POOL_SIZE,
-                max_overflow=self.POOL_MAX_OVERFLOW,
-                pool_timeout=self.POOL_TIMEOUT,
-                pool_recycle=self.POOL_RECYCLE,
-                pool_pre_ping=self.POOL_PRE_PING,
-                pool_use_lifo=True,
-                json_serializer=self._encode_json,
-                json_deserializer=decode_json,
-            )
+        pool_kwargs: dict[str, Any] = (
+            {"poolclass": NullPool}
+            if use_null_pool
+            else {
+                "pool_size": self.POOL_SIZE,
+                "max_overflow": self.POOL_MAX_OVERFLOW,
+                "pool_timeout": self.POOL_TIMEOUT,
+                "pool_recycle": self.POOL_RECYCLE,
+                "pool_pre_ping": self.POOL_PRE_PING,
+                "pool_use_lifo": True,
+            }
+        )
+        engine_config = EngineConfig(
+            echo=self.ECHO,
+            echo_pool=self.ECHO_POOL,
+            json_serializer=self._encode_json,
+            json_deserializer=decode_json,
+            **pool_kwargs,
+        )
         return SQLAlchemyAsyncConfig(
             connection_string=url,
             before_send_handler="autocommit",
@@ -253,6 +249,7 @@ class QueueSettings:
             queues=self.QUEUES,
             heartbeat_interval=30,
             graceful_shutdown_timeout=60,
+            cancel_on_claim_loss=True,
         )
 
     def _maintenance_config(self) -> QueueMaintenanceConfig:
@@ -272,7 +269,6 @@ class QueueSettings:
         self, alchemy_config: SQLAlchemyAsyncConfig, stream_guards: Sequence[ConnectionGuard]
     ) -> QueueEventsConfig:
         return QueueEventsConfig(
-            channels=MemoryChannelsBackend(history=100),
             delivery=EventDeliveryConfig(
                 publish_task_channel=True,
                 publish_global_lifecycle=True,
@@ -283,6 +279,7 @@ class QueueSettings:
                     transports={"sse", "websocket"},
                     guards=[self._require_authenticated_queue_stream, *stream_guards],
                     channel_authorizer=partial(self._authorize_queue_stream_channel, alchemy_config),
+                    include_in_schema=True,
                     opt={"auth": any_of("session", "api-key")},
                 )
                 if self.STREAM_ENABLED
@@ -381,6 +378,7 @@ class MCPSettings:
         )
     )
     ALLOWED_ORIGINS: list[str] | None = field(default_factory=get_env("MCP_ALLOWED_ORIGINS", None, list[str]))
+    ALLOWED_HOSTS: list[str] | None = field(default_factory=get_env("MCP_ALLOWED_HOSTS", None, list[str]))
 
     def get_config(
         self,
@@ -407,6 +405,7 @@ class MCPSettings:
             name=self.NAME,
             instructions=self.INSTRUCTIONS,
             allowed_origins=self.ALLOWED_ORIGINS,
+            allowed_hosts=self.ALLOWED_HOSTS,
             auth=auth,
             guards=list(guards),
             tasks=True,
@@ -437,7 +436,7 @@ class ViteSettings:
         return ViteConfig(
             mode="spa",
             dev_mode=self.DEV_MODE,
-            runtime=RuntimeConfig(executor="bun", trusted_proxies=None),
+            runtime=RuntimeConfig(executor="bun"),
             paths=PathConfig(
                 root=js_home,
                 bundle_dir=self.BUNDLE_DIR,
@@ -445,10 +444,7 @@ class ViteSettings:
             ),
             types=TypeGenConfig(
                 output=Path("src/lib/generated"),
-                generate_sdk=True,
-                generate_routes=True,
-                generate_schemas=True,
-                generate_channels=True,
+                generate_page_props=False,
             ),
         )
 
@@ -471,11 +467,6 @@ class ServerSettings:
     """ASGI server and proxy header configuration."""
 
     APP_LOC: str = "app.server.asgi:create_app"
-    HOST: str = field(default_factory=get_env("LITESTAR_HOST", "0.0.0.0"))  # noqa: S104
-    PORT: int = field(default_factory=get_env("LITESTAR_PORT", 8000))
-    KEEPALIVE: int = field(default_factory=get_env("LITESTAR_KEEPALIVE", 65))
-    RELOAD: bool = field(default_factory=get_env("LITESTAR_RELOAD", False))
-    RELOAD_DIRS: list[str] = field(default_factory=get_env("LITESTAR_RELOAD_DIRS", [f"{BASE_DIR}"]))
     LITESTAR_TRUSTED_PROXIES: list[str] = field(default_factory=get_env("LITESTAR_TRUSTED_PROXIES", [], list[str]))
 
     def trusted_proxy_networks(self) -> list[str]:
@@ -564,23 +555,14 @@ class AppSettings:
 
     NAME: str = field(default_factory=lambda: "Litestar Fullstack Template")
     VERSION: str = field(default=f"v{current_version}")
-    CONTACT_NAME: str = field(default="Admin")
-    CONTACT_EMAIL: str = field(default="admin@localhost")
     URL: str = field(default_factory=get_env("APP_URL", "http://localhost:8000"))
     DEBUG: bool = field(default_factory=get_env("LITESTAR_DEBUG", False))
-    SECRET_KEY: str = field(
-        default_factory=get_env("SECRET_KEY", binascii.hexlify(os.urandom(32)).decode(encoding="utf-8")),
-    )
-    ALLOWED_CORS_ORIGINS: list[str] | str = field(default_factory=get_env("ALLOWED_CORS_ORIGINS", ["*"], list[str]))
+    SECRET_KEY: str = field(default_factory=get_env("SECRET_KEY", secrets.token_hex(32)))
+    ALLOWED_CORS_ORIGINS: list[str] = field(default_factory=get_env("ALLOWED_CORS_ORIGINS", ["*"], list[str]))
     COOKIE_SECURE: bool = field(default_factory=get_env("COOKIE_SECURE", False))
-    STATIC_DIR: Path = field(default_factory=get_env("STATIC_DIR", STATIC_DIR))
-    STATIC_URL: str = field(default_factory=get_env("STATIC_URL", "/static/web/"))
-    BASE_URL: str | None = None
-    DEV_MODE: bool = field(default_factory=get_env("VITE_DEV_MODE", False))
     ENABLE_INSTRUMENTATION: bool = False
     GITHUB_OAUTH2_CLIENT_ID: str = field(default_factory=get_env("GITHUB_OAUTH2_CLIENT_ID", ""))
     GITHUB_OAUTH2_CLIENT_SECRET: str = field(default_factory=get_env("GITHUB_OAUTH2_CLIENT_SECRET", ""))
-    ENV_SECRETS: str = field(default_factory=get_env("ENV_SECRETS", "runtime-secrets"))
 
     @property
     def github_oauth_enabled(self) -> bool:
@@ -594,26 +576,13 @@ class AppSettings:
 
     def get_cors_config(self) -> CORSConfig:
         """Return CORS configuration."""
-        return CORSConfig(allow_origins=cast("list[str]", self.ALLOWED_CORS_ORIGINS), allow_credentials=True)
-
-    def __post_init__(self) -> None:
-        if isinstance(self.ALLOWED_CORS_ORIGINS, str):
-            if self.ALLOWED_CORS_ORIGINS.startswith("[") and self.ALLOWED_CORS_ORIGINS.endswith("]"):
-                try:
-                    self.ALLOWED_CORS_ORIGINS = json.loads(self.ALLOWED_CORS_ORIGINS)  # pyright: ignore[reportConstantRedefinition]
-                except (SyntaxError, ValueError):
-                    msg = "ALLOWED_CORS_ORIGINS is not a valid list representation."
-                    raise ValueError(msg) from None
-            else:
-                self.ALLOWED_CORS_ORIGINS = [host.strip() for host in self.ALLOWED_CORS_ORIGINS.split(",")]  # pyright: ignore[reportConstantRedefinition]
+        return CORSConfig(allow_origins=self.ALLOWED_CORS_ORIGINS, allow_credentials=True)
 
 
 @dataclass
 class LogSettings:
     """Structured logging configuration."""
 
-    EXCLUDE_PATHS: str = r"\A(?!x)x"
-    INCLUDE_COMPRESSED_BODY: bool = False
     LEVEL: int = field(default_factory=get_env("LOG_LEVEL", 30))
     OBFUSCATE_COOKIES: set[str] = field(
         default_factory=lambda: {
@@ -724,36 +693,15 @@ class Settings:
             Cached top-level ``Settings`` instance.
         """
         logger = structlog.get_logger()
-        env_file = Path(f"{os.curdir}/{dotenv_filename}")
+        env_file = Path(dotenv_filename)
         if env_file.is_file():
             console.print(f"[yellow]Loading environment configuration from {dotenv_filename}[/]")
             load_dotenv(env_file, override=False)
         try:
-            app = AppSettings()
-            db = DatabaseSettings()
-            vite = ViteSettings()
-            server = ServerSettings()
-            queues = QueueSettings()
-            security = SecuritySettings()
-            mcp = MCPSettings()
-            log = LogSettings()
-            email = EmailSettings()
-            storage = StorageSettings()
+            return cls()
         except Exception as exc:  # noqa: BLE001
             logger.fatal("Could not load settings. %s", exc)
             sys.exit(1)
-        return Settings(
-            app=app,
-            db=db,
-            vite=vite,
-            server=server,
-            queues=queues,
-            security=security,
-            mcp=mcp,
-            log=log,
-            email=email,
-            storage=storage,
-        )
 
 
 def get_settings(dotenv_filename: str = ".env") -> Settings:

@@ -2,96 +2,35 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 
 import pytest
-from advanced_alchemy.base import orm_registry
-from advanced_alchemy.extensions.litestar import SQLAlchemyPlugin
-from litestar import Litestar, get
 from litestar.testing import AsyncTestClient
-from litestar_security import CSRF_REQUIRED_OPT_KEY, SecurityPlugin, public
-from litestar_security.accounts import Argon2PasswordHasher
 from litestar_security.context import CredentialRestrictions
 
-from app.db import models as m
-from app.domain.accounts.security import (
-    APIKeyStore,
-    build_api_key_service,
-    build_csrf_config,
-    build_security_config,
-    build_session_middleware,
-    build_session_store,
-    require_application_access,
-)
+from app.domain.accounts.security import APIKeyStore, build_api_key_service
 from app.domain.tags.controllers import TagController
 from app.domain.tags.services import TagService
 from app.lib.secrets import API_KEY_PEPPER_INFO, derive_subkey
-from app.lib.settings import AppSettings, DatabaseSettings, SecuritySettings, Settings
-from tests.factories import grant_application_access
+from tests.unit.helpers import build_unit_app, login_csrf_client, seed_test_user
 
 if TYPE_CHECKING:
     from pathlib import Path
 
     from advanced_alchemy.extensions.litestar import SQLAlchemyAsyncConfig
+    from litestar import Litestar
+
+    from app.lib.settings import Settings
 
 pytestmark = pytest.mark.anyio
 
 
 async def _build_tags_app(tmp_path: Path, name: str) -> tuple[Litestar, SQLAlchemyAsyncConfig, Settings]:
-    db_cfg = DatabaseSettings(URL=f"sqlite+aiosqlite:///{tmp_path / name}").get_config()
-    async with db_cfg.get_engine().begin() as conn:
-        await conn.run_sync(orm_registry.metadata.create_all)
-
-    settings = Settings(
-        app=AppSettings(SECRET_KEY="tags-test-secret", COOKIE_SECURE=False),
-        security=SecuritySettings(COOKIE_SECURE=False),
-    )
-
-    @get("/api/csrf", opt={"auth": public(), CSRF_REQUIRED_OPT_KEY: True})
-    async def csrf_bootstrap() -> dict[str, bool]:
-        return {"ok": True}
-
-    sec_cfg = build_security_config(settings, db_cfg)
-    app = Litestar(
-        route_handlers=[csrf_bootstrap, TagController],
-        plugins=[SQLAlchemyPlugin(config=db_cfg), SecurityPlugin(sec_cfg)],
-        middleware=[build_session_middleware(settings)],
-        csrf_config=build_csrf_config(settings),
-        stores={"sessions": build_session_store(db_cfg)},
-        guards=[require_application_access],
-    )
-    return app, db_cfg, settings
+    return await build_unit_app(tmp_path, name, secret_key="tags-test-secret", route_handlers=[TagController])
 
 
-async def _seed_user(db_cfg: SQLAlchemyAsyncConfig, *, email: str, is_superuser: bool = False) -> m.User:
-    hashed = await Argon2PasswordHasher().hash("StrongPassword!123")
-    async with db_cfg.get_session() as session:
-        user = m.User(
-            email=email,
-            name="Tag User",
-            hashed_password=hashed,
-            is_active=True,
-            is_verified=True,
-            is_superuser=is_superuser,
-        )
-        session.add(user)
-        await session.commit()
-        await session.refresh(user)
-        await grant_application_access(session, user)
-        return user
-
-
-async def _login(client: AsyncTestClient[Any], email: str) -> str:
-    boot = await client.get("/api/csrf")
-    assert boot.status_code == 200
-    csrf = client.cookies.get("XSRF-TOKEN") or ""
-    resp = await client.post(
-        "/api/access/login",
-        json={"identifier": email, "password": "StrongPassword!123"},
-        headers={"X-XSRF-TOKEN": csrf},
-    )
-    assert resp.status_code in {200, 201, 204}, resp.text
-    return client.cookies.get("XSRF-TOKEN") or csrf
+_seed_user = seed_test_user
+_login = login_csrf_client
 
 
 async def test_tag_service_slugs_and_controller_auth_matrix(tmp_path: Path) -> None:
@@ -104,6 +43,10 @@ async def test_tag_service_slugs_and_controller_auth_matrix(tmp_path: Path) -> N
         t2 = await tag_svc.create({"name": "Python API"}, auto_commit=True)
         assert t1.slug == "python-api"
         assert t2.slug != t1.slug
+        t1_unchanged = await tag_svc.update(
+            {"name": "Python API", "description": "Updated"}, item_id=t1.id, auto_commit=True
+        )
+        assert t1_unchanged.slug == "python-api"
 
     key_svc = build_api_key_service(
         APIKeyStore(db_cfg),
@@ -153,3 +96,34 @@ async def test_tag_service_slugs_and_controller_auth_matrix(tmp_path: Path) -> N
         assert updated.status_code == 200
         deleted = await admin_client.delete(f"/api/tags/{created_id}", headers={"X-XSRF-TOKEN": csrf})
         assert deleted.status_code in {200, 204}
+
+
+async def test_api_key_header_credentials_exempt_from_csrf_while_session_enforces_csrf(tmp_path: Path) -> None:
+    app, db_cfg, settings = await _build_tags_app(tmp_path, "tags_csrf.sqlite3")
+    regular = await _seed_user(db_cfg, email="csrf-user@example.com", is_superuser=False)
+
+    key_svc = build_api_key_service(
+        APIKeyStore(db_cfg),
+        derive_subkey(settings.app.SECRET_KEY, API_KEY_PEPPER_INFO),
+    )
+    issued = await key_svc.issue(
+        subject_id=str(regular.id),
+        restrictions=CredentialRestrictions(scopes=frozenset({"read", "write", "mcp"})),
+    )
+
+    async with AsyncTestClient(app=app) as header_only_client:
+        created = await header_only_client.post(
+            "/api/tags",
+            json={"name": "Header Exempt"},
+            headers={"Authorization": f"Bearer {issued.value}"},
+        )
+        assert created.status_code == 201, created.text
+        assert created.json()["slug"] == "header-exempt"
+
+    async with AsyncTestClient(app=app) as session_client:
+        await _login(session_client, regular.email)
+        blocked = await session_client.post(
+            "/api/tags",
+            json={"name": "Missing CSRF"},
+        )
+        assert blocked.status_code == 403

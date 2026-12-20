@@ -5,7 +5,13 @@ from functools import lru_cache
 from typing import TYPE_CHECKING
 
 import structlog
-from advanced_alchemy.exceptions import DuplicateKeyError, ForeignKeyError, NotFoundError
+from advanced_alchemy.exceptions import (
+    DuplicateKeyError,
+    ForeignKeyError,
+    IntegrityError,
+    InvalidCursorError,
+    NotFoundError,
+)
 from litestar.exceptions import HTTPException
 from litestar.serialization import encode_json
 from litestar.status_codes import HTTP_500_INTERNAL_SERVER_ERROR
@@ -158,8 +164,7 @@ def stdlib_logger_processors(as_json: bool) -> list[Processor]:
         structlog.processors.TimeStamper(fmt="iso"),
         structlog.stdlib.add_log_level,
         structlog.stdlib.ExtraAdder(),
-        EventFilter(["color_message"]),
-        EventFilter(["message"]),
+        EventFilter(["color_message", "message"]),
         structlog.stdlib.ProcessorFormatter.remove_processors_meta,
         structlog.dev.ConsoleRenderer(
             colors=True,
@@ -185,6 +190,14 @@ def log_server_error(logger: Logger, scope: Scope, stack_trace: list[str]) -> No
     error = sys.exc_info()[1]
     if isinstance(error, HTTPException) and error.status_code < HTTP_500_INTERNAL_SERVER_ERROR:
         return
-    if isinstance(error, ApplicationClientError | NotFoundError | DuplicateKeyError | ForeignKeyError):
+    if isinstance(
+        error,
+        ApplicationClientError
+        | NotFoundError
+        | IntegrityError
+        | DuplicateKeyError
+        | ForeignKeyError
+        | InvalidCursorError,
+    ):
         return
     logger.error("Uncaught exception", connection_type=scope["type"], path=scope["path"], exc_info=error)

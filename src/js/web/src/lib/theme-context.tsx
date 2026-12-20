@@ -1,39 +1,84 @@
-import { createContext, useContext, useEffect, useState } from "react"
+import { createContext, useCallback, useContext, useEffect, useState } from "react"
 
-type Theme = "light" | "dark"
+export type Theme = "light" | "dark" | "system"
+export type ResolvedTheme = "light" | "dark"
 
 interface ThemeContextValue {
   theme: Theme
+  resolvedTheme: ResolvedTheme
+  setTheme: (theme: Theme) => void
   toggleTheme: () => void
 }
 
 const ThemeContext = createContext<ThemeContextValue | undefined>(undefined)
+
+const DARK_MEDIA_QUERY = "(prefers-color-scheme: dark)"
+
+function isTheme(value: string | null): value is Theme {
+  return value === "light" || value === "dark" || value === "system"
+}
+
+function getSystemTheme(): ResolvedTheme {
+  if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
+    return "light"
+  }
+  return window.matchMedia(DARK_MEDIA_QUERY).matches ? "dark" : "light"
+}
 
 interface ThemeProviderProps {
   children: React.ReactNode
 }
 
 export function ThemeProvider({ children }: Readonly<ThemeProviderProps>) {
-  const [theme, setTheme] = useState<Theme>(() => {
+  const [theme, setThemeState] = useState<Theme>(() => {
     if (typeof window !== "undefined") {
-      const savedTheme = localStorage.getItem("theme") as Theme
-      return savedTheme || "light"
+      const savedTheme = localStorage.getItem("theme")
+      if (isTheme(savedTheme)) {
+        return savedTheme
+      }
     }
-    return "light"
+    return "system"
   })
+
+  const [systemTheme, setSystemTheme] = useState<ResolvedTheme>(getSystemTheme)
+
+  useEffect(() => {
+    if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
+      return
+    }
+    const mediaQuery = window.matchMedia(DARK_MEDIA_QUERY)
+    const updateSystemTheme = () => {
+      setSystemTheme(mediaQuery.matches ? "dark" : "light")
+    }
+    updateSystemTheme()
+    mediaQuery.addEventListener("change", updateSystemTheme)
+    return () => {
+      mediaQuery.removeEventListener("change", updateSystemTheme)
+    }
+  }, [])
+
+  const resolvedTheme: ResolvedTheme = theme === "system" ? systemTheme : theme
 
   useEffect(() => {
     const root = window.document.documentElement
     root.classList.remove("light", "dark")
-    root.classList.add(theme)
+    root.classList.add(resolvedTheme)
+    root.style.colorScheme = resolvedTheme
     localStorage.setItem("theme", theme)
-  }, [theme])
+  }, [theme, resolvedTheme])
 
-  const toggleTheme = () => {
-    setTheme((currentTheme) => (currentTheme === "light" ? "dark" : "light"))
-  }
+  const setTheme = useCallback((nextTheme: Theme) => {
+    setThemeState(nextTheme)
+  }, [])
 
-  return <ThemeContext.Provider value={{ theme, toggleTheme }}>{children}</ThemeContext.Provider>
+  const toggleTheme = useCallback(() => {
+    setThemeState((currentTheme) => {
+      const currentResolved = currentTheme === "system" ? getSystemTheme() : currentTheme
+      return currentResolved === "light" ? "dark" : "light"
+    })
+  }, [])
+
+  return <ThemeContext.Provider value={{ theme, resolvedTheme, setTheme, toggleTheme }}>{children}</ThemeContext.Provider>
 }
 
 export function useTheme() {

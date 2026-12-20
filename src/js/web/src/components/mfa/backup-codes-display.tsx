@@ -1,3 +1,4 @@
+import { Copy, Download } from "lucide-react"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -19,16 +20,34 @@ export function BackupCodesDisplay({ codes, description }: Readonly<BackupCodesD
     }
   }
 
+  const handleDownload = () => {
+    const content = `Litestar Fullstack Recovery Codes\n\n${nonEmptyCodes.join("\n")}\n`
+    const blob = new Blob([content], { type: "text/plain;charset=utf-8" })
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement("a")
+    link.href = url
+    link.download = "litestar-recovery-codes.txt"
+    link.click()
+    URL.revokeObjectURL(url)
+  }
+
   return (
     <Card>
-      <CardHeader className="flex flex-row items-center justify-between">
+      <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
         <div>
           <CardTitle>Backup codes</CardTitle>
           <p className="text-muted-foreground text-sm">{description}</p>
         </div>
-        <Button variant="outline" size="sm" onClick={handleCopy}>
-          Copy
-        </Button>
+        <div className="flex items-center gap-2">
+          <Button type="button" variant="outline" size="sm" onClick={handleCopy}>
+            <Copy className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
+            Copy
+          </Button>
+          <Button type="button" variant="outline" size="sm" onClick={handleDownload}>
+            <Download className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
+            Download .txt
+          </Button>
+        </div>
       </CardHeader>
       <CardContent>
         <div className="grid gap-2 sm:grid-cols-2">

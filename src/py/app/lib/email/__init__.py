@@ -2,24 +2,10 @@
 
 from __future__ import annotations
 
-from litestar_email import (
-    EmailConfig,
-    EmailMessage,
-    EmailMultiAlternatives,
-    EmailPlugin,
-    EmailService,
-    InMemoryBackend,
-)
+from app.lib.email.service import AppEmailService, UserProtocol, build_template_renderer
 
-from app.lib.email.service import AppEmailService, UserProtocol
-
-__all__ = [
+__all__ = (
     "AppEmailService",
-    "EmailConfig",
-    "EmailMessage",
-    "EmailMultiAlternatives",
-    "EmailPlugin",
-    "EmailService",
-    "InMemoryBackend",
     "UserProtocol",
-]
+    "build_template_renderer",
+)

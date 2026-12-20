@@ -2,111 +2,47 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 
 import pytest
-from advanced_alchemy.base import orm_registry
-from advanced_alchemy.extensions.litestar import SQLAlchemyPlugin
-from litestar import Litestar, get
 from litestar.testing import AsyncTestClient
 from litestar_queues import QueueConfig, QueuePlugin, WorkerConfig
-from litestar_security import CSRF_REQUIRED_OPT_KEY, SecurityPlugin, public
-from litestar_security.accounts import Argon2PasswordHasher
 from litestar_security.context import CredentialRestrictions
 
 from app.db import models as m
-from app.domain.accounts.security import (
-    APIKeyStore,
-    build_api_key_service,
-    build_csrf_config,
-    build_security_config,
-    build_session_middleware,
-    build_session_store,
-    require_application_access,
-)
+from app.domain.accounts.security import APIKeyStore, build_api_key_service
 from app.domain.teams.controllers import TeamController, TeamInvitationController, TeamMemberController
 from app.lib.secrets import API_KEY_PEPPER_INFO, derive_subkey
-from app.lib.settings import AppSettings, DatabaseSettings, SecuritySettings, Settings
-from tests.factories import grant_application_access
+from tests.unit.helpers import build_unit_app, login_csrf_client, seed_test_user
 
 if TYPE_CHECKING:
     from pathlib import Path
 
     from advanced_alchemy.extensions.litestar import SQLAlchemyAsyncConfig
+    from litestar import Litestar
+
+    from app.lib.settings import Settings
 
 pytestmark = pytest.mark.anyio
 
 
 async def _build_teams_app(tmp_path: Path, name: str) -> tuple[Litestar, SQLAlchemyAsyncConfig, Settings]:
-    db_cfg = DatabaseSettings(URL=f"sqlite+aiosqlite:///{tmp_path / name}").get_config()
-    async with db_cfg.get_engine().begin() as conn:
-        await conn.run_sync(orm_registry.metadata.create_all)
-
-    settings = Settings(
-        app=AppSettings(SECRET_KEY="teams-guards-secret", COOKIE_SECURE=False),
-        security=SecuritySettings(COOKIE_SECURE=False),
-    )
-
-    @get("/api/csrf", opt={"auth": public(), CSRF_REQUIRED_OPT_KEY: True})
-    async def csrf_bootstrap() -> dict[str, bool]:
-        return {"ok": True}
-
-    sec_cfg = build_security_config(settings, db_cfg)
     queue_cfg = QueueConfig(
         queue_backend="memory",
         execution_backend="immediate",
         worker=WorkerConfig(placement="external"),
     )
-    app = Litestar(
-        route_handlers=[csrf_bootstrap, TeamController, TeamMemberController, TeamInvitationController],
-        plugins=[
-            SQLAlchemyPlugin(config=db_cfg),
-            QueuePlugin(config=queue_cfg),
-            SecurityPlugin(sec_cfg),
-        ],
-        middleware=[build_session_middleware(settings)],
-        csrf_config=build_csrf_config(settings),
-        stores={"sessions": build_session_store(db_cfg)},
-        guards=[require_application_access],
+    return await build_unit_app(
+        tmp_path,
+        name,
+        secret_key="teams-guards-secret",
+        route_handlers=[TeamController, TeamMemberController, TeamInvitationController],
+        extra_plugins=[QueuePlugin(config=queue_cfg)],
     )
-    return app, db_cfg, settings
 
 
-async def _seed_user(
-    db_cfg: SQLAlchemyAsyncConfig,
-    *,
-    email: str,
-    name: str = "User",
-    is_superuser: bool = False,
-) -> m.User:
-    hashed = await Argon2PasswordHasher().hash("StrongPassword!123")
-    async with db_cfg.get_session() as session:
-        user = m.User(
-            email=email,
-            name=name,
-            hashed_password=hashed,
-            is_active=True,
-            is_verified=True,
-            is_superuser=is_superuser,
-        )
-        session.add(user)
-        await session.commit()
-        await session.refresh(user)
-        await grant_application_access(session, user)
-        return user
-
-
-async def _login(client: AsyncTestClient[Any], email: str) -> str:
-    boot = await client.get("/api/csrf")
-    assert boot.status_code == 200
-    csrf_token = client.cookies.get("XSRF-TOKEN") or ""
-    resp = await client.post(
-        "/api/access/login",
-        json={"identifier": email, "password": "StrongPassword!123"},
-        headers={"X-XSRF-TOKEN": csrf_token},
-    )
-    assert resp.status_code in {200, 201, 204}, resp.text
-    return client.cookies.get("XSRF-TOKEN") or csrf_token
+_seed_user = seed_test_user
+_login = login_csrf_client
 
 
 async def _seed_team_roles(

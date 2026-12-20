@@ -6,7 +6,7 @@ from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any
 from uuid import UUID
 
-from litestar_queues import NonRetryableError, RetryBackoff, get_current_task_context, task
+from litestar_queues import NonRetryableError, RetryBackoff, get_current_task_context, non_retryable, task
 from sqlalchemy import select
 
 from app.db import models as m
@@ -35,6 +35,7 @@ async def run_export_team_summary(
     try:
         requested_team_id = UUID(team_id)
     except ValueError as exc:
+        non_retryable(_TEAM_NOT_FOUND)
         raise NonRetryableError(_TEAM_NOT_FOUND) from exc
 
     context = get_current_task_context()
@@ -44,6 +45,7 @@ async def run_export_team_summary(
     async with alchemy_config.get_session() as db_session:
         team = await db_session.scalar(select(m.Team).where(m.Team.id == requested_team_id))
         if team is None:
+            non_retryable(_TEAM_NOT_FOUND)
             raise NonRetryableError(_TEAM_NOT_FOUND)
         member_count = await count_rows(db_session, m.TeamMember, m.TeamMember.team_id == team.id)
         if context is not None:

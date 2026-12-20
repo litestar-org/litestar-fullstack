@@ -33,4 +33,31 @@ describe("CreateTeamForm", () => {
     await waitFor(() => expect(router.state.location.pathname).toBe("/teams"))
     expect(await screen.findByText("Showing 2 of 2 teams")).toBeInTheDocument()
   })
+
+  it("selects a clicked tag suggestion without onBlur adding the partial typed prefix", async () => {
+    let submitted: { tags?: string[] } = {}
+    mockApi({
+      "GET /api/me": buildUser(),
+      "GET /api/teams": { items: [], total: 0 },
+      "GET /api/tags": { items: [{ id: "tag-1", name: "platform", slug: "platform" }], total: 1 },
+      "POST /api/teams": async (request) => {
+        submitted = await request.json()
+        return jsonResponse(buildTeam({ id: "team-2", name: "Infra", slug: "infra" }), 201)
+      },
+    })
+
+    const user = userEvent.setup()
+    const { router } = renderApp("/teams/new")
+
+    await user.type(await screen.findByPlaceholderText("Engineering"), "Infra")
+    await user.type(screen.getByPlaceholderText("Type a tag and press Enter..."), "plat")
+    await user.click(await screen.findByRole("button", { name: /platform/i }))
+
+    expect(screen.queryByRole("button", { name: /remove plat$/i })).not.toBeInTheDocument()
+    expect(screen.getByRole("button", { name: /remove platform/i })).toBeInTheDocument()
+
+    await user.click(screen.getByRole("button", { name: "Create Team" }))
+    await waitFor(() => expect(router.state.location.pathname).toBe("/teams"))
+    expect(submitted.tags).toEqual(["platform"])
+  })
 })

@@ -45,9 +45,9 @@ function isMfaChallengePayload(error: unknown): error is LocalMfaChallenge {
     typeof error === "object" &&
     error !== null &&
     "challenge" in error &&
-    "account_id" in error &&
+    "accountId" in error &&
     typeof (error as { challenge?: unknown }).challenge === "string" &&
-    typeof (error as { account_id?: unknown }).account_id === "string"
+    typeof (error as { accountId?: unknown }).accountId === "string"
   )
 }
 
@@ -81,12 +81,12 @@ export const useAuthStore = create<AuthState>()(
 
           if (response?.status === 403 && isMfaChallengePayload(loginError)) {
             const methods = Array.isArray(loginError.methods) ? loginError.methods : ["totp"]
-            const totpMethodIds = Array.isArray(loginError.totp_method_ids) ? loginError.totp_method_ids : []
+            const totpMethodIds = Array.isArray(loginError.totpMethodIds) ? loginError.totpMethodIds : []
             set({
               user: null,
               isAuthenticated: false,
               mfaChallenge: {
-                accountId: loginError.account_id,
+                accountId: loginError.accountId,
                 challenge: loginError.challenge,
                 methods,
                 totpMethodIds,
@@ -96,7 +96,7 @@ export const useAuthStore = create<AuthState>()(
               authenticated: false,
               mfaRequired: true,
               challengeToken: loginError.challenge,
-              accountId: loginError.account_id,
+              accountId: loginError.accountId,
               methods,
               totpMethodIds,
             }
@@ -134,7 +134,7 @@ export const useAuthStore = create<AuthState>()(
         set({ isLoading: true })
         try {
           const { data: ceremony, error: ceremonyError } = await passkeyAuthenticationOptions({
-            body: resolvedAccountId ? { account_id: resolvedAccountId } : {},
+            body: resolvedAccountId ? { accountId: resolvedAccountId } : {},
           })
           if (!ceremony) {
             toast.error(extractApiErrorMessage(ceremonyError, "Unable to start passkey sign-in"))
@@ -145,7 +145,7 @@ export const useAuthStore = create<AuthState>()(
           const assertion = await startAuthentication({ optionsJSON })
           const { error: verificationError } = await passkeyAuthenticationVerify({
             body: {
-              ...(resolvedAccountId ? { account_id: resolvedAccountId } : {}),
+              ...(resolvedAccountId ? { accountId: resolvedAccountId } : {}),
               binding: ceremony.binding ?? undefined,
               response: JSON.stringify(assertion),
             },

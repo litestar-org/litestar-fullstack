@@ -4,24 +4,21 @@ from __future__ import annotations
 
 from collections import Counter
 from datetime import UTC, datetime, timedelta
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 from uuid import uuid4
 
-import httpx
+import httpx2
 import pytest
 from advanced_alchemy.base import orm_registry
-from litestar_email import EmailConfig, InMemoryBackend
+from litestar_email import InMemoryBackend
+from litestar_email.exceptions import EmailAuthenticationError
 from litestar_queues import NonRetryableError, QueueConfig, QueueService, WorkerConfig
 from litestar_security.providers.oauth import ProviderGrant, ProviderIdentity, ProviderTokenSet, SecretStr
 from sqlalchemy import event, select
 
 from app import config as app_config
 from app.db import models as m
-from app.domain.accounts.jobs import (
-    run_refresh_oauth_tokens,
-    send_team_invitation_email_task,
-    send_verification_email_task,
-)
+from app.domain.accounts.jobs import run_refresh_oauth_tokens, send_email_task
 from app.domain.accounts.security import OAuthAccountStore, build_oauth_protector
 from app.domain.system.jobs import (
     export_team_summary,
@@ -29,6 +26,7 @@ from app.domain.system.jobs import (
     run_export_team_summary,
     scheduler_canary,
 )
+from app.lib.email import AppEmailService
 from app.lib.settings import AppSettings, DatabaseSettings, Settings
 
 if TYPE_CHECKING:
@@ -58,6 +56,10 @@ GITHUB_IDENTITY = ProviderIdentity(
 GITHUB_SCOPES = frozenset({"read:user", "user:email"})
 
 
+async def _public_dns(_host: str, _port: int) -> list[str]:
+    return ["140.82.121.4"]
+
+
 async def _make_db(tmp_path: Path, name: str) -> SQLAlchemyAsyncConfig:
     db_cfg = DatabaseSettings(URL=f"sqlite+aiosqlite:///{tmp_path / name}").get_config()
     async with db_cfg.get_engine().begin() as conn:
@@ -67,25 +69,33 @@ async def _make_db(tmp_path: Path, name: str) -> SQLAlchemyAsyncConfig:
 
 async def test_email_queue_tasks_deliver_to_inmemory_outbox(monkeypatch: pytest.MonkeyPatch) -> None:
     InMemoryBackend.clear()
-    monkeypatch.setattr(app_config, "email", EmailConfig(backend="memory", from_email="noreply@example.com"))
+    monkeypatch.setattr(app_config.email, "backend", "memory")
 
-    sent_verify = await send_verification_email_task(
-        email="alice@example.com",
-        token="verify-tok-123",
-        user_name="Alice",
-    )
-    sent_invite = await send_team_invitation_email_task(
+    welcome_msg = AppEmailService.build_welcome_message(email="alice@example.com", user_name="Alice")
+    invite_msg = AppEmailService.build_team_invitation_message(
         invitee_email="bob@example.com",
         inviter_name="Alice",
         team_name="Core Team",
         invitation_url="https://app.example.com/invite/abc",
     )
 
-    assert sent_verify is True
-    assert sent_invite is True
+    sent_welcome = await send_email_task(payload=welcome_msg.to_dict())
+    sent_invite = await send_email_task(payload=invite_msg.to_dict())
+
+    assert sent_welcome == 1
+    assert sent_invite == 1
     assert len(InMemoryBackend.outbox) == 2
     assert InMemoryBackend.outbox[0].to == ["alice@example.com"]
     assert InMemoryBackend.outbox[1].to == ["bob@example.com"]
+
+    async def _fail_send_messages(self: Any, messages: Any) -> int:
+        _ = (self, messages)
+        msg = "invalid smtp credentials"
+        raise EmailAuthenticationError(msg)
+
+    monkeypatch.setattr(InMemoryBackend, "send_messages", _fail_send_messages)
+    with pytest.raises(NonRetryableError):
+        await send_email_task(payload=welcome_msg.to_dict())
 
 
 async def test_cleanup_auth_tokens_prunes_expired_tokens_and_rate_limit_store(tmp_path: Path) -> None:
@@ -228,22 +238,26 @@ async def test_refresh_oauth_tokens_round_trips_store_aead_and_preserves_tokens(
     now = datetime.now(UTC)
     store, linked = await _link_expiring_github_account(db_cfg, now=now)
 
-    def _mock_handler(request: httpx.Request) -> httpx.Response:
-        assert str(request.url) == "https://github.com/login/oauth/access_token"
-        return httpx.Response(
+    def _mock_handler(request: httpx2.Request) -> httpx2.Response:
+        assert request.url.path == "/login/oauth/access_token"
+        assert request.headers.get("host") == "github.com"
+        return httpx2.Response(
             200,
             json={
                 "access_token": "new-access-token",
+                "token_type": "Bearer",
                 "refresh_token": "new-refresh-token",
+                "id_token": "old-id-token",
                 "expires_in": 3600,
-                "scope": "read:user user:email repo",
+                "scope": "read:user,user:email",
             },
         )
 
     counts = await run_refresh_oauth_tokens(
         db_cfg,
         settings=GITHUB_SETTINGS,
-        transport=httpx.MockTransport(_mock_handler),
+        transport=httpx2.MockTransport(_mock_handler),
+        resolver=_public_dns,
     )
     assert counts == {"processed": 1, "refreshed": 1, "skipped": 0, "failed": 0}
 
@@ -254,7 +268,26 @@ async def test_refresh_oauth_tokens_round_trips_store_aead_and_preserves_tokens(
     assert refreshed.tokens.refresh_token.get_secret_value() == "new-refresh-token"
     assert refreshed.tokens.id_token is not None
     assert refreshed.tokens.id_token.get_secret_value() == "old-id-token"
-    assert "repo" in refreshed.tokens.scopes
+    assert refreshed.tokens.scopes == GITHUB_SCOPES
+
+
+async def test_refresh_oauth_tokens_discards_tokens_on_invalid_grant(tmp_path: Path) -> None:
+    db_cfg = await _make_db(tmp_path, "oauth_refresh_invalid_grant.sqlite3")
+    now = datetime.now(UTC)
+    store, linked = await _link_expiring_github_account(db_cfg, now=now)
+
+    def _invalid_grant(request: httpx2.Request) -> httpx2.Response:
+        _ = request
+        return httpx2.Response(400, json={"error": "invalid_grant", "error_description": "expired"})
+
+    counts = await run_refresh_oauth_tokens(
+        db_cfg,
+        settings=GITHUB_SETTINGS,
+        transport=httpx2.MockTransport(_invalid_grant),
+        resolver=_public_dns,
+    )
+    assert counts == {"processed": 1, "refreshed": 0, "skipped": 0, "failed": 1}
+    assert await store.get_tokens(provider_account_id=linked.provider_account_id, now=now) is None
 
 
 async def test_refresh_oauth_tokens_holds_no_database_connection_while_calling_the_provider(tmp_path: Path) -> None:
@@ -266,12 +299,24 @@ async def test_refresh_oauth_tokens_holds_no_database_connection_while_calling_t
     event.listen(sync_engine, "close", lambda *_: connections.subtract(["open"]))
     open_during_provider_calls: list[int] = []
 
-    def _provider(request: httpx.Request) -> httpx.Response:
+    def _provider(request: httpx2.Request) -> httpx2.Response:
+        _ = request
         open_during_provider_calls.append(connections["open"])
-        return httpx.Response(200, json={"access_token": "new-access-token", "expires_in": 3600})
+        return httpx2.Response(
+            200,
+            json={
+                "access_token": "new-access-token",
+                "token_type": "Bearer",
+                "expires_in": 3600,
+                "scope": "read:user,user:email",
+            },
+        )
 
     counts = await run_refresh_oauth_tokens(
-        alchemy_config, settings=GITHUB_SETTINGS, transport=httpx.MockTransport(_provider)
+        alchemy_config,
+        settings=GITHUB_SETTINGS,
+        transport=httpx2.MockTransport(_provider),
+        resolver=_public_dns,
     )
 
     assert counts == {"processed": 1, "refreshed": 1, "skipped": 0, "failed": 0}
@@ -283,7 +328,8 @@ async def test_refresh_oauth_tokens_keeps_the_tokens_of_a_sign_in_made_during_th
     now = datetime.now(UTC)
     store, linked = await _link_expiring_github_account(alchemy_config, now=now)
 
-    async def _provider(request: httpx.Request) -> httpx.Response:
+    async def _provider(request: httpx2.Request) -> httpx2.Response:
+        _ = request
         await store.login(
             GITHUB_IDENTITY,
             ProviderGrant(scopes=GITHUB_SCOPES, expires_at=now + timedelta(minutes=2)),
@@ -292,10 +338,21 @@ async def test_refresh_oauth_tokens_keeps_the_tokens_of_a_sign_in_made_during_th
             retain_tokens=True,
             now=now,
         )
-        return httpx.Response(200, json={"access_token": "refreshed-access", "expires_in": 3600})
+        return httpx2.Response(
+            200,
+            json={
+                "access_token": "refreshed-access",
+                "token_type": "Bearer",
+                "expires_in": 3600,
+                "scope": "read:user,user:email",
+            },
+        )
 
     counts = await run_refresh_oauth_tokens(
-        alchemy_config, settings=GITHUB_SETTINGS, transport=httpx.MockTransport(_provider)
+        alchemy_config,
+        settings=GITHUB_SETTINGS,
+        transport=httpx2.MockTransport(_provider),
+        resolver=_public_dns,
     )
 
     assert counts == {"processed": 1, "refreshed": 0, "skipped": 1, "failed": 0}

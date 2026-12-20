@@ -6,7 +6,7 @@ from functools import partial
 from typing import TYPE_CHECKING, Any
 from urllib.parse import parse_qs, urlparse
 
-import httpx
+import httpx2
 import pytest
 from litestar import Litestar
 from litestar.testing import AsyncTestClient
@@ -32,22 +32,22 @@ async def _public_resolver(_host: str, _port: int) -> Sequence[str]:
     return ("140.82.112.3",)
 
 
-def _github_api(request: httpx.Request) -> httpx.Response:
+def _github_api(request: httpx2.Request) -> httpx2.Response:
     if request.url.path == "/login/oauth/access_token":
-        return httpx.Response(
+        return httpx2.Response(
             200, json={"access_token": "gho_test", "token_type": "bearer", "scope": "read:user,user:email"}
         )
     if request.url.path == "/user":
-        return httpx.Response(200, json={"id": 583231, "login": "octocat", "name": "The Octocat"})
+        return httpx2.Response(200, json={"id": 583231, "login": "octocat", "name": "The Octocat"})
     if request.url.path == "/user/emails":
-        return httpx.Response(200, json=[{"email": "octocat@example.com", "verified": True, "primary": True}])
-    return httpx.Response(404)
+        return httpx2.Response(200, json=[{"email": "octocat@example.com", "verified": True, "primary": True}])
+    return httpx2.Response(404)
 
 
 def _fake_github(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(
         "app.domain.accounts.security._config.GitHubOAuthProvider",
-        partial(GitHubOAuthProvider, transport=httpx.MockTransport(_github_api), resolver=_public_resolver),
+        partial(GitHubOAuthProvider, transport=httpx2.MockTransport(_github_api), resolver=_public_resolver),
     )
 
 
@@ -93,13 +93,12 @@ def _build_oauth_app(
 async def test_public_auth_config_reflects_enabled_oauth_providers(
     engine: AsyncEngine,
     sessionmaker: async_sessionmaker[AsyncSession],
-    db_schema: None,
     _patch_db: None,
     db_cleanup: None,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """``GET /api/config/auth`` reports configured OAuth providers, passkeys, and MFA flags."""
-    _ = (db_schema, _patch_db, db_cleanup)
+    _ = (_patch_db, db_cleanup)
     oauth_app = _build_oauth_app(engine, sessionmaker, monkeypatch)
     async with AsyncTestClient(app=oauth_app) as client:
         response = await client.get("/api/config/auth")
@@ -113,13 +112,12 @@ async def test_public_auth_config_reflects_enabled_oauth_providers(
 async def test_github_oauth_login_redirect_and_tampered_state_rejection(
     engine: AsyncEngine,
     sessionmaker: async_sessionmaker[AsyncSession],
-    db_schema: None,
     _patch_db: None,
     db_cleanup: None,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """GitHub login issues a signed redirect with state and rejects tampered callback state."""
-    _ = (db_schema, _patch_db, db_cleanup)
+    _ = (_patch_db, db_cleanup)
     oauth_app = _build_oauth_app(engine, sessionmaker, monkeypatch)
     async with AsyncTestClient(app=oauth_app) as client:
         response = await client.get(
@@ -157,13 +155,12 @@ async def test_github_oauth_login_redirect_and_tampered_state_rejection(
 async def test_github_callback_signs_in_and_returns_to_the_spa(
     engine: AsyncEngine,
     sessionmaker: async_sessionmaker[AsyncSession],
-    db_schema: None,
     _patch_db: None,
     db_cleanup: None,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """A completed GitHub sign-in redirects the browser to the SPA with a live session."""
-    _ = (db_schema, _patch_db, db_cleanup)
+    _ = (_patch_db, db_cleanup)
     _fake_github(monkeypatch)
     oauth_app = _build_oauth_app(engine, sessionmaker, monkeypatch)
     async with AsyncTestClient(app=oauth_app, base_url="https://app.example.test") as client:
@@ -183,13 +180,12 @@ async def test_github_callback_signs_in_and_returns_to_the_spa(
 async def test_github_cancellation_returns_to_the_spa_with_the_reason(
     engine: AsyncEngine,
     sessionmaker: async_sessionmaker[AsyncSession],
-    db_schema: None,
     _patch_db: None,
     db_cleanup: None,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Declining on GitHub's consent screen lands on the SPA callback page with ``access_denied``."""
-    _ = (db_schema, _patch_db, db_cleanup)
+    _ = (_patch_db, db_cleanup)
     _fake_github(monkeypatch)
     oauth_app = _build_oauth_app(engine, sessionmaker, monkeypatch)
     async with AsyncTestClient(app=oauth_app, base_url="https://app.example.test") as client:
@@ -210,13 +206,12 @@ async def test_github_cancellation_returns_to_the_spa_with_the_reason(
 async def test_oauth_disallowed_return_to_rejected(
     engine: AsyncEngine,
     sessionmaker: async_sessionmaker[AsyncSession],
-    db_schema: None,
     _patch_db: None,
     db_cleanup: None,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Disallowed external ``return_to`` URLs are rejected by ``OAuthRedirectPolicy``."""
-    _ = (db_schema, _patch_db, db_cleanup)
+    _ = (_patch_db, db_cleanup)
     oauth_app = _build_oauth_app(engine, sessionmaker, monkeypatch)
     async with AsyncTestClient(app=oauth_app) as client:
         response = await client.get(
@@ -230,13 +225,12 @@ async def test_oauth_disallowed_return_to_rejected(
 async def test_oauth_accounts_list_requires_authentication(
     engine: AsyncEngine,
     sessionmaker: async_sessionmaker[AsyncSession],
-    db_schema: None,
     _patch_db: None,
     db_cleanup: None,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Linking an OAuth account fails closed for unauthenticated callers."""
-    _ = (db_schema, _patch_db, db_cleanup)
+    _ = (_patch_db, db_cleanup)
     oauth_app = _build_oauth_app(engine, sessionmaker, monkeypatch)
     async with AsyncTestClient(app=oauth_app) as client:
         await client.get("/api/config/auth")

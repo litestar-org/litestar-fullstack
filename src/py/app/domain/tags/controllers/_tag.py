@@ -6,17 +6,15 @@ from uuid import UUID
 
 from advanced_alchemy.extensions.litestar.providers import (
     FilterConfig,
-    create_filter_dependencies,
-    create_service_provider,
+    create_service_dependencies,
 )
 from advanced_alchemy.filters import FilterSet, FilterTypes
 from advanced_alchemy.service.pagination import OffsetPagination
 from litestar import delete, get, patch, post
-from litestar.di import Provide
-from litestar.params import Dependency, Parameter
+from litestar.di import NamedDependency
+from litestar.params import JSONBody, Parameter, SkipValidation
 from litestar_security import (
     AuthenticationPolicy,
-    CurrentUser,
     SecureController,
     any_of,
     required,
@@ -46,22 +44,19 @@ class TagFilterSet(FilterSet[m.Tag]):
     }
 
 
-provide_tags_service = create_service_provider(
-    TagService,
-    load=[selectinload(m.Tag.teams)],
-    error_messages={"duplicate_key": "This tag already exists.", "integrity": "Tag operation failed."},
-)
-
-
 class TagController(SecureController):
     """Handles workspace tag catalog reads, authenticated creation, and superuser administration."""
 
     path = "/api/tags"
     tags = ["Tags"]
     auth: ClassVar[AuthenticationPolicy] = required("session")
-    dependencies = {
-        "tags_service": Provide(provide_tags_service),
-    } | create_filter_dependencies(TagFilterSet)
+    dependencies = create_service_dependencies(
+        TagService,
+        key="tags_service",
+        load=[selectinload(m.Tag.teams)],
+        error_messages={"duplicate_key": "This tag already exists.", "integrity": "Tag operation failed."},
+        filters=TagFilterSet,
+    )
 
     @get(
         operation_id="ListTags",
@@ -72,15 +67,13 @@ class TagController(SecureController):
     async def list_tags(
         self,
         tags_service: TagService,
-        current_user: CurrentUser[m.User],
-        filters: Annotated[list[FilterTypes], Dependency(skip_validation=True)],
+        filters: NamedDependency[SkipValidation[list[FilterTypes]]],
     ) -> OffsetPagination[Tag]:
         """List tags in the workspace catalog.
 
         Returns:
             Paginated workspace tags.
         """
-        _ = current_user
         tags, total = await tags_service.get_many_and_count(*filters)
         return tags_service.to_schema(tags, total, filters, schema_type=Tag)
 
@@ -88,7 +81,6 @@ class TagController(SecureController):
     async def get_tag(
         self,
         tags_service: TagService,
-        current_user: CurrentUser[m.User],
         tag_id: Annotated[UUID, Parameter(title="Tag ID", description="The tag to retrieve.")],
     ) -> Tag:
         """Get a tag by ID.
@@ -96,7 +88,6 @@ class TagController(SecureController):
         Returns:
             The matching tag.
         """
-        _ = current_user
         tag = await tags_service.get(tag_id)
         return tags_service.to_schema(tag, schema_type=Tag)
 
@@ -106,19 +97,18 @@ class TagController(SecureController):
         opt={"auth": any_of("session", "api-key")},
         mcp_tool="create_tag",
         mcp_description="Create a new tag in the workspace catalog.",
+        mcp_annotations={"readOnlyHint": False, "destructiveHint": False, "idempotentHint": False},
     )
     async def create_tag(
         self,
         tags_service: TagService,
-        current_user: CurrentUser[m.User],
-        data: TagCreate,
+        data: JSONBody[TagCreate],
     ) -> Tag:
         """Create a new tag in the workspace catalog.
 
         Returns:
             The created tag.
         """
-        _ = current_user
         tag = await tags_service.create(data.to_dict(), auto_commit=True)
         return tags_service.to_schema(tag, schema_type=Tag)
 
@@ -130,7 +120,7 @@ class TagController(SecureController):
     async def update_tag(
         self,
         tags_service: TagService,
-        data: TagUpdate,
+        data: JSONBody[TagUpdate],
         tag_id: Annotated[UUID, Parameter(title="Tag ID", description="The tag to update.")],
     ) -> Tag:
         """Update a tag.

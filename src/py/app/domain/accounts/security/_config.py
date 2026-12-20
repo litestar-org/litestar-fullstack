@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING, Any, cast
 from urllib.parse import urlparse
 
@@ -25,14 +25,18 @@ from litestar_security.accounts import (
     LocalAuthSecrets,
     NotificationCommand,
     PurposeTokenCodec,
+    RateLimiter,
+    RateLimitPolicy,
     RecoveryCodePepper,
     RegistrationMode,
     RegistrationPolicy,
     SessionBindingConfig,
     StepUpService,
+    StoreRateLimiter,
     forwarded_client_key,
     trusted_client_key,
 )
+from litestar_security.accounts._rate_limits import DEFAULT_RATE_LIMIT_POLICIES
 from litestar_security.providers.api_key import APIKeyConfig
 from litestar_security.providers.oauth import (
     GitHubOAuthProvider,
@@ -51,23 +55,20 @@ from litestar_security.providers.oauth import (
 )
 
 from app.db import models as m
-from app.domain.accounts.security._account import AccountStore
-from app.domain.accounts.security._api_key import APIKeyIdentityResolver, APIKeyStore
-from app.domain.accounts.security._audit import AuditLogEventSink
+from app.domain.accounts.security._account import AccountStore, AuditLogEventSink
 from app.domain.accounts.security._authorization import RoleResolver
-from app.domain.accounts.security._mfa import (
+from app.domain.accounts.security._stores import (
+    APIKeyIdentityResolver,
+    APIKeyStore,
     MFAChallengeStore,
     MFAFactorStore,
-    StepUpGrantStore,
-    build_secret_protector,
-)
-from app.domain.accounts.security._oauth import (
     OAuthAccountStore,
     OAuthTransactionStore,
+    PasskeyStore,
+    StepUpGrantStore,
     build_oauth_protector,
+    build_secret_protector,
 )
-from app.domain.accounts.security._passkey import PasskeyStore
-from app.domain.accounts.security._rate_limit import build_rate_limiter
 from app.domain.accounts.services import PASSWORD_POLICY
 from app.lib.secrets import (
     API_KEY_PEPPER_INFO,
@@ -80,7 +81,7 @@ from app.lib.secrets import (
 )
 
 if TYPE_CHECKING:
-    from collections.abc import Awaitable, Callable, Sequence
+    from collections.abc import Awaitable, Callable, Mapping, Sequence
 
     from advanced_alchemy.extensions.litestar import SQLAlchemyAsyncConfig
     from litestar import Request
@@ -97,26 +98,45 @@ _ACCESS_ROUTE_PREFIX = "/api/access"
 _OAUTH_ROUTE_PREFIX = "/api/auth"
 _GITHUB_CALLBACK_PAGE = "/auth/github/callback"
 _OAUTH_RETURN_PATHS = frozenset({"/", "/home", "/dashboard", "/settings/security", _GITHUB_CALLBACK_PAGE})
-_VERIFICATION_EMAIL_TASK = "email.send_verification"
-_RECOVERY_EMAIL_TASK = "email.send_password_reset"
-
-_TEMPLATE_TASK_MAP: dict[str, str] = {
-    "local.verify": _VERIFICATION_EMAIL_TASK,
-    "local.recovery": _RECOVERY_EMAIL_TASK,
-    "verification": _VERIFICATION_EMAIL_TASK,
-    "email_verification": _VERIFICATION_EMAIL_TASK,
-    "recovery": _RECOVERY_EMAIL_TASK,
-    "password_reset": _RECOVERY_EMAIL_TASK,
-    "password_reset_confirmation": "email.send_password_reset_confirmation",
-}
+_KNOWN_NOTIFICATION_TEMPLATES = frozenset(
+    {
+        "local.verify",
+        "local.recovery",
+        "verification",
+        "email_verification",
+        "recovery",
+        "password_reset",
+        "password_reset_confirmation",
+    }
+)
 
 __all__ = (
     "build_csrf_config",
     "build_notification_handler",
+    "build_rate_limiter",
     "build_security_config",
     "build_session_middleware",
     "build_session_store",
 )
+
+
+def build_rate_limiter(
+    alchemy_config: SQLAlchemyAsyncConfig,
+    *,
+    policies: Mapping[str, RateLimitPolicy] | None = None,
+    clock: Callable[[], datetime] | None = None,
+) -> RateLimiter:
+    """Construct a database-backed ``StoreRateLimiter`` over Advanced Alchemy's ``SQLAlchemyStore``.
+
+    Returns:
+        Configured ``RateLimiter`` backed by the ``app_store`` table.
+    """
+    store = SQLAlchemyStore(config=alchemy_config, model=m.AppStore, namespace="rate_limit")
+    return StoreRateLimiter(
+        policies=policies if policies is not None else DEFAULT_RATE_LIMIT_POLICIES,
+        store=store,
+        clock=clock if clock is not None else (lambda: datetime.now(UTC)),
+    )
 
 
 def build_session_store(alchemy_config: SQLAlchemyAsyncConfig) -> SQLAlchemyStore[SQLAlchemyAsyncConfig]:
@@ -166,30 +186,69 @@ def build_csrf_config(settings: Settings) -> CSRFConfig:
 
 def build_notification_handler(
     queue_service: QueueService | None = None,
+    *,
+    settings: Settings | None = None,
 ) -> Callable[[NotificationCommand], Awaitable[None]]:
-    """Create a ``LocalAuth`` notification callback enqueueing canonical ``email.send_*`` queue tasks.
+    """Create a ``LocalAuth`` notification callback backed by ``SecurityEmailDispatcher`` and ``email.send``.
 
     Returns:
         Async notification callback accepting a ``NotificationCommand``.
     """
+    from litestar_email.extensions.queues import enqueue_email
+    from litestar_email.extensions.security import SecurityEmailDispatcher
 
-    async def _dispatch_notification(notification: NotificationCommand) -> None:
-        task_name = _TEMPLATE_TASK_MAP.get(notification.template)
-        if task_name is None:
-            logger.warning("Ignoring unmapped security notification template", template=notification.template)
-            return
+    from app.lib.email import build_template_renderer
+    from app.lib.settings import get_settings
+
+    resolved_settings = settings or get_settings()
+    app_name = resolved_settings.app.NAME
+    base_url = resolved_settings.app.URL.rstrip("/")
+
+    def _verify_url(notification: NotificationCommand) -> str:
+        return f"{base_url}/verify-email?token={notification.token}"
+
+    def _reset_url(notification: NotificationCommand) -> str:
+        return f"{base_url}/reset-password?token={notification.token}"
+
+    async def _enqueue_message(message: Any) -> None:
+        from app.domain.accounts.jobs import send_email_task
+
         queues = queue_service if queue_service is not None else get_default_service()
         if queues is None:
-            logger.warning("No QueueService available to enqueue security email", task_name=task_name)
+            logger.warning("No QueueService available to enqueue security email", task_name="email.send")
             return
-        await queues.enqueue(
-            task_name,
-            queue="emails",
-            email=notification.destination,
-            token=notification.token,
-            token_expires_at=notification.expires_at.isoformat(),
-            return_url=notification.return_url,
-        )
+        if queue_service is not None:
+            await queues.enqueue(send_email_task, payload=message.to_dict())
+            return
+        await enqueue_email(send_email_task, message)
+
+    dispatcher = SecurityEmailDispatcher(
+        renderer=build_template_renderer(resolved_settings),
+        enqueue=_enqueue_message,
+        subjects={
+            "local.verify": f"Verify your email address for {app_name}",
+            "verification": f"Verify your email address for {app_name}",
+            "email_verification": f"Verify your email address for {app_name}",
+            "local.recovery": f"Reset your password for {app_name}",
+            "recovery": f"Reset your password for {app_name}",
+            "password_reset": f"Reset your password for {app_name}",
+            "password_reset_confirmation": f"Your password has been reset for {app_name}",
+        },
+        url_builders={
+            "local.verify": _verify_url,
+            "verification": _verify_url,
+            "email_verification": _verify_url,
+            "local.recovery": _reset_url,
+            "recovery": _reset_url,
+            "password_reset": _reset_url,
+        },
+    )
+
+    async def _dispatch_notification(notification: NotificationCommand) -> None:
+        if notification.template not in _KNOWN_NOTIFICATION_TEMPLATES:
+            logger.warning("Ignoring unmapped security notification template", template=notification.template)
+            return
+        await dispatcher.dispatch(notification)
 
     return _dispatch_notification
 
@@ -223,9 +282,11 @@ def build_security_config(
             resource=settings.app.URL.rstrip("/"),
             scopes_supported=("read", "write", "mcp"),
         ),
-        websocket=_build_websocket_config(settings, accounts, passkey_origins=passkey_config.origins),
+        websocket=_build_websocket_config(settings, passkey_origins=passkey_config.origins),
         headers=SecurityHeadersConfig.hardened(),
         authorization_resolver=RoleResolver(),
+        wire_rename="camel",
+        csrf_exempt_header_credentials=True,
         exclude=["^/static"],
     )
 
@@ -311,6 +372,7 @@ def _build_passkey_config(
         login_methods=accounts,
         events=event_sink,
         step_up_store=step_up_store,
+        discoverable_authentication=True,
         route_prefix=_ACCESS_ROUTE_PREFIX,
         register_routes=True,
     )
@@ -397,6 +459,7 @@ def _build_oauth_config(
         oauth_service=lifecycle,
         route_prefix=_OAUTH_ROUTE_PREFIX,
         register_routes=True,
+        callback_redirect=True,
         failure_redirect=_GITHUB_CALLBACK_PAGE,
     )
 
@@ -448,12 +511,10 @@ def _build_api_key_config(settings: Settings, alchemy_config: SQLAlchemyAsyncCon
 
 def _build_websocket_config(
     settings: Settings,
-    accounts: AccountStore,
     *,
     passkey_origins: Sequence[str],
 ) -> WebSocketSecurityConfig:
     cors_origins = (_normalize_origin(url) for url in settings.app.ALLOWED_CORS_ORIGINS)
     return WebSocketSecurityConfig(
         allowed_origins=frozenset({*passkey_origins, *(origin for origin in cors_origins if origin is not None)}),
-        current_security_epoch=accounts.current_epoch,
     )

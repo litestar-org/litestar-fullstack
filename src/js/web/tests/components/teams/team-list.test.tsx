@@ -14,7 +14,7 @@ describe("TeamList", () => {
 
     const { container } = renderApp("/teams")
 
-    expect(await screen.findByTitle("Current team")).toBeInTheDocument()
+    expect(await screen.findByRole("button", { name: /current team/i })).toBeInTheDocument()
     expect(container.querySelector(".false")).toBeNull()
   })
 })

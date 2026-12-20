@@ -47,6 +47,7 @@ async def run_cleanup_auth_tokens(alchemy_config: SQLAlchemyAsyncConfig) -> dict
     retries=3,
     retry_backoff=RetryBackoff(initial_delay=5.0, multiplier=2.0, max_delay=300.0),
     unique_by="task",
+    resident_only=True,
 )
 async def cleanup_auth_tokens() -> dict[str, int]:
     """Hourly maintenance task pruning expired auth tokens, challenges, sessions, and rate-limit records.
@@ -64,6 +65,7 @@ async def cleanup_auth_tokens() -> dict[str, int]:
     queue="maintenance",
     cron="*/5 * * * *",
     unique_by="task",
+    resident_only=True,
 )
 async def scheduler_canary() -> dict[str, str]:
     """Periodic scheduler heartbeat confirming beat execution.

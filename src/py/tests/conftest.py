@@ -27,17 +27,20 @@ os.environ.update(
 import pytest
 from advanced_alchemy.base import UUIDv7AuditBase
 from advanced_alchemy.extensions.litestar import AsyncSessionConfig, SQLAlchemyAsyncConfig
+from advanced_alchemy.types.file_object import storages
 from litestar_autowire import clear_autowire_cache
-from litestar_email import EmailConfig, EmailService, InMemoryBackend
-from sqlalchemy import URL, text
+from litestar_email import InMemoryBackend
+from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from sqlalchemy.pool import NullPool
 
 from app.db import models as m  # noqa: F401
+from app.lib.storage import STORAGE_BACKEND_KEY
 
 if TYPE_CHECKING:
     from collections.abc import AsyncGenerator, Callable, Generator
 
+    from advanced_alchemy.types.file_object import StorageBackend
     from pytest_databases.docker.postgres import PostgresService
     from pytest_databases.types import PostgresXdistIsolationLevel
     from sqlalchemy.ext.asyncio import AsyncEngine
@@ -97,14 +100,7 @@ def postgres_template_setup() -> Callable[[PostgresService], None]:
 
     def _setup_template(service: PostgresService) -> None:
         async def _create_all() -> None:
-            template_url = URL.create(
-                drivername="postgresql+asyncpg",
-                username=service.user,
-                password=service.password,
-                host=service.host,
-                port=service.port,
-                database=service.database,
-            )
+            template_url = service.url("postgresql+asyncpg")
             template_engine = create_async_engine(template_url, echo=False, poolclass=NullPool)
             try:
                 async with template_engine.begin() as conn:
@@ -126,15 +122,8 @@ def rustfs_image() -> str:
 @pytest.fixture(name="engine", scope="session")
 def fx_engine(postgres_service: PostgresService) -> Generator[AsyncEngine, None, None]:
     """Create a session-scoped asyncpg engine bound to the cloned PostgreSQL worker database."""
-    db_url = URL.create(
-        drivername="postgresql+asyncpg",
-        username=postgres_service.user,
-        password=postgres_service.password,
-        host=postgres_service.host,
-        port=postgres_service.port,
-        database=postgres_service.database,
-    )
-    os.environ["DATABASE_URL"] = db_url.render_as_string(hide_password=False)
+    db_url = postgres_service.url("postgresql+asyncpg")
+    os.environ["DATABASE_URL"] = db_url
 
     engine = create_async_engine(db_url, echo=False, poolclass=NullPool)
     yield engine
@@ -155,16 +144,9 @@ def fx_sessionmaker(engine: AsyncEngine) -> async_sessionmaker[AsyncSession]:
     return cast("async_sessionmaker[AsyncSession]", alchemy_config.create_session_maker())
 
 
-@pytest.fixture(name="db_schema", scope="session")
-def fx_db_schema(engine: AsyncEngine) -> None:
-    """Ensure schema tables exist in the cloned worker database."""
-    _ = engine
-
-
 @pytest.fixture
-async def db_cleanup(engine: AsyncEngine, db_schema: None) -> AsyncGenerator[None, None]:
+async def db_cleanup(engine: AsyncEngine) -> AsyncGenerator[None, None]:
     """Truncate all application tables after each test for fast per-test isolation."""
-    _ = db_schema
     yield
     table_names = [f'"{table.name}"' for table in UUIDv7AuditBase.registry.metadata.sorted_tables]
     if table_names:
@@ -184,9 +166,18 @@ async def session(
 
 
 @pytest.fixture
-def email_service() -> EmailService:
-    """Create an EmailService instance configured with the in-memory backend."""
-    return EmailService(config=EmailConfig(backend="memory"))
+def no_upload_storage() -> Generator[None, None, None]:
+    """Leave no upload storage backend registered for the test, restoring any previous one afterwards."""
+    previous: StorageBackend | None = (
+        storages.get_backend(STORAGE_BACKEND_KEY) if storages.is_registered(STORAGE_BACKEND_KEY) else None
+    )
+    storages.unregister_backend(STORAGE_BACKEND_KEY)
+    try:
+        yield
+    finally:
+        storages.unregister_backend(STORAGE_BACKEND_KEY)
+        if previous is not None:
+            storages.register_backend(previous)
 
 
 @pytest.fixture

@@ -1,9 +1,9 @@
 import { useMutation } from "@tanstack/react-query"
 import { useState } from "react"
 import { toast } from "sonner"
+import { StepUpPasswordDialog } from "@/components/auth/step-up-password-dialog"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
-import { Input } from "@/components/ui/input"
 import { useStepUpGrant } from "@/lib/api/hooks/auth"
 import { extractApiErrorMessage } from "@/lib/api-client"
 import { useAuthStore } from "@/lib/auth"
@@ -16,7 +16,6 @@ interface MfaDisableDialogProps {
 
 export function MfaDisableDialog({ disabled, methodId }: Readonly<MfaDisableDialogProps>) {
   const [open, setOpen] = useState(false)
-  const [password, setPassword] = useState("")
   const user = useAuthStore((state) => state.user)
   const checkAuth = useAuthStore((state) => state.checkAuth)
   const { requestGrant, isPending: isStepUpPending } = useStepUpGrant()
@@ -26,7 +25,7 @@ export function MfaDisableDialog({ disabled, methodId }: Readonly<MfaDisableDial
   const resolvedMethodId = methodId ?? user?.totpMethodId ?? null
   const isPending = isStepUpPending || removeTotp.isPending
 
-  const handleDisable = async () => {
+  const handleDisable = async (password: string) => {
     if (!password) {
       toast.error("Enter your password to disable MFA")
       return
@@ -39,12 +38,11 @@ export function MfaDisableDialog({ disabled, methodId }: Readonly<MfaDisableDial
       const grant = await requestGrant("totp-remove", password)
       await removeTotp.mutateAsync({
         path: { method_id: resolvedMethodId },
-        body: { step_up_grant: grant },
+        body: { stepUpGrant: grant },
       })
       await checkAuth()
       toast.success("MFA disabled")
       setOpen(false)
-      setPassword("")
     } catch (error) {
       toast.error("Unable to disable MFA", {
         description: extractApiErrorMessage(error, "Check your password and try again"),
@@ -52,39 +50,46 @@ export function MfaDisableDialog({ disabled, methodId }: Readonly<MfaDisableDial
     }
   }
 
+  const trigger = (
+    <Button variant="outline" disabled={disabled}>
+      Disable MFA
+    </Button>
+  )
+
+  if (hasPassword) {
+    return (
+      <StepUpPasswordDialog
+        open={open}
+        onOpenChange={setOpen}
+        title="Disable multi-factor authentication"
+        description="Confirm your password to turn off MFA."
+        submitLabel="Disable MFA"
+        placeholder="Password"
+        passwordLabel="Password"
+        requirePassword={false}
+        isPending={isPending}
+        onConfirm={handleDisable}
+        trigger={trigger}
+      />
+    )
+  }
+
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>
-        <Button variant="outline" disabled={disabled}>
-          Disable MFA
-        </Button>
-      </DialogTrigger>
+      <DialogTrigger asChild>{trigger}</DialogTrigger>
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Disable multi-factor authentication</DialogTitle>
           <DialogDescription>
-            {hasPassword
-              ? "Confirm your password to turn off MFA."
-              : "Disabling MFA requires password step-up verification. Set a password in your profile settings before disabling MFA."}
+            Disabling MFA requires password step-up verification, which is only available for accounts with a local password. Contact an administrator if you need assistance
+            recovering access.
           </DialogDescription>
         </DialogHeader>
-
-        {hasPassword ? (
-          <>
-            <Input type="password" placeholder="Password" value={password} onChange={(event) => setPassword(event.target.value)} disabled={isPending} />
-            <DialogFooter>
-              <Button onClick={handleDisable} disabled={isPending}>
-                Disable MFA
-              </Button>
-            </DialogFooter>
-          </>
-        ) : (
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setOpen(false)}>
-              Close
-            </Button>
-          </DialogFooter>
-        )}
+        <DialogFooter>
+          <Button variant="outline" onClick={() => setOpen(false)}>
+            Close
+          </Button>
+        </DialogFooter>
       </DialogContent>
     </Dialog>
   )

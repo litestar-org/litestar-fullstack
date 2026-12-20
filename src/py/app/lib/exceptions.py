@@ -5,19 +5,26 @@ from __future__ import annotations
 from http import HTTPStatus
 from typing import TYPE_CHECKING, Any, cast
 
-from advanced_alchemy.exceptions import DuplicateKeyError, IntegrityError
+from advanced_alchemy.exceptions import (
+    DuplicateKeyError,
+    ForeignKeyError,
+    IntegrityError,
+    InvalidCursorError,
+    NotFoundError,
+    RepositoryError,
+)
 from litestar.exceptions import (
     ClientException,
     HTTPException,
     InternalServerException,
     NotFoundException,
     PermissionDeniedException,
+    ValidationException,
 )
 from litestar.exceptions.responses import (
     create_debug_response as _create_debug_response,  # pyright: ignore[reportUnknownVariableType]
 )
 from litestar.plugins.problem_details import ProblemDetailsException
-from litestar.repository.exceptions import ConflictError, NotFoundError, RepositoryError
 from litestar.status_codes import HTTP_409_CONFLICT, HTTP_500_INTERNAL_SERVER_ERROR
 
 if TYPE_CHECKING:
@@ -106,12 +113,16 @@ def exception_to_http_response(request: Request[Any, Any, Any], exc: Exception) 
     http_exc: type[HTTPException]
     if isinstance(exc, NotFoundError):
         http_exc = NotFoundException
-    elif isinstance(exc, ConflictError | RepositoryError | IntegrityError | DuplicateKeyError):
+    elif isinstance(exc, IntegrityError | DuplicateKeyError | ForeignKeyError):
         http_exc = _HTTPConflictException
+    elif isinstance(exc, InvalidCursorError):
+        http_exc = ValidationException
     elif isinstance(exc, AuthorizationError):
         http_exc = PermissionDeniedException
     elif isinstance(exc, ApplicationClientError):
         http_exc = ClientException
+    elif isinstance(exc, RepositoryError):
+        http_exc = InternalServerException
     else:
         http_exc = InternalServerException
     if request.app.debug and http_exc not in {PermissionDeniedException, NotFoundException}:

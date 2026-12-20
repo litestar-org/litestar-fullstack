@@ -61,8 +61,12 @@ def test_security_config_cookie_flags_and_exclusions(tmp_path: Path) -> None:
         security=SecuritySettings(COOKIE_SECURE=False),
     )
     dev_cfg = build_security_config(dev_settings, db_cfg)
+    assert dev_cfg.wire_rename == "camel"
+    assert dev_cfg.csrf_exempt_header_credentials is True
     assert dev_cfg.exclude == ("^/static",)
     assert dev_cfg.headers is not None
+    assert dev_cfg.websocket is not None
+    assert dev_cfg.websocket.current_security_epoch is not None
     assert dev_cfg.local_auth is not None
     assert dev_cfg.local_auth.binding is not None
     assert dev_cfg.local_auth.binding.cookie_name == "app-binding"
@@ -72,6 +76,7 @@ def test_security_config_cookie_flags_and_exclusions(tmp_path: Path) -> None:
     assert dev_cfg.mfa.require_at_login == "enrolled"
     assert dev_cfg.mfa.route_prefix == "/api/access"
     assert dev_cfg.passkeys is not None
+    assert dev_cfg.passkeys.discoverable_authentication is True
     assert dev_cfg.passkeys.route_prefix == "/api/access"
     assert dev_cfg.oauth is None
     assert dev_cfg.api_key is not None
@@ -98,6 +103,8 @@ def test_security_config_cookie_flags_and_exclusions(tmp_path: Path) -> None:
     assert prod_cfg.local_auth.binding.allow_insecure is False
     assert prod_cfg.oauth is not None
     assert prod_cfg.oauth.route_prefix == "/api/auth"
+    assert prod_cfg.oauth.callback_redirect is True
+    assert prod_cfg.oauth.failure_redirect == "/auth/github/callback"
     oauth_service = prod_cfg.oauth.oauth_service
     assert isinstance(oauth_service, OAuthLifecycleService)
     assert set(oauth_service.provider_names) == {"github"}
@@ -122,11 +129,12 @@ async def test_notification_handler_enqueues_canonical_email_tasks() -> None:
     try:
         handler = build_notification_handler(queue_service=queue_service)
         now = datetime.now(UTC)
-        for template, expected_task in (
-            ("local.verify", "email.send_verification"),
-            ("local.recovery", "email.send_password_reset"),
-            ("password_reset_confirmation", "email.send_password_reset_confirmation"),
-        ):
+        expected_snippets = {
+            "local.verify": "/verify-email?token=opaque-token-value",
+            "local.recovery": "/reset-password?token=opaque-token-value",
+            "password_reset_confirmation": "/login",
+        }
+        for template in expected_snippets:
             await handler(
                 NotificationCommand(
                     template=template,
@@ -136,9 +144,19 @@ async def test_notification_handler_enqueues_canonical_email_tasks() -> None:
                     return_url="https://app.example.com/auth/verify",
                 )
             )
-            page = await queue_service.list_tasks(task_name=expected_task)
-            assert len(page.items) == 1
-            assert page.items[0].queue == "emails"
+
+        page = await queue_service.list_tasks(task_name="email.send")
+        assert len(page.items) == 3
+        rendered_bodies: list[str] = []
+        for task in page.items:
+            assert task.queue == "emails"
+            payload = (task.kwargs or {}).get("payload")
+            assert isinstance(payload, dict)
+            assert payload["to"] == ["user@example.com"]
+            rendered_bodies.append(str(payload.get("html_body") or payload.get("body") or ""))
+
+        for snippet in expected_snippets.values():
+            assert any(snippet in body for body in rendered_bodies)
     finally:
         await queue_service.close()
 

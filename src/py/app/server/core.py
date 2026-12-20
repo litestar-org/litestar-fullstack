@@ -11,17 +11,16 @@ from typing import TYPE_CHECKING, Any, cast
 from uuid import UUID, uuid4
 
 import structlog
-from advanced_alchemy.exceptions import DuplicateKeyError, RepositoryError
+from advanced_alchemy.exceptions import RepositoryError
 from advanced_alchemy.filters import FilterTypes
-from advanced_alchemy.service import CursorPagination, OffsetPagination
+from advanced_alchemy.service import OffsetPagination
 from litestar.di import Provide
 from litestar.enums import RequestEncodingType
 from litestar.openapi.config import OpenAPIConfig
 from litestar.openapi.plugins import ScalarRenderPlugin
 from litestar.params import Body
-from litestar.plugins import CLIPluginProtocol, InitPluginProtocol
+from litestar.plugins import CLIPlugin, InitPlugin
 from litestar.status_codes import HTTP_500_INTERNAL_SERVER_ERROR
-from litestar_email import EmailService
 from litestar_queues import QueueService
 from litestar_security.accounts import SecurityEvent
 from litestar_security.context import Principal
@@ -32,7 +31,6 @@ from app.db import models as m
 from app.domain.accounts.security import AuditLogEventSink, sanitize_event_details
 from app.lib.email import AppEmailService
 from app.lib.exceptions import (
-    ApplicationClientError,
     ApplicationError,
     exception_to_http_response,
 )
@@ -64,6 +62,24 @@ def build_mcp_audit_hooks(
         Pair of ``(before_tool_call, after_tool_call)`` async hook callables.
     """
 
+    async def _record_audit(
+        hook_name: str,
+        *,
+        log_message: str,
+        tool_name: str,
+        event: SecurityEvent,
+        **log_fields: Any,
+    ) -> None:
+        try:
+            await logger.ainfo(log_message, tool_name=tool_name, **log_fields)
+            await sink.emit(event)
+        except Exception as exc:  # noqa: BLE001
+            await logger.awarning(
+                f"MCP {hook_name} audit hook failed",
+                tool_name=tool_name,
+                error_type=type(exc).__name__,
+            )
+
     async def _before_tool_call(
         tool_name: str,
         arguments: dict[str, Any],
@@ -82,20 +98,14 @@ def build_mcp_audit_hooks(
                 "argument_keys": ",".join(sorted(str(key) for key in sanitize_event_details(arguments))),
             },
         )
-        try:
-            await logger.ainfo(
-                "MCP tool call started",
-                tool_name=tool_name,
-                principal_id=principal_id,
-                correlation_id=correlation_id,
-            )
-            await sink.emit(event)
-        except Exception as exc:  # noqa: BLE001
-            await logger.awarning(
-                "MCP before_tool_call audit hook failed",
-                tool_name=tool_name,
-                error_type=type(exc).__name__,
-            )
+        await _record_audit(
+            "before_tool_call",
+            log_message="MCP tool call started",
+            tool_name=tool_name,
+            event=event,
+            principal_id=principal_id,
+            correlation_id=correlation_id,
+        )
 
     async def _after_tool_call(
         tool_name: str,
@@ -123,26 +133,20 @@ def build_mcp_audit_hooks(
             principal_id=principal_id,
             correlation=correlation,
         )
-        try:
-            await logger.ainfo(
-                "MCP tool call finished",
-                tool_name=tool_name,
-                principal_id=principal_id,
-                outcome=outcome,
-                duration_seconds=round(duration, 6),
-            )
-            await sink.emit(event)
-        except Exception as exc:  # noqa: BLE001
-            await logger.awarning(
-                "MCP after_tool_call audit hook failed",
-                tool_name=tool_name,
-                error_type=type(exc).__name__,
-            )
+        await _record_audit(
+            "after_tool_call",
+            log_message="MCP tool call finished",
+            tool_name=tool_name,
+            event=event,
+            principal_id=principal_id,
+            outcome=outcome,
+            duration_seconds=round(duration, 6),
+        )
 
     return _before_tool_call, _after_tool_call
 
 
-class ApplicationCore(InitPluginProtocol, CLIPluginProtocol):
+class ApplicationCore(InitPlugin, CLIPlugin):
     """Primary Litestar initialization and CLI plugin assembling the first-party stack."""
 
     __slots__ = (
@@ -250,15 +254,9 @@ class ApplicationCore(InitPluginProtocol, CLIPluginProtocol):
         app_config.middleware.append(partial(proxy_wrapper, trusted_hosts=trusted_proxies))
 
     def _register_dependencies(self, app_config: AppConfig) -> None:
-        email_config = self.email_config or config.email
-
-        def provide_mailer() -> EmailService:
-            return email_config.get_service()
-
         app_config.dependencies.update(
             {
                 "settings": Provide(provide_app_settings, sync_to_thread=False),
-                "mailer": Provide(provide_mailer, sync_to_thread=False),
                 "app_mailer": Provide(AppEmailService, sync_to_thread=False),
             }
         )
@@ -266,10 +264,8 @@ class ApplicationCore(InitPluginProtocol, CLIPluginProtocol):
             {
                 "FilterTypes": FilterTypes,
                 "OffsetPagination": OffsetPagination,
-                "CursorPagination": CursorPagination,
                 "AppSettings": AppSettings,
                 "AppEmailService": AppEmailService,
-                "EmailService": EmailService,
                 "QueueService": QueueService,
                 "m": m,
                 "User": m.User,
@@ -286,9 +282,7 @@ class ApplicationCore(InitPluginProtocol, CLIPluginProtocol):
         handlers.update(
             {
                 ApplicationError: exception_to_http_response,
-                ApplicationClientError: exception_to_http_response,
                 RepositoryError: exception_to_http_response,
-                DuplicateKeyError: exception_to_http_response,
                 HTTP_500_INTERNAL_SERVER_ERROR: exception_to_http_response,
             }
         )

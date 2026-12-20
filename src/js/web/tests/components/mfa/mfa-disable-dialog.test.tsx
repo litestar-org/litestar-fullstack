@@ -1,29 +1,11 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { render, screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
-import type { ReactNode } from "react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { MfaDisableDialog } from "@/components/mfa/mfa-disable-dialog"
 import { configureApiClient, resetApiClientForTest } from "@/lib/api-client"
 import { useAuthStore } from "@/lib/auth"
 import { CSRF_COOKIE_NAME } from "@/lib/generated/routes"
-
-function createWrapper() {
-  const queryClient = new QueryClient({
-    defaultOptions: {
-      queries: { retry: false },
-      mutations: { retry: false },
-    },
-  })
-  return ({ children }: { children: ReactNode }) => <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
-}
-
-function jsonResponse(body: unknown, status = 200): Response {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: { "Content-Type": "application/json" },
-  })
-}
+import { createQueryWrapper, jsonResponse } from "../../support/app"
 
 describe("MfaDisableDialog", () => {
   const originalFetch = globalThis.fetch
@@ -64,7 +46,7 @@ describe("MfaDisableDialog", () => {
 
     it("renders password input when dialog is opened", async () => {
       const user = userEvent.setup()
-      render(<MfaDisableDialog />, { wrapper: createWrapper() })
+      render(<MfaDisableDialog />, { wrapper: createQueryWrapper() })
 
       await user.click(screen.getByRole("button", { name: /disable mfa/i }))
 
@@ -82,7 +64,7 @@ describe("MfaDisableDialog", () => {
           return jsonResponse({
             grant: "step-up-grant-123",
             purpose: "totp-remove",
-            expires_at: "2099-01-01T00:00:00Z",
+            expiresAt: "2099-01-01T00:00:00Z",
           })
         }
         if (request.url.endsWith("/api/access/mfa/totp/totp-factor-1/remove")) {
@@ -102,7 +84,7 @@ describe("MfaDisableDialog", () => {
       })
 
       const user = userEvent.setup()
-      render(<MfaDisableDialog />, { wrapper: createWrapper() })
+      render(<MfaDisableDialog />, { wrapper: createQueryWrapper() })
 
       await user.click(screen.getByRole("button", { name: /disable mfa/i }))
       await user.type(screen.getByPlaceholderText(/password/i), "testpassword123")
@@ -121,7 +103,7 @@ describe("MfaDisableDialog", () => {
         credential: "testpassword123",
       })
       expect(JSON.parse(requests[1].body ?? "{}")).toEqual({
-        step_up_grant: "step-up-grant-123",
+        stepUpGrant: "step-up-grant-123",
       })
       expect(useAuthStore.getState().user?.isTwoFactorEnabled).toBe(false)
     })
@@ -143,12 +125,12 @@ describe("MfaDisableDialog", () => {
 
     it("explains that password step-up verification is required before disabling MFA", async () => {
       const user = userEvent.setup()
-      render(<MfaDisableDialog />, { wrapper: createWrapper() })
+      render(<MfaDisableDialog />, { wrapper: createQueryWrapper() })
 
       await user.click(screen.getByRole("button", { name: /disable mfa/i }))
 
       expect(screen.queryByPlaceholderText(/password/i)).not.toBeInTheDocument()
-      expect(screen.getByText(/set a password in your profile settings/i)).toBeInTheDocument()
+      expect(screen.getByText(/only available for accounts with a local password/i)).toBeInTheDocument()
     })
   })
 })

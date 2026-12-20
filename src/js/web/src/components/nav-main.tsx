@@ -1,4 +1,4 @@
-import { Link } from "@tanstack/react-router"
+import { Link, useRouterState } from "@tanstack/react-router"
 import { ChevronRight, type LucideIcon } from "lucide-react"
 
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
@@ -11,25 +11,39 @@ interface NavLink {
 
 export interface NavSection extends NavLink {
   icon?: LucideIcon
+  exact?: boolean
   subLinks?: NavLink[]
 }
 
 interface NavMainProps {
+  label?: string
   sections: NavSection[]
 }
 
-export function NavMain({ sections }: Readonly<NavMainProps>) {
+function isRouteActive(pathname: string, to: string, exact = false): boolean {
+  if (exact) {
+    return pathname === to
+  }
+  return pathname === to || pathname.startsWith(`${to}/`)
+}
+
+export function NavMain({ label = "Workspace", sections }: Readonly<NavMainProps>) {
+  const pathname = useRouterState({
+    select: (state) => state.location.pathname,
+  })
+
   return (
     <SidebarGroup>
-      <SidebarGroupLabel>Platform</SidebarGroupLabel>
+      <SidebarGroupLabel>{label}</SidebarGroupLabel>
       <SidebarMenu>
         {sections.map((section) => {
+          const active = isRouteActive(pathname, section.to, section.exact)
           if (!section.subLinks || section.subLinks.length === 0) {
             return (
-              <SidebarMenuItem key={section.title}>
-                <SidebarMenuButton asChild tooltip={section.title}>
+              <SidebarMenuItem key={section.to}>
+                <SidebarMenuButton asChild isActive={active} tooltip={section.title}>
                   <Link to={section.to}>
-                    {section.icon && <section.icon className="shrink-0" />}
+                    {section.icon && <section.icon className="shrink-0" aria-hidden="true" />}
                     <span className="group-data-[collapsible=icon]:hidden">{section.title}</span>
                   </Link>
                 </SidebarMenuButton>
@@ -38,22 +52,25 @@ export function NavMain({ sections }: Readonly<NavMainProps>) {
           }
 
           return (
-            <Collapsible key={section.title} asChild className="group/collapsible">
+            <Collapsible key={section.to} asChild defaultOpen={active} className="group/collapsible">
               <SidebarMenuItem>
                 <CollapsibleTrigger asChild>
-                  <SidebarMenuButton asChild tooltip={section.title}>
+                  <SidebarMenuButton asChild isActive={active} tooltip={section.title}>
                     <Link to={section.to}>
-                      {section.icon && <section.icon className="shrink-0" />}
+                      {section.icon && <section.icon className="shrink-0" aria-hidden="true" />}
                       <span className="group-data-[collapsible=icon]:hidden">{section.title}</span>
-                      <ChevronRight className="ml-auto transition-transform duration-200 group-data-[state=open]/collapsible:rotate-90 group-data-[collapsible=icon]:hidden" />
+                      <ChevronRight
+                        className="ml-auto transition-transform duration-200 group-data-[state=open]/collapsible:rotate-90 group-data-[collapsible=icon]:hidden"
+                        aria-hidden="true"
+                      />
                     </Link>
                   </SidebarMenuButton>
                 </CollapsibleTrigger>
                 <CollapsibleContent>
                   <SidebarMenuSub>
                     {section.subLinks.map((subLink) => (
-                      <SidebarMenuSubItem key={subLink.title}>
-                        <SidebarMenuSubButton asChild>
+                      <SidebarMenuSubItem key={subLink.to}>
+                        <SidebarMenuSubButton asChild isActive={pathname === subLink.to}>
                           <Link to={subLink.to}>
                             <span>{subLink.title}</span>
                           </Link>

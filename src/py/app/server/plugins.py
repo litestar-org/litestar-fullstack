@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
-from dataclasses import replace
 from typing import TYPE_CHECKING, Any
 
 from advanced_alchemy.extensions.litestar import SQLAlchemyPlugin
+from litestar.channels import ChannelsPlugin
+from litestar.channels.backends.memory import MemoryChannelsBackend
 from litestar.plugins.problem_details import ProblemDetailsPlugin
 from litestar.plugins.structlog import StructlogPlugin
 from litestar_asyncapi import AsyncAPIPlugin
@@ -39,23 +40,22 @@ def build_plugins(
     mcp_config: MCPConfig | None = None,
     email_config: EmailConfig | None = None,
 ) -> list[PluginProtocol]:
-    """Build the 11 first-party Litestar plugins in deterministic registration order.
+    """Build the 12 first-party Litestar plugins in deterministic registration order.
 
-    ``SecurityPlugin`` is always registered last so it compiles routes emitted by
-    ``QueuePlugin``, ``AsyncAPIPlugin``, ``VitePlugin``, ``LitestarMCP``, and
-    ``AutowirePlugin``.
+    ``ChannelsPlugin`` is registered immediately before ``QueuePlugin`` so LIFO
+    shutdown drains queue workers before closing channels. ``SecurityPlugin`` is
+    always registered last so it compiles routes emitted by ``QueuePlugin``,
+    ``AsyncAPIPlugin``, ``VitePlugin``, ``LitestarMCP``, and ``AutowirePlugin``.
 
     Returns:
         Ordered list of configured Litestar plugins.
     """
-    resolved_email = email_config or config.email
-    if resolved_email.email_service_dependency_key == "mailer":
-        resolved_email = replace(resolved_email, email_service_dependency_key="email_service_provider")
     plugins: list[PluginProtocol] = [
         StructlogPlugin(config=config.log),
         GranianPlugin(static="auto"),
         SQLAlchemyPlugin(config=config.alchemy),
-        EmailPlugin(config=resolved_email),
+        EmailPlugin(config=email_config or config.email),
+        ChannelsPlugin(backend=MemoryChannelsBackend(history=100), arbitrary_channels_allowed=True),
         QueuePlugin(config=queue_config or config.queues),
         AsyncAPIPlugin(config=config.asyncapi),
         VitePlugin(config=config.vite),

@@ -49,13 +49,13 @@ describe("QueueActivityMonitor", () => {
     FakeWebSocket.instances = []
   })
 
-  it("connects to /api/queues/events without double prefixing, renders events, handles gaps, and disposes on unmount", async () => {
+  it("connects to /api/queues/events/global without double prefixing, renders events, handles gaps, and disposes on unmount", async () => {
     const onTaskEvent = vi.fn()
     const { unmount } = render(<QueueActivityMonitor basePath="" onTaskEvent={onTaskEvent} WebSocketCtor={FakeWebSocket as unknown as typeof WebSocket} />)
 
     expect(FakeWebSocket.instances).toHaveLength(1)
     const socket = FakeWebSocket.instances[0]
-    expect(new URL(socket.url).pathname).toBe("/api/queues/events")
+    expect(new URL(socket.url).pathname).toBe("/api/queues/events/global")
 
     act(() => {
       socket.emitOpen()
@@ -64,14 +64,16 @@ describe("QueueActivityMonitor", () => {
 
     act(() => {
       socket.emitMessage({
+        type: "task.progress",
+        scope: "global",
         taskId: "task-101",
         taskName: "send_verification_email",
         queue: "emails",
-        status: "running",
-        progress: 1,
-        total: 2,
+        attempt: 1,
+        progressCurrent: 1,
+        progressTotal: 2,
         message: "Sending email",
-        timestamp: "2026-11-24T20:00:00Z",
+        occurredAt: "2026-11-24T20:00:00Z",
         sequence: 1,
       })
     })
@@ -84,14 +86,16 @@ describe("QueueActivityMonitor", () => {
 
     act(() => {
       socket.emitMessage({
-        taskId: "task-102",
-        taskName: "generate_report",
+        type: "task.completed",
+        scope: "global",
+        taskId: "task-101",
+        taskName: "send_verification_email",
         queue: "emails",
-        status: "completed",
-        progress: 2,
-        total: 2,
+        attempt: 1,
+        progressCurrent: 2,
+        progressTotal: 2,
         message: null,
-        timestamp: "2026-11-24T20:00:05Z",
+        occurredAt: "2026-11-24T20:00:05Z",
         sequence: 4,
       })
     })
@@ -122,11 +126,12 @@ describe("QueueActivityMonitor", () => {
     act(() => {
       socket.emitOpen()
       socket.emitMessage({
+        type: "task.completed",
+        scope: "global",
         taskId: "task-1",
         taskName: "first_task",
         queue: "default",
-        status: "completed",
-        timestamp: "2026-11-24T20:00:00Z",
+        occurredAt: "2026-11-24T20:00:00Z",
       })
     })
     expect(screen.getByText("first_task")).toBeInTheDocument()
@@ -134,11 +139,12 @@ describe("QueueActivityMonitor", () => {
     await user.click(screen.getByRole("button", { name: /pause/i }))
     act(() => {
       socket.emitMessage({
+        type: "task.started",
+        scope: "global",
         taskId: "task-2",
         taskName: "hidden_while_paused",
         queue: "default",
-        status: "running",
-        timestamp: "2026-11-24T20:00:01Z",
+        occurredAt: "2026-11-24T20:00:01Z",
       })
     })
     expect(screen.queryByText("hidden_while_paused")).not.toBeInTheDocument()

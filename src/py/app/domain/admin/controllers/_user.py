@@ -1,14 +1,14 @@
 """Admin Users SecureController."""
 
-from typing import Annotated, Any, ClassVar
+from typing import Any, ClassVar
 from uuid import UUID
 
 from advanced_alchemy.filters import FilterTypes
 from advanced_alchemy.service.pagination import OffsetPagination
 from litestar import Request, delete, get, patch
-from litestar.di import Provide
+from litestar.di import NamedDependency, Provide
 from litestar.exceptions import PermissionDeniedException
-from litestar.params import Dependency
+from litestar.params import SkipValidation
 from litestar_security import AuthenticationPolicy, CurrentUser, SecureController, required, requires_role
 from sqlalchemy.orm import selectinload, undefer_group
 
@@ -33,11 +33,11 @@ class AdminUsersController(SecureController):
         "audit_service": Provide(provide_audit_log_service),
     } | create_filter_dependencies(UserFilterSet)
 
-    @get(operation_id="AdminListUsers", path="/")
+    @get(operation_id="AdminListUsers", name="admin:users:list", path="/")
     async def list_users(
         self,
         users_service: UserService,
-        filters: Annotated[list[FilterTypes], Dependency(skip_validation=True)],
+        filters: NamedDependency[SkipValidation[list[FilterTypes]]],
     ) -> OffsetPagination[AdminUserSummary]:
         """List all users with filtering and pagination.
 
@@ -47,7 +47,7 @@ class AdminUsersController(SecureController):
         users, total = await users_service.get_many_and_count(*filters)
         return users_service.to_schema(users, total, filters, schema_type=AdminUserSummary)
 
-    @get(operation_id="AdminGetUser", path="/{user_id:uuid}")
+    @get(operation_id="AdminGetUser", name="admin:users:get", path="/{user_id:uuid}")
     async def get_user(
         self,
         users_service: UserService,
@@ -64,7 +64,7 @@ class AdminUsersController(SecureController):
         )
         return users_service.to_schema(user, schema_type=AdminUserDetail)
 
-    @patch(operation_id="AdminUpdateUser", path="/{user_id:uuid}")
+    @patch(operation_id="AdminUpdateUser", name="admin:users:update", path="/{user_id:uuid}")
     async def update_user(
         self,
         request: Request[Any, Any, Any],
@@ -82,12 +82,14 @@ class AdminUsersController(SecureController):
         changes = data.to_dict()
         changed_fields = list(changes)
         user = await users_service.update(item_id=user_id, data=changes, auto_commit=True)
-        await audit_service.log_admin_user_update(
+        await audit_service.log_action(
+            action="admin.user.update",
             actor_id=current_user.id,
             actor_email=current_user.email,
-            user_id=user_id,
-            user_email=user.email,
-            changes=changed_fields,
+            target_type="user",
+            target_id=str(user_id),
+            target_label=user.email,
+            details={"changes": changed_fields},
             request=request,
         )
         detailed_user = await users_service.get(
@@ -96,7 +98,7 @@ class AdminUsersController(SecureController):
         )
         return users_service.to_schema(detailed_user, schema_type=AdminUserDetail)
 
-    @delete(operation_id="AdminDeleteUser", path="/{user_id:uuid}", status_code=200)
+    @delete(operation_id="AdminDeleteUser", name="admin:users:delete", path="/{user_id:uuid}", status_code=200)
     async def delete_user(
         self,
         request: Request[Any, Any, Any],
@@ -118,11 +120,13 @@ class AdminUsersController(SecureController):
             raise PermissionDeniedException(detail="Cannot delete your own account")
         user_email = user.email
         await users_service.delete(user_id, auto_commit=True)
-        await audit_service.log_admin_user_delete(
+        await audit_service.log_action(
+            action="admin.user.delete",
             actor_id=current_user.id,
             actor_email=current_user.email,
-            user_id=user_id,
-            user_email=user_email,
+            target_type="user",
+            target_id=str(user_id),
+            target_label=user_email,
             request=request,
         )
         return Message(message=f"User {user_email} deleted successfully")

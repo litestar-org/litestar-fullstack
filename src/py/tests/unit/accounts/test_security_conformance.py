@@ -12,6 +12,7 @@ from advanced_alchemy.base import orm_registry
 from advanced_alchemy.extensions.litestar import SQLAlchemyPlugin
 from click.testing import CliRunner
 from litestar import Litestar
+from litestar.cli import _utils as litestar_cli_utils
 from litestar.cli._utils import LitestarEnv
 from litestar.cli.main import litestar_group
 from litestar.openapi.config import OpenAPIConfig
@@ -26,6 +27,7 @@ from litestar_security.testing import (
     assert_security_backend_conformance,
     assert_session_registry_conformance,
 )
+from rich.console import Console
 from sqlalchemy import select
 
 from app.db import models as m
@@ -159,7 +161,7 @@ async def test_unified_security_conformance_suites(tmp_path: Path) -> None:
             await cfg.get_engine().dispose()
 
 
-def test_security_routes_posture_and_cli_inspection(tmp_path: Path) -> None:
+def test_security_routes_posture_and_cli_inspection(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     db_cfg = DatabaseSettings(URL=f"sqlite+aiosqlite:///{tmp_path / 'posture.sqlite3'}").get_config()
     settings = Settings(
         app=AppSettings(SECRET_KEY="posture-test-secret", COOKIE_SECURE=False),
@@ -186,10 +188,15 @@ def test_security_routes_posture_and_cli_inspection(tmp_path: Path) -> None:
     security_warnings = [w for w in caught if "exclude" in str(w.message).lower() or "csrf" in str(w.message).lower()]
     assert security_warnings == []
 
+    monkeypatch.setattr(litestar_cli_utils, "console", Console(width=200, height=50, no_color=True))
     cli = litestar_group
     security_plugin.on_cli_init(cli)
     runner = CliRunner()
-    result = runner.invoke(cli, ["security", "routes"], obj=LitestarEnv(app_path="test:app", app=app, cwd=tmp_path))
+    result = runner.invoke(
+        cli,
+        ["security", "routes"],
+        obj=LitestarEnv(app_path="test:app", app=app, cwd=tmp_path),
+    )
     assert result.exit_code == 0, result.output
     assert "/api/me" in result.output
     assert "/api/me/api-keys" in result.output

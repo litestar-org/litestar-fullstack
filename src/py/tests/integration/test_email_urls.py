@@ -2,15 +2,18 @@
 
 from __future__ import annotations
 
+from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING, Any
 
 import pytest
-from litestar_email import EmailConfig, EmailMultiAlternatives
+from litestar.channels.backends.memory import MemoryChannelsBackend
+from litestar_email import EmailMultiAlternatives
 from litestar_queues import QueuePlugin, QueueService, Worker, WorkerConfig
+from litestar_security.accounts import NotificationCommand
 
 from app import config
 from app.db import models as m
-from app.domain.accounts.jobs import send_password_reset_email_task, send_verification_email_task
+from app.domain.accounts.security import build_notification_handler
 from app.lib.settings import get_settings
 
 if TYPE_CHECKING:
@@ -28,7 +31,7 @@ async def test_team_invitation_queued_email_contains_app_url(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Creating a team invitation enqueues a task whose worker execution renders the configured app URL."""
-    monkeypatch.setattr(config, "email", EmailConfig(backend="memory"))
+    monkeypatch.setattr(config.email, "backend", "memory")
     app_url = get_settings().app.URL.rstrip("/")
 
     response = await authenticated_client.post(
@@ -38,7 +41,11 @@ async def test_team_invitation_queued_email_contains_app_url(
     assert response.status_code == 201, response.text
     invitation_id = response.json()["id"]
 
-    queue_service = QueueService(config=app.plugins.get(QueuePlugin).config)
+    queue_cfg = app.plugins.get(QueuePlugin).config
+    queue_service = QueueService(
+        config=queue_cfg,
+        event_publisher=queue_cfg.get_event_publisher(channels_backend=MemoryChannelsBackend(history=100)),
+    )
     await queue_service.open()
     try:
         worker = Worker(
@@ -66,21 +73,35 @@ async def test_auth_email_tasks_render_configured_app_urls(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Queued verification and password-reset tasks render links rooted at ``settings.app.URL``."""
-    monkeypatch.setattr(config, "email", EmailConfig(backend="memory"))
+    monkeypatch.setattr(config.email, "backend", "memory")
     app_url = get_settings().app.URL.rstrip("/")
 
-    queue_service = QueueService(config=app.plugins.get(QueuePlugin).config)
+    queue_cfg = app.plugins.get(QueuePlugin).config
+    queue_service = QueueService(
+        config=queue_cfg,
+        event_publisher=queue_cfg.get_event_publisher(channels_backend=MemoryChannelsBackend(history=100)),
+    )
     await queue_service.open()
     try:
-        await queue_service.enqueue(
-            send_verification_email_task,
-            email="verify-url@example.com",
-            token="verify-token-123",
+        handler = build_notification_handler(queue_service=queue_service)
+        expires_at = datetime.now(UTC) + timedelta(hours=1)
+        await handler(
+            NotificationCommand(
+                template="local.verify",
+                destination="verify-url@example.com",
+                token="verify-token-123",
+                expires_at=expires_at,
+                return_url=None,
+            )
         )
-        await queue_service.enqueue(
-            send_password_reset_email_task,
-            email="reset-url@example.com",
-            token="reset-token-456",
+        await handler(
+            NotificationCommand(
+                template="local.recovery",
+                destination="reset-url@example.com",
+                token="reset-token-456",
+                expires_at=expires_at,
+                return_url=None,
+            )
         )
 
         worker = Worker(

@@ -1,18 +1,18 @@
 """Team Invitation SecureController with QueuedBackgroundTask email delivery."""
 
-from typing import Annotated, ClassVar
+from typing import ClassVar
 from uuid import UUID
 
 from advanced_alchemy.filters import FilterTypes
 from advanced_alchemy.service.pagination import OffsetPagination
 from litestar import Response, delete, get, post
-from litestar.di import Provide
-from litestar.params import Dependency
+from litestar.di import NamedDependency, Provide
+from litestar.params import SkipValidation
 from litestar_queues import QueuedBackgroundTask
 from litestar_security import AuthenticationPolicy, CurrentUser, SecureController, required
 
 from app.db import models as m
-from app.domain.accounts.jobs import send_team_invitation_email_task
+from app.domain.accounts.jobs import send_email_task
 from app.domain.accounts.security import requires_team_role
 from app.domain.teams.deps import (
     TeamInvitationFilterSet,
@@ -23,6 +23,7 @@ from app.domain.teams.deps import (
 )
 from app.domain.teams.schemas import TeamInvitation, TeamInvitationCreate
 from app.domain.teams.services import TeamInvitationService, TeamService, TeamServices
+from app.lib.email import AppEmailService
 from app.lib.schema import Message
 from app.lib.settings import get_settings
 
@@ -66,16 +67,16 @@ class TeamInvitationController(SecureController):
         )
         app_url = get_settings().app.URL.rstrip("/")
         invitation_url = f"{app_url}/teams/{team_id}/invitations/{invitation.id}/accept"
+        message = AppEmailService.build_team_invitation_message(
+            invitee_email=invitation.email,
+            inviter_name=current_user.name or current_user.email,
+            team_name=team.name,
+            invitation_url=invitation_url,
+        )
         return Response(
             content=team_invitations_service.to_schema(invitation, schema_type=TeamInvitation),
             status_code=201,
-            background=QueuedBackgroundTask(
-                send_team_invitation_email_task,
-                invitee_email=invitation.email,
-                inviter_name=current_user.name or current_user.email,
-                team_name=team.name,
-                invitation_url=invitation_url,
-            ),
+            background=QueuedBackgroundTask(send_email_task, payload=message.to_dict()),
         )
 
     @get(
@@ -87,7 +88,7 @@ class TeamInvitationController(SecureController):
         self,
         team_invitations_service: TeamInvitationService,
         team_id: UUID,
-        filters: Annotated[list[FilterTypes], Dependency(skip_validation=True)],
+        filters: NamedDependency[SkipValidation[list[FilterTypes]]],
     ) -> OffsetPagination[TeamInvitation]:
         """List invitations for a team.
 

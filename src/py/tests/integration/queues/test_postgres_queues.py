@@ -6,15 +6,17 @@ import json
 from typing import TYPE_CHECKING, Any
 
 import pytest
-from litestar_email import EmailConfig, EmailMultiAlternatives
+from litestar.channels.backends.memory import MemoryChannelsBackend
+from litestar_email import EmailMultiAlternatives
 from litestar_queues import QueuePlugin, QueueService, Worker, WorkerConfig
 from litestar_queues.maintenance import QueueMaintenanceService
 from sqlalchemy import select
 
 from app import config
 from app.db import models as m
-from app.domain.accounts.jobs import send_welcome_email_task
+from app.domain.accounts.jobs import send_email_task
 from app.domain.system.jobs import export_team_summary, scheduler_canary
+from app.lib.email import AppEmailService
 from tests.integration.conftest import login_session_client, reset_client_session
 
 if TYPE_CHECKING:
@@ -34,8 +36,12 @@ async def test_postgres_queue_enqueue_execute_and_email_delivery(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Tasks enqueued into PostgreSQL execute via ``Worker.run_once`` and transition to completed."""
-    monkeypatch.setattr(config, "email", EmailConfig(backend="memory"))
-    queue_service = QueueService(config=app.plugins.get(QueuePlugin).config)
+    monkeypatch.setattr(config.email, "backend", "memory")
+    queue_cfg = app.plugins.get(QueuePlugin).config
+    queue_service = QueueService(
+        config=queue_cfg,
+        event_publisher=queue_cfg.get_event_publisher(channels_backend=MemoryChannelsBackend(history=100)),
+    )
     await queue_service.open()
     try:
         report_result = await queue_service.enqueue(
@@ -44,10 +50,10 @@ async def test_postgres_queue_enqueue_execute_and_email_delivery(
             requested_by_id=str(test_user.id),
             metadata={"requested_by_id": str(test_user.id), "team_id": str(test_team.id)},
         )
+        welcome_msg = AppEmailService.build_welcome_message(email=test_user.email, user_name=test_user.name)
         welcome_result = await queue_service.enqueue(
-            send_welcome_email_task,
-            email=test_user.email,
-            user_name=test_user.name,
+            send_email_task,
+            payload=welcome_msg.to_dict(),
         )
         canary_result = await queue_service.enqueue(scheduler_canary)
 
@@ -119,7 +125,11 @@ async def test_postgres_queue_maintenance_returns_structured_json(
     app: Litestar,
 ) -> None:
     """``QueueMaintenanceService.run`` executes against PostgreSQL and serializes a valid JSON summary."""
-    queue_service = QueueService(config=app.plugins.get(QueuePlugin).config)
+    queue_cfg = app.plugins.get(QueuePlugin).config
+    queue_service = QueueService(
+        config=queue_cfg,
+        event_publisher=queue_cfg.get_event_publisher(channels_backend=MemoryChannelsBackend(history=100)),
+    )
     await queue_service.open()
     try:
         maintenance_config = queue_service.config.maintenance

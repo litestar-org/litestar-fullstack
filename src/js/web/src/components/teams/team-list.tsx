@@ -1,16 +1,20 @@
 import { useQuery } from "@tanstack/react-query"
-import { Link } from "@tanstack/react-router"
-import { Check, ChevronRight, Plus, Search, Shield, Users } from "lucide-react"
-import { useEffect, useState } from "react"
+import { Link, useNavigate } from "@tanstack/react-router"
+import { Check, ChevronRight, Plus, Search, Shield, Users, X } from "lucide-react"
+import { useEffect, useId, useMemo, useState } from "react"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
+import { PaginationFooter } from "@/components/ui/pagination-footer"
+import { SkeletonCard } from "@/components/ui/skeleton"
 import { useAuthStore } from "@/lib/auth"
 import type { Team } from "@/lib/generated/api"
 import { listTeamsOptions } from "@/lib/generated/api/@tanstack/react-query.gen"
 import { cn } from "@/lib/utils"
+
+const PAGE_SIZE = 18
 
 function getTeamInitials(name: string): string {
   return name
@@ -32,35 +36,69 @@ const TEAM_AVATAR_COLORS = [
   "bg-orange-500/15 text-orange-600 dark:text-orange-400",
 ]
 
-/** Picks a stable avatar colour for a team, so the same name always gets the same colour. */
 function getTeamColor(name: string): string {
   const codePointSum = [...name].reduce((sum, character) => sum + (character.codePointAt(0) ?? 0), 0)
   return TEAM_AVATAR_COLORS[codePointSum % TEAM_AVATAR_COLORS.length]
 }
 
-export function TeamList() {
-  const { user, currentTeam, setCurrentTeam, setTeams } = useAuthStore()
-  const [search, setSearch] = useState("")
+interface TeamListProps {
+  initialTag?: string
+}
 
-  const { data: teamPage, isLoading, isError } = useQuery(listTeamsOptions())
+export function TeamList({ initialTag }: Readonly<TeamListProps>) {
+  const navigate = useNavigate()
+  const { user, currentTeam, setCurrentTeam, setTeams } = useAuthStore()
+  const [page, setPage] = useState(1)
+  const [search, setSearch] = useState("")
+  const [selectedTag, setSelectedTag] = useState<string>(initialTag ?? "")
+  const searchInputId = useId()
+
+  useEffect(() => {
+    setSelectedTag(initialTag ?? "")
+  }, [initialTag])
+
+  const { data: teamPage, isLoading, isError } = useQuery(page === 1 ? listTeamsOptions() : listTeamsOptions({ query: { currentPage: page, pageSize: PAGE_SIZE } }))
   const teams = teamPage?.items ?? []
 
   useEffect(() => {
-    if (!isLoading && !isError) {
+    if (!isLoading && !isError && page === 1) {
       setTeams(teams)
     }
-  }, [isError, isLoading, setTeams, teams])
+  }, [isError, isLoading, page, setTeams, teams])
 
-  const searchTerm = search.toLowerCase()
-  const filteredTeams = teams.filter((team) => team.name.toLowerCase().includes(searchTerm) || team.description?.toLowerCase().includes(searchTerm))
+  const availableTags = useMemo(() => {
+    const bySlug = new Map<string, string>()
+    for (const team of teams) {
+      for (const tag of team.tags ?? []) {
+        bySlug.set(tag.slug, tag.name)
+      }
+    }
+    return Array.from(bySlug.entries()).map(([slug, name]) => ({ slug, name }))
+  }, [teams])
+
+  const searchTerm = search.trim().toLowerCase()
+  const normalizedTag = selectedTag.trim().toLowerCase()
+  const filteredTeams = teams.filter((team) => {
+    const matchesSearch = !searchTerm || team.name.toLowerCase().includes(searchTerm) || team.description?.toLowerCase().includes(searchTerm)
+    const matchesTag = !normalizedTag || (team.tags ?? []).some((tag) => tag.slug.toLowerCase() === normalizedTag || tag.name.toLowerCase() === normalizedTag)
+    return matchesSearch && matchesTag
+  })
+
+  const total = teamPage?.total ?? teams.length
+  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE))
+
+  const handleSelectTag = (slug: string) => {
+    const next = slug === selectedTag ? "" : slug
+    setSelectedTag(next)
+    void navigate({ to: "/teams", search: next ? { tag: next } : {}, replace: true })
+  }
 
   if (isLoading) {
     return (
-      <div className="flex items-center justify-center py-16">
-        <div className="flex flex-col items-center gap-3">
-          <div className="h-8 w-8 animate-spin rounded-full border-2 border-primary border-t-transparent" />
-          <p className="text-sm text-muted-foreground">Loading teams…</p>
-        </div>
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <SkeletonCard />
+        <SkeletonCard />
+        <SkeletonCard />
       </div>
     )
   }
@@ -75,22 +113,22 @@ export function TeamList() {
     )
   }
 
-  if (teams.length === 0) {
+  if (teams.length === 0 && page === 1) {
     return (
-      <Card className="border-dashed border-2">
-        <CardContent className="py-16 text-center space-y-6">
-          <div className="mx-auto w-16 h-16 rounded-full bg-primary/10 flex items-center justify-center">
-            <Users className="h-8 w-8 text-primary" />
+      <Card className="border-2 border-dashed">
+        <CardContent className="space-y-6 py-16 text-center">
+          <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-primary/10">
+            <Users className="h-8 w-8 text-primary" aria-hidden="true" />
           </div>
           <div className="space-y-2">
-            <h3 className="text-lg font-semibold">Create your first team</h3>
-            <p className="text-muted-foreground text-sm max-w-md mx-auto">
+            <h2 className="text-lg font-semibold">Create your first team</h2>
+            <p className="mx-auto max-w-md text-sm text-muted-foreground">
               Teams help you organize members and control access across the app. Get started by creating your first team.
             </p>
           </div>
           <Button asChild size="lg">
             <Link to="/teams/new">
-              <Plus className="mr-2 h-4 w-4" />
+              <Plus className="mr-2 h-4 w-4" aria-hidden="true" />
               Create team
             </Link>
           </Button>
@@ -99,14 +137,39 @@ export function TeamList() {
     )
   }
 
+  const isFiltered = Boolean(searchTerm || normalizedTag)
+
   return (
     <div className="space-y-6">
-      {teams.length > 3 && (
+      <search aria-label="Filter teams" className="space-y-3">
         <div className="relative max-w-md">
-          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-          <Input placeholder="Search teams..." value={search} onChange={(event) => setSearch(event.target.value)} className="pl-10" />
+          <label htmlFor={searchInputId} className="sr-only">
+            Search teams
+          </label>
+          <Search className="absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+          <Input id={searchInputId} placeholder="Search teams on this page..." value={search} onChange={(event) => setSearch(event.target.value)} className="pl-10" />
         </div>
-      )}
+
+        {(availableTags.length > 0 || normalizedTag) && (
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-xs text-muted-foreground">Filter current page by tag:</span>
+            {availableTags.map((tag) => {
+              const active = tag.slug.toLowerCase() === normalizedTag
+              return (
+                <Button key={tag.slug} type="button" variant={active ? "default" : "outline"} size="sm" className="h-7 px-2.5 text-xs" onClick={() => handleSelectTag(tag.slug)}>
+                  #{tag.name}
+                </Button>
+              )
+            })}
+            {normalizedTag && (
+              <Button type="button" variant="ghost" size="sm" className="h-7 px-2 text-xs" onClick={() => handleSelectTag("")}>
+                <X className="mr-1 h-3 w-3" aria-hidden="true" />
+                Clear tag filter ({selectedTag})
+              </Button>
+            )}
+          </div>
+        )}
+      </search>
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {filteredTeams.map((team) => (
@@ -114,20 +177,28 @@ export function TeamList() {
         ))}
       </div>
 
-      {filteredTeams.length === 0 && search && (
+      {filteredTeams.length === 0 && isFiltered && (
         <Card className="border-dashed">
           <CardContent className="py-12 text-center">
-            <p className="text-muted-foreground">No teams match "{search}"</p>
+            <p className="text-muted-foreground">
+              No teams on this page match {search ? `"${search}"` : ""}
+              {search && normalizedTag ? " and " : ""}
+              {normalizedTag ? `#${selectedTag}` : ""}.
+            </p>
           </CardContent>
         </Card>
       )}
 
-      {filteredTeams.length > 0 && (
-        <p className="text-xs text-muted-foreground text-center">
-          Showing {filteredTeams.length} of {teams.length} team
-          {teams.length === 1 ? "" : "s"}
-        </p>
-      )}
+      <div className="space-y-3">
+        {filteredTeams.length > 0 && (
+          <p className="text-center text-xs text-muted-foreground">
+            Showing {filteredTeams.length} of {teams.length} team
+            {teams.length === 1 ? "" : "s"}
+            {isFiltered ? " (filtered on current page)" : ""}
+          </p>
+        )}
+        {totalPages > 1 && <PaginationFooter page={page} totalPages={totalPages} total={total} onPageChange={setPage} />}
+      </div>
     </div>
   )
 }
@@ -152,30 +223,35 @@ function TeamCard({ team, isActive, currentUserId, onSelect }: Readonly<TeamCard
         isActive ? "border-primary/50 bg-primary/5 shadow-primary/10 shadow-sm ring-1 ring-primary/20" : "border-border/60 hover:border-border"
       }`}
     >
-      {/* Active indicator stripe */}
       {isActive && <div className="absolute inset-y-0 left-0 w-1 bg-primary" />}
 
       <CardHeader className="pb-3">
         <div className="flex items-start gap-3">
-          <button type="button" onClick={() => onSelect(team)} className="group/avatar relative" title={isActive ? "Current team" : "Click to switch to this team"}>
+          <button
+            type="button"
+            onClick={() => onSelect(team)}
+            className="group/avatar relative rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            aria-label={isActive ? `${team.name} (current team)` : `Switch active team to ${team.name}`}
+            aria-pressed={isActive}
+          >
             <Avatar className={cn("h-12 w-12 transition-all", getTeamColor(team.name), !isActive && "group-hover/avatar:ring-2 group-hover/avatar:ring-primary/30")}>
               <AvatarFallback className={`text-sm font-semibold ${getTeamColor(team.name)}`}>{getTeamInitials(team.name)}</AvatarFallback>
             </Avatar>
             {isActive && (
-              <div className="absolute -bottom-1 -right-1 flex h-5 w-5 items-center justify-center rounded-full bg-primary text-primary-foreground ring-2 ring-background">
-                <Check className="h-3 w-3" />
+              <div className="absolute -right-1 -bottom-1 flex h-5 w-5 items-center justify-center rounded-full bg-primary text-primary-foreground ring-2 ring-background">
+                <Check className="h-3 w-3" aria-hidden="true" />
               </div>
             )}
           </button>
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-2">
-              <Link to="/teams/$teamId" params={{ teamId: team.id }} className="font-semibold hover:underline truncate text-foreground">
+              <Link to="/teams/$teamId" params={{ teamId: team.id }} className="truncate font-semibold text-foreground hover:underline">
                 {team.name}
               </Link>
             </div>
-            <div className="flex items-center gap-2 mt-1">
-              <span className="text-xs text-muted-foreground flex items-center gap-1">
-                <Users className="h-3 w-3" />
+            <div className="mt-1 flex items-center gap-2">
+              <span className="flex items-center gap-1 text-xs text-muted-foreground">
+                <Users className="h-3 w-3" aria-hidden="true" />
                 {memberCount} member{memberCount !== 1 ? "s" : ""}
               </span>
               {(isOwner || isAdmin) && (
@@ -184,7 +260,7 @@ function TeamCard({ team, isActive, currentUserId, onSelect }: Readonly<TeamCard
                     "Owner"
                   ) : (
                     <>
-                      <Shield className="mr-0.5 h-2.5 w-2.5" />
+                      <Shield className="mr-0.5 h-2.5 w-2.5" aria-hidden="true" />
                       Admin
                     </>
                   )}
@@ -197,34 +273,34 @@ function TeamCard({ team, isActive, currentUserId, onSelect }: Readonly<TeamCard
 
       <CardContent className="pt-0">
         {team.description ? (
-          <p className="text-sm text-muted-foreground line-clamp-2 min-h-10">{team.description}</p>
+          <p className="min-h-10 line-clamp-2 text-sm text-muted-foreground">{team.description}</p>
         ) : (
-          <p className="text-sm text-muted-foreground/60 italic min-h-10">No description</p>
+          <p className="min-h-10 text-sm italic text-muted-foreground/60">No description</p>
         )}
 
         {tags.length > 0 && (
-          <div className="flex flex-wrap gap-1.5 mt-3">
+          <div className="mt-3 flex flex-wrap gap-1.5">
             {tags.slice(0, 3).map((tag) => (
-              <Badge key={tag.id} variant="secondary" className="text-[10px] px-2 py-0.5">
+              <Badge key={tag.id} variant="secondary" className="px-2 py-0.5 text-[10px]">
                 {tag.name}
               </Badge>
             ))}
             {tags.length > 3 && (
-              <Badge variant="outline" className="text-[10px] px-2 py-0.5">
+              <Badge variant="outline" className="px-2 py-0.5 text-[10px]">
                 +{tags.length - 3}
               </Badge>
             )}
           </div>
         )}
 
-        <div className="mt-4 pt-3 border-t border-border/60">
+        <div className="mt-4 border-t border-border/60 pt-3">
           <Link
             to="/teams/$teamId"
             params={{ teamId: team.id }}
-            className="flex items-center justify-between text-sm font-medium text-muted-foreground hover:text-foreground transition-colors group/link"
+            className="group/link flex items-center justify-between text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
           >
             <span>View team</span>
-            <ChevronRight className="h-4 w-4 transition-transform group-hover/link:translate-x-0.5" />
+            <ChevronRight className="h-4 w-4 transition-transform group-hover/link:translate-x-0.5" aria-hidden="true" />
           </Link>
         </div>
       </CardContent>

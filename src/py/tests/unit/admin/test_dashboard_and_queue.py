@@ -2,26 +2,14 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 from uuid import uuid4
 
 import pytest
-from advanced_alchemy.base import orm_registry
-from advanced_alchemy.extensions.litestar import SQLAlchemyPlugin
-from litestar import Litestar, get
 from litestar.testing import AsyncTestClient
 from litestar_queues import QueueConfig, QueuePlugin, QueueService, WorkerConfig
-from litestar_security import CSRF_REQUIRED_OPT_KEY, SecurityPlugin, public
-from litestar_security.accounts import Argon2PasswordHasher
 
 from app.db import models as m
-from app.domain.accounts.security import (
-    build_csrf_config,
-    build_security_config,
-    build_session_middleware,
-    build_session_store,
-    require_application_access,
-)
 from app.domain.admin.controllers import (
     AdminQueueController,
     AdminTeamsController,
@@ -31,105 +19,41 @@ from app.domain.admin.controllers import (
 )
 from app.domain.admin.services import AuditLogService, DashboardQueryService
 from app.domain.system.jobs import scheduler_canary
-from app.lib.settings import AppSettings, DatabaseSettings, SecuritySettings, Settings
-from tests.factories import grant_application_access
+from tests.unit.helpers import build_unit_app, login_csrf_client, seed_test_user
 
 if TYPE_CHECKING:
     from pathlib import Path
 
     from advanced_alchemy.extensions.litestar import SQLAlchemyAsyncConfig
+    from litestar import Litestar
 
 pytestmark = pytest.mark.anyio
 
 
 async def _build_admin_app(tmp_path: Path, name: str) -> tuple[Litestar, SQLAlchemyAsyncConfig]:
-    db_cfg = DatabaseSettings(URL=f"sqlite+aiosqlite:///{tmp_path / name}").get_config()
-    async with db_cfg.get_engine().begin() as conn:
-        await conn.run_sync(orm_registry.metadata.create_all)
-
-    settings = Settings(
-        app=AppSettings(SECRET_KEY="admin-test-secret", COOKIE_SECURE=False),
-        security=SecuritySettings(COOKIE_SECURE=False),
-    )
-
-    @get("/api/csrf", opt={"auth": public(), CSRF_REQUIRED_OPT_KEY: True})
-    async def csrf_bootstrap() -> dict[str, bool]:
-        return {"ok": True}
-
-    sec_cfg = build_security_config(settings, db_cfg)
     queue_cfg = QueueConfig(
         queue_backend="memory",
         execution_backend="local",
         worker=WorkerConfig(placement="external"),
     )
-    app = Litestar(
+    app, db_cfg, _ = await build_unit_app(
+        tmp_path,
+        name,
+        secret_key="admin-test-secret",
         route_handlers=[
-            csrf_bootstrap,
             DashboardController,
             AdminUsersController,
             AdminTeamsController,
             AuditController,
             AdminQueueController,
         ],
-        plugins=[
-            SQLAlchemyPlugin(config=db_cfg),
-            QueuePlugin(config=queue_cfg),
-            SecurityPlugin(sec_cfg),
-        ],
-        middleware=[build_session_middleware(settings)],
-        csrf_config=build_csrf_config(settings),
-        stores={"sessions": build_session_store(db_cfg)},
-        guards=[require_application_access],
+        extra_plugins=[QueuePlugin(config=queue_cfg)],
     )
     return app, db_cfg
 
 
-async def _seed_user(
-    db_cfg: SQLAlchemyAsyncConfig,
-    *,
-    email: str,
-    is_superuser: bool = False,
-    with_mfa: bool = False,
-) -> m.User:
-    hashed = await Argon2PasswordHasher().hash("StrongPassword!123")
-    async with db_cfg.get_session() as session:
-        user = m.User(
-            email=email,
-            name="Admin Test User",
-            hashed_password=hashed,
-            is_active=True,
-            is_verified=True,
-            is_superuser=is_superuser,
-        )
-        session.add(user)
-        await session.flush()
-        if with_mfa:
-            session.add(
-                m.UserMFAFactor(
-                    user_id=user.id,
-                    method_id=f"totp-{user.id}",
-                    secret_ciphertext=b"enc",
-                    key_version="v1",
-                    is_confirmed=True,
-                )
-            )
-        await session.commit()
-        await session.refresh(user)
-        await grant_application_access(session, user)
-        return user
-
-
-async def _login(client: AsyncTestClient[Any], email: str) -> str:
-    boot = await client.get("/api/csrf")
-    assert boot.status_code == 200
-    csrf = client.cookies.get("XSRF-TOKEN") or ""
-    resp = await client.post(
-        "/api/access/login",
-        json={"identifier": email, "password": "StrongPassword!123"},
-        headers={"X-XSRF-TOKEN": csrf},
-    )
-    assert resp.status_code in {200, 201, 204}, resp.text
-    return client.cookies.get("XSRF-TOKEN") or csrf
+_seed_user = seed_test_user
+_login = login_csrf_client
 
 
 async def test_admin_guards_dashboard_query_service_users_and_queues(tmp_path: Path) -> None:
@@ -245,3 +169,45 @@ async def test_admin_team_update_audits_only_the_fields_sent(tmp_path: Path) -> 
 
     assert audit_resp.status_code == 200
     assert [entry["details"] for entry in audit_resp.json()["items"]] == [{"changes": ["name"]}]
+
+    # Verify AuditFilterSet custom hooks preserve exact action and end_date wire parameters
+    openapi_params = {
+        param["name"]
+        for param in app.openapi_schema.to_schema()["paths"]["/api/admin/audit"]["get"].get("parameters", [])
+    }
+    assert "action" in openapi_params
+    assert "end_date" in openapi_params
+    assert "endDate" not in openapi_params
+
+    async with AsyncTestClient(app=app) as admin_client:
+        await _login(admin_client, admin.email)
+        filtered = await admin_client.get(
+            "/api/admin/audit/",
+            params={"action": "admin.team.update", "end_date": "2099-01-01T00:00:00Z"},
+        )
+        assert filtered.status_code == 200, filtered.text
+        assert len(filtered.json()["items"]) == 1
+        assert filtered.json()["items"][0]["action"] == "admin.team.update"
+
+        past_filtered = await admin_client.get(
+            "/api/admin/audit/",
+            params={"action": "admin.team.update", "end_date": "2000-01-01T00:00:00Z"},
+        )
+        assert past_filtered.status_code == 200, past_filtered.text
+        assert past_filtered.json()["items"] == []
+
+
+async def test_admin_queue_status_filter_validates_task_status(tmp_path: Path) -> None:
+    app, db_cfg = await _build_admin_app(tmp_path, "admin_queue_status.sqlite3")
+    admin = await _seed_user(db_cfg, email="root@example.com", is_superuser=True)
+    async with AsyncTestClient(app=app) as admin_client:
+        await _login(admin_client, admin.email)
+        queue_svc: QueueService = app.plugins.get(QueuePlugin).get_service()
+        enqueued = await queue_svc.enqueue(scheduler_canary)
+
+        filtered = await admin_client.get("/api/admin/queues/tasks", params={"status": "pending"})
+        assert filtered.status_code == 200
+        assert any(item["taskId"] == str(enqueued.id) for item in filtered.json()["items"])
+
+        invalid = await admin_client.get("/api/admin/queues/tasks", params={"status": "bogus"})
+        assert invalid.status_code == 400

@@ -18,17 +18,17 @@ classifiers = [
 ]
 dependencies = [
   "litestar[jinja,structlog,cryptography]>=2.25.0",
-  "advanced-alchemy[uuid,obstore,pwdlib,cryptography]>=1.13.0b4",
+  "advanced-alchemy[uuid,obstore,pwdlib,cryptography]>=1.13.0rc1",
   "asyncpg",
   "python-dotenv",
-  "litestar-granian[uvloop]>=0.17.0",
-  "litestar-email[smtp,httpx]>=0.4.0",
-  "litestar-security[argon2,mfa,oauth,passkeys]>=0.9.3",
-  "litestar-queues>=0.15.1",
-  "litestar-autowire[queues]>=0.2.0",
-  "litestar-mcp>=0.20.2",
-  "litestar-asyncapi>=0.3.0",
-  "litestar-vite[asyncapi]>=0.34.0",
+  "litestar-granian[uvloop]>=0.17.1",
+  "litestar-email[smtp,httpx2,queues,security]>=0.5.1",
+  "litestar-security[argon2,mfa,oauth,passkeys]>=0.12.1",
+  "litestar-queues>=0.17.0",
+  "litestar-autowire[queues]>=0.3.0",
+  "litestar-mcp[queues]>=0.25.0",
+  "litestar-asyncapi>=0.4.0",
+  "litestar-vite[asyncapi]>=0.36.2",
 ]
 description = "Reference application for building a fullstack application with Litestar."
 keywords = ["litestar", "sqlalchemy", "alembic", "fullstack", "api", "asgi", "vite", "spa"]
@@ -79,7 +79,7 @@ test = [
   "pytest-cov",
   "coverage[toml]",
   "pytest-sugar",
-  "pytest-databases[postgres]>=0.20.0b3",
+  "pytest-databases[postgres]>=0.22.0",
   "polyfactory",
   "aiosqlite",
   "anyio",
@@ -89,7 +89,7 @@ test = [
 
 [build-system]
 build-backend = "uv_build"
-requires = ["uv_build>=0.13.9,<0.14.0"]
+requires = ["uv_build>=0.14.0,<0.15.0"]
 
 [tool.uv]
 exclude-newer = "7 days"
@@ -105,9 +105,11 @@ litestar-mcp = false
 litestar-queues = false
 litestar-security = false
 litestar-vite = false
+pytest-databases = false
 # 6.0.4 is the first PyYAML with Python 3.15 wheels; remove once it is a week old.
 pyyaml = "3 days"
 ruff = false
+uv-build = false
 
 [tool.uv.build-backend]
 module-name = "app"

@@ -1,11 +1,11 @@
 """Admin Queue inspection and cancellation SecureController."""
 
-from typing import ClassVar, cast
+from typing import ClassVar
 from uuid import UUID
 
 from litestar import get, post
 from litestar.di import NamedDependency
-from litestar.exceptions import HTTPException, NotFoundException
+from litestar.exceptions import NotFoundException
 from litestar_queues import QueueService, TaskStatus
 from litestar_security import AuthenticationPolicy, SecureController, required, requires_role
 
@@ -14,8 +14,6 @@ from app.domain.admin.schemas import (
     QueueTaskListResponse,
     QueueTaskSummary,
 )
-
-_VALID_TASK_STATUSES = frozenset({"pending", "scheduled", "running", "completed", "failed", "cancelled", "expired"})
 
 
 class AdminQueueController(SecureController):
@@ -30,7 +28,7 @@ class AdminQueueController(SecureController):
     async def list_tasks(
         self,
         queue_service: NamedDependency[QueueService],
-        status: str | None = None,
+        status: TaskStatus | None = None,
         queue: str | None = None,
         task_name: str | None = None,
         limit: int = 50,
@@ -40,18 +38,9 @@ class AdminQueueController(SecureController):
 
         Returns:
             Paginated list of queue task summaries.
-
-        Raises:
-            HTTPException: If ``status`` is not a recognized task status.
         """
-        resolved_status: TaskStatus | None = None
-        if status is not None:
-            if status not in _VALID_TASK_STATUSES:
-                raise HTTPException(status_code=400, detail=f"Invalid task status: {status}")
-            resolved_status = cast("TaskStatus", status)
-
         page = await queue_service.list_tasks(
-            status=resolved_status,
+            status=status,
             queue=queue,
             task_name=task_name,
             limit=limit,

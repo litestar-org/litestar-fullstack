@@ -1,48 +1,36 @@
-import { createTypedChannels, type StreamGap } from "litestar-vite-plugin/helpers"
+import { createQueueEventStream, type StreamGap } from "litestar-vite-plugin/helpers"
 import { AlertTriangle, Pause, Play, Radio, Trash2, Wifi, WifiOff } from "lucide-react"
 import { useEffect, useRef, useState } from "react"
+import { QueueStatusBadge, queueEventStatus } from "@/components/queues/queue-status-badge"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { CHANNEL_METADATA, type ChannelKey, type QueueTaskEventPayload, type RealtimeChannels } from "@/lib/generated/channels"
+import { CHANNEL_METADATA, type QueueEvent } from "@/lib/generated/channels"
 
 const MAX_EVENTS = 100
-const QUEUE_EVENTS_CHANNEL: ChannelKey = "api__queues__events"
-
-type QueueEventChannelMap = {
-  [K in ChannelKey]: Omit<RealtimeChannels[K], "receive" | "send"> & {
-    receive: QueueTaskEventPayload
-    send: never
-  }
-}
+const GLOBAL_QUEUE_CHANNEL = "api__queues__events__global" as const
 
 export interface QueueActivityMonitorProps {
   basePath?: string
-  onTaskEvent?: (event: QueueTaskEventPayload) => void
+  onTaskEvent?: (event: QueueEvent) => void
   WebSocketCtor?: typeof WebSocket
   EventSourceCtor?: typeof EventSource
 }
 
-function extractEventSequence(event: QueueTaskEventPayload): { stream: string; value: number } | undefined {
-  const sequencedEvent = event as QueueTaskEventPayload & { seq?: unknown; sequence?: unknown }
-  const sequence = [sequencedEvent.sequence, sequencedEvent.seq].find((value) => typeof value === "number")
+function extractEventSequence(event: QueueEvent): { stream: string; value: number } | undefined {
+  const sequence = event.sequence
   if (typeof sequence !== "number" || !Number.isFinite(sequence)) {
     return undefined
+  }
+  if (event.taskId && event.attempt !== null && event.attempt !== undefined) {
+    return { stream: `${event.taskId}:${event.attempt}`, value: sequence }
   }
   return { stream: event.queue || "default", value: sequence }
 }
 
-function statusBadgeVariant(status: string): "default" | "secondary" | "destructive" | "outline" {
-  const normalized = status.toLowerCase()
-  if (normalized === "completed" || normalized === "succeeded") return "default"
-  if (normalized === "failed" || normalized === "cancelled" || normalized === "canceled") return "destructive"
-  if (normalized === "running" || normalized === "in_progress") return "secondary"
-  return "outline"
-}
-
 interface MonitorEventEntry {
   id: number
-  payload: QueueTaskEventPayload
+  payload: QueueEvent
 }
 
 interface ConnectionBadgeProps {
@@ -91,12 +79,10 @@ export function QueueActivityMonitor({ basePath = "", onTaskEvent, WebSocketCtor
 
   useEffect(() => {
     setIsAuthDenied(false)
-    const channels = createTypedChannels<QueueEventChannelMap>({
-      basePath,
-      metadata: CHANNEL_METADATA,
-    })
-
-    const stream = channels.stream(QUEUE_EVENTS_CHANNEL, {
+    const normalizedBase = basePath.endsWith("/") ? basePath.slice(0, -1) : basePath
+    const stream = createQueueEventStream<QueueEvent>({
+      scope: "global",
+      basePath: `${normalizedBase}/api/queues/events`,
       WebSocketCtor,
       EventSourceCtor,
       onEvent: (event) => {
@@ -141,7 +127,7 @@ export function QueueActivityMonitor({ basePath = "", onTaskEvent, WebSocketCtor
             <Radio className="h-4 w-4" />
             Live Queue Activity
           </CardTitle>
-          <CardDescription>Real-time task lifecycle events streamed from {CHANNEL_METADATA[QUEUE_EVENTS_CHANNEL].address}.</CardDescription>
+          <CardDescription>Real-time task lifecycle events streamed from {CHANNEL_METADATA[GLOBAL_QUEUE_CHANNEL].address}.</CardDescription>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <ConnectionBadge isAuthDenied={isAuthDenied} isHealthy={isHealthy} />
@@ -180,26 +166,27 @@ export function QueueActivityMonitor({ basePath = "", onTaskEvent, WebSocketCtor
         ) : (
           <div className="max-h-80 space-y-2 overflow-y-auto pr-1">
             {events.map(({ id, payload: event }) => {
-              const hasProgress = typeof event.progress === "number" && typeof event.total === "number" && event.total > 0
+              const hasProgress = typeof event.progressCurrent === "number" && typeof event.progressTotal === "number" && event.progressTotal > 0
+              const status = queueEventStatus(event)
               return (
                 <div key={id} className="flex flex-col gap-1 rounded-lg border border-border/60 bg-muted/30 px-3 py-2 text-sm">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
-                      <span className="font-medium">{event.taskName}</span>
-                      <Badge variant="outline" className="text-xs">
-                        {event.queue}
-                      </Badge>
-                      <Badge variant={statusBadgeVariant(event.status)} className="text-xs capitalize">
-                        {event.status}
-                      </Badge>
+                      <span className="font-medium">{event.taskName ?? event.type}</span>
+                      {event.queue && (
+                        <Badge variant="outline" className="text-xs">
+                          {event.queue}
+                        </Badge>
+                      )}
+                      <QueueStatusBadge status={status} className="text-xs" />
                     </div>
-                    <span className="text-xs text-muted-foreground">{new Date(event.timestamp).toLocaleTimeString()}</span>
+                    {event.occurredAt && <span className="text-xs text-muted-foreground">{new Date(event.occurredAt).toLocaleTimeString()}</span>}
                   </div>
                   <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
-                    <span className="font-mono">{event.taskId}</span>
+                    {event.taskId && <span className="font-mono">{event.taskId}</span>}
                     {hasProgress && (
                       <span>
-                        Progress: {event.progress} / {event.total}
+                        Progress: {event.progressCurrent} / {event.progressTotal}
                       </span>
                     )}
                   </div>

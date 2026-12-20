@@ -7,7 +7,7 @@ from litestar import MediaType, get
 from litestar.di import NamedDependency
 from litestar.response import Response
 from litestar_queues import QueueService
-from litestar_security import CSRF_REQUIRED_OPT_KEY, PublicController
+from litestar_security import PublicController, public
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -24,7 +24,6 @@ class SystemController(PublicController):
 
     path = ""
     tags = ["System"]
-    dependencies = {}
 
     @get(
         operation_id="SystemHealth",
@@ -66,7 +65,7 @@ class SystemController(PublicController):
         name="system:auth-config",
         path="/api/config/auth",
         summary="Get Public Authentication Configuration",
-        opt={CSRF_REQUIRED_OPT_KEY: True},
+        opt={"auth": public(issue_csrf_cookie=True)},
     )
     async def get_auth_config(self) -> s.PublicAuthConfig:
         """Return enabled OAuth providers, account capability flags, and the registration verification policy."""

@@ -1,10 +1,9 @@
 import { Link, Outlet, useRouterState } from "@tanstack/react-router"
-import { Moon, Sun } from "lucide-react"
+import { Icons } from "@/components/icons"
+import { ThemeToggle } from "@/components/theme-toggle"
 import { Button } from "@/components/ui/button"
-import { useTheme } from "@/lib/theme-context"
 
 export function PublicLayout() {
-  const { toggleTheme, theme } = useTheme()
   const pathname = useRouterState({
     select: (state) => state.location.pathname,
   })
@@ -23,18 +22,20 @@ export function PublicLayout() {
   const isContentPage = !isLandingPage && !isAuthPage
 
   return (
-    <div className="flex min-h-screen flex-col">
+    <div className="flex min-h-dvh flex-col">
+      <a href="#main-content" className="visually-hidden">
+        Skip to content
+      </a>
+
       {isContentPage && (
         <header className="sticky top-0 z-50 border-b border-border/60 bg-background/80 backdrop-blur">
           <div className="container mx-auto flex h-14 items-center justify-between px-4">
-            <Link to="/" className="flex items-center gap-2 text-foreground hover:opacity-80 transition-opacity">
-              <div className="h-7 w-7 rounded-lg bg-primary/20" />
+            <Link to="/" className="flex items-center gap-2 text-foreground transition-opacity hover:opacity-80">
+              <Icons.LogoBrand className="h-7 w-7" />
               <span className="font-semibold">Litestar Fullstack</span>
             </Link>
             <div className="flex items-center gap-3">
-              <Button variant="outline" size="icon" onClick={toggleTheme} className="size-9 rounded-full" aria-label={`Switch to ${theme === "light" ? "dark" : "light"} mode`}>
-                {theme === "light" ? <Moon className="size-4" /> : <Sun className="size-4" />}
-              </Button>
+              <ThemeToggle variant="outline" className="size-9 rounded-full text-foreground" />
               <Button asChild variant="ghost" size="sm">
                 <Link to="/login">Log in</Link>
               </Button>
@@ -46,7 +47,7 @@ export function PublicLayout() {
         </header>
       )}
 
-      <main className="flex flex-1">
+      <main id="main-content" tabIndex={-1} className="flex flex-1">
         <Outlet />
       </main>
 
@@ -55,7 +56,7 @@ export function PublicLayout() {
           <div className="container mx-auto px-4 py-6">
             <div className="flex flex-wrap items-center justify-between gap-4 text-sm text-muted-foreground">
               <div className="flex items-center gap-2">
-                <div className="h-6 w-6 rounded-md bg-primary/20" />
+                <Icons.LogoBrand className="h-6 w-6" />
                 <span className="font-medium text-foreground">Litestar Fullstack</span>
               </div>
               <div className="flex gap-6">

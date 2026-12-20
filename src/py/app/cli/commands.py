@@ -15,6 +15,7 @@ from litestar.exceptions import ClientException
 from rich import get_console
 
 from app.config import alchemy
+from app.db import models as m
 from app.domain.accounts.schemas import UserCreate
 from app.domain.accounts.services import AccountServices
 from app.lib.settings import get_settings
@@ -58,7 +59,7 @@ def create_user(
     email: str | None,
     name: str | None,
     password: str | None,
-    superuser: bool | None,
+    superuser: bool,
 ) -> None:
     """Create a new application user.
 
@@ -71,9 +72,7 @@ def create_user(
     resolved_email = email or click.prompt("Email")
     resolved_name = name or click.prompt("Full Name", show_default=False)
     resolved_password = password or click.prompt("Password", hide_input=True, confirmation_prompt=True)
-    resolved_superuser = (
-        bool(superuser) if superuser is not None else click.confirm("Create as superuser?", default=False)
-    )
+    resolved_superuser = bool(superuser)
     try:
         created_email = anyio.run(
             _create_user_async,
@@ -167,9 +166,7 @@ async def _create_default_roles_async(alchemy_config: SQLAlchemyAsyncConfig | No
         for user in active_users:
             if any(user_role.role_id == default_access_role.id for user_role in user.roles):
                 continue
-            await accounts.user_roles.create(
-                data={"user_id": user.id, "role_id": default_access_role.id, "assigned_at": now}
-            )
+            accounts.session.add(m.UserRole(user_id=user.id, role_id=default_access_role.id, assigned_at=now))
             assigned += 1
         await accounts.session.commit()
     return assigned

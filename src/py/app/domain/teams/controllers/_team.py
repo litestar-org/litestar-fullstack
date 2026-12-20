@@ -6,8 +6,8 @@ from uuid import UUID
 from advanced_alchemy.filters import FilterTypes
 from advanced_alchemy.service.pagination import OffsetPagination
 from litestar import delete, get, patch, post
-from litestar.di import Provide
-from litestar.params import Dependency, Parameter
+from litestar.di import NamedDependency, Provide
+from litestar.params import Parameter, SkipValidation
 from litestar_security import AuthenticationPolicy, CurrentUser, SecureController, any_of, required
 
 from app.db import models as m
@@ -37,7 +37,7 @@ class TeamController(SecureController):
         self,
         teams_service: TeamService,
         current_user: CurrentUser[m.User],
-        filters: Annotated[list[FilterTypes], Dependency(skip_validation=True)],
+        filters: NamedDependency[SkipValidation[list[FilterTypes]]],
     ) -> OffsetPagination[Team]:
         """List teams accessible to the authenticated account.
 

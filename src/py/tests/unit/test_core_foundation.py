@@ -3,14 +3,17 @@
 from __future__ import annotations
 
 import importlib
+import json
 import sqlite3
 import sys
-from typing import TYPE_CHECKING, Any, cast
+from pathlib import Path
+from typing import Any, cast
 
 import pytest
 from advanced_alchemy.alembic.commands import AlembicCommands
 from advanced_alchemy.base import orm_registry
 from litestar import Litestar
+from litestar.channels import ChannelsPlugin
 from litestar.config.app import AppConfig
 from litestar.stores.memory import MemoryStore
 from litestar.testing import AsyncTestClient
@@ -19,8 +22,9 @@ from litestar_autowire import AutowireConfig, clear_autowire_cache
 from litestar_email import EmailConfig
 from litestar_email.backends.memory import InMemoryBackend
 from litestar_granian import GranianPlugin
+from litestar_granian.logging import build_logging_config
 from litestar_mcp import LitestarMCP
-from litestar_queues import QueueConfig, WorkerConfig
+from litestar_queues import QueueConfig, QueuePlugin, WorkerConfig
 from litestar_security import SecurityPlugin
 from litestar_vite import TypeGenConfig
 from sqlalchemy import inspect as sa_inspect
@@ -52,9 +56,6 @@ from app.lib.settings import (
 )
 from app.server.core import ApplicationCore
 from app.server.plugins import build_plugins
-
-if TYPE_CHECKING:
-    from pathlib import Path
 
 ALL_HKDF_INFO_LABELS = (
     SESSION_COOKIE_SECRET_INFO,
@@ -251,7 +252,10 @@ def test_log_field_env_overrides_load(monkeypatch: pytest.MonkeyPatch) -> None:
 
 def test_build_plugins_order_and_granian_static(monkeypatch: pytest.MonkeyPatch) -> None:
     built = build_plugins()
-    assert len(built) == 11
+    assert len(built) == 12
+    channels_idx = next(i for i, plugin in enumerate(built) if isinstance(plugin, ChannelsPlugin))
+    queue_idx = next(i for i, plugin in enumerate(built) if isinstance(plugin, QueuePlugin))
+    assert channels_idx + 1 == queue_idx
     assert isinstance(built[-1], SecurityPlugin)
     assert any(isinstance(plugin, LitestarMCP) for plugin in built)
     granian_plugins = [plugin for plugin in built if isinstance(plugin, GranianPlugin)]
@@ -260,7 +264,7 @@ def test_build_plugins_order_and_granian_static(monkeypatch: pytest.MonkeyPatch)
 
     monkeypatch.setattr(get_settings().mcp, "ENABLED", False)
     built_without_mcp = build_plugins()
-    assert len(built_without_mcp) == 10
+    assert len(built_without_mcp) == 11
     assert not any(isinstance(plugin, LitestarMCP) for plugin in built_without_mcp)
     assert isinstance(built_without_mcp[-1], SecurityPlugin)
 
@@ -332,7 +336,7 @@ async def echo_task(value: str) -> str:
     try:
         email_cfg = EmailConfig(backend="memory", from_email="noreply@example.com")
         queue_cfg = QueueConfig(queue_backend="memory", worker=WorkerConfig(placement="asgi"))
-        autowire_cfg = AutowireConfig(domain_packages=["fixture_domains"], integrations=["queues"])
+        autowire_cfg = AutowireConfig(domain_packages=["fixture_domains"])
 
         core = ApplicationCore(
             autowire_config=autowire_cfg,
@@ -393,3 +397,18 @@ async def echo_task(value: str) -> str:
         for name in list(sys.modules):
             if name == "fixture_domains" or name.startswith("fixture_domains."):
                 sys.modules.pop(name, None)
+
+
+def test_granian_logging_config_serializes_to_json_without_fork_hack() -> None:
+    """Verify macOS spawn-safe Granian logging JSON serialization without fork hacks (#245, #250)."""
+    import app as app_pkg
+
+    init_source = Path(app_pkg.__file__ or "").read_text(encoding="utf-8")
+    assert "set_start_method" not in init_source
+
+    stdlib_cfg = config.log.structlog_logging_config.standard_lib_logging_config
+    assert stdlib_cfg is not None
+    log_dict = build_logging_config(stdlib_cfg)
+    assert log_dict is not None
+    serialized = json.dumps(log_dict, ensure_ascii=True)
+    assert '"handlers"' in serialized

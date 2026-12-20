@@ -46,23 +46,4 @@ function SkeletonTable({ rows = 5, className }: { rows?: number; className?: str
   )
 }
 
-function SkeletonAvatar({ className }: { className?: string }) {
-  return <Skeleton className={cn("h-10 w-10 rounded-full", className)} />
-}
-
-function SkeletonText({ lines = 3, className }: { lines?: number; className?: string }) {
-  return (
-    <div className={cn("space-y-2", className)}>
-      {Array.from({ length: lines }).map((_, i) => (
-        // biome-ignore lint/suspicious/noArrayIndexKey: Static skeleton placeholders
-        <Skeleton key={`skeleton-line-${i}`} className={cn("h-4", i === lines - 1 ? "w-2/3" : "w-full")} />
-      ))}
-    </div>
-  )
-}
-
-function SkeletonButton({ className }: { className?: string }) {
-  return <Skeleton className={cn("h-9 w-24 rounded-md", className)} />
-}
-
-export { Skeleton, SkeletonAvatar, SkeletonButton, SkeletonCard, SkeletonTable, SkeletonText }
+export { Skeleton, SkeletonCard, SkeletonTable }

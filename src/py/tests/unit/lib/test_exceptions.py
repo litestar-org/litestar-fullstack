@@ -4,7 +4,14 @@ from typing import TYPE_CHECKING, Any
 from unittest.mock import MagicMock, patch
 
 import pytest
-from advanced_alchemy.exceptions import DuplicateKeyError, NotFoundError
+from advanced_alchemy.exceptions import (
+    DuplicateKeyError,
+    ForeignKeyError,
+    IntegrityError,
+    InvalidCursorError,
+    NotFoundError,
+    RepositoryError,
+)
 from litestar import Litestar, get, post
 from litestar.exceptions import HTTPException, PermissionDeniedException
 from litestar.stores.memory import MemoryStore
@@ -47,6 +54,13 @@ def test_application_error_init() -> None:
         (NotFoundError("No tag found"), {"status": 404, "title": "Not Found", "detail": "No tag found"}),
         (AuthorizationError("Not your team"), {"status": 403, "title": "Forbidden", "detail": "Not your team"}),
         (DuplicateKeyError("Tag exists"), {"status": 409, "title": "Conflict", "detail": "Tag exists"}),
+        (IntegrityError("Constraint failed"), {"status": 409, "title": "Conflict", "detail": "Constraint failed"}),
+        (ForeignKeyError("Missing ref"), {"status": 409, "title": "Conflict", "detail": "Missing ref"}),
+        (InvalidCursorError("Bad cursor"), {"status": 400, "title": "Bad Request", "detail": "Bad cursor"}),
+        (
+            RepositoryError("statement failure"),
+            {"status": 500, "title": "Internal Server Error", "detail": "Internal Server Error"},
+        ),
         (
             ApplicationClientError("Name cannot be empty"),
             {"status": 400, "title": "Bad Request", "detail": "Name cannot be empty"},
@@ -113,6 +127,16 @@ def raise_repository_conflict() -> None:
     raise DuplicateKeyError(detail="A tag with this name already exists")
 
 
+@get("/api/errors/cursor", opt={"exclude_from_auth": True}, sync_to_thread=False)
+def raise_invalid_cursor() -> None:
+    raise InvalidCursorError(detail="Invalid pagination cursor")
+
+
+@get("/api/errors/repo-crash", opt={"exclude_from_auth": True}, sync_to_thread=False)
+def raise_repository_error() -> None:
+    raise RepositoryError(detail="secret sql detail")
+
+
 @get("/api/errors/invalid", opt={"exclude_from_auth": True}, sync_to_thread=False)
 def raise_client_error() -> None:
     msg = "Name cannot be empty"
@@ -141,6 +165,8 @@ async def client() -> AsyncIterator[AsyncTestClient[Litestar]]:
             raise_plain_http_exception,
             raise_coded_http_exception,
             raise_repository_conflict,
+            raise_invalid_cursor,
+            raise_repository_error,
             raise_client_error,
             raise_unexpected_error,
             accept_constrained_body,
@@ -204,7 +230,7 @@ async def test_only_server_errors_log_a_stack_trace(
     class RecordingLogger:
         def error(self, event: str, *, path: str, exc_info: BaseException, **fields: Any) -> None:
             assert event == "Uncaught exception"
-            assert isinstance(exc_info, RuntimeError)
+            assert isinstance(exc_info, RuntimeError | RepositoryError)
             paths_logged_with_a_stack_trace.append(path)
 
     monkeypatch.setattr(client.app, "logger", RecordingLogger())
@@ -216,11 +242,13 @@ async def test_only_server_errors_log_a_stack_trace(
             "/api/errors/coded",
             "/api/no-such-route",
             "/api/errors/conflict",
+            "/api/errors/cursor",
             "/api/errors/plain",
             "/api/errors/crash",
+            "/api/errors/repo-crash",
         )
     ]
     statuses.append((await client.post("/api/errors/constrained", json={"userName": "ab"})).status_code)
 
-    assert statuses == [400, 403, 404, 409, 429, 500, 400]
-    assert paths_logged_with_a_stack_trace == ["/api/errors/crash"]
+    assert statuses == [400, 403, 404, 409, 400, 429, 500, 500, 400]
+    assert paths_logged_with_a_stack_trace == ["/api/errors/crash", "/api/errors/repo-crash"]

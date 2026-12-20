@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from litestar.exceptions import HTTPException, NotFoundException
 from litestar.plugins.problem_details import ProblemDetailsConfig
-from litestar_asyncapi import AsyncAPIConfig, ChannelDefinition, MessageDefinition, OperationDefinition
+from litestar_asyncapi import AsyncAPIConfig, DocsConfig
 from litestar_autowire import AutowireConfig
 from litestar_security import required
 
@@ -15,7 +15,6 @@ from app.domain.accounts.security import (
     build_session_middleware,
     require_application_access,
 )
-from app.domain.system.jobs import QueueTaskEventPayload
 from app.lib.exceptions import to_problem_details
 from app.lib.settings import get_settings
 
@@ -46,31 +45,13 @@ queues = _settings.queues.get_config(
 asyncapi = AsyncAPIConfig(
     title=f"{_settings.app.NAME} Events",
     version=_settings.app.VERSION,
+    spec_version="3.1.0",
     include_sse_routes=True,
     include_websocket_routes=True,
-    channels=[
-        ChannelDefinition(
-            key="queue_events",
-            address=_settings.queues.STREAM_PATH,
-            description="Live background queue task lifecycle and progress events.",
-            operations=[
-                OperationDefinition(
-                    action="receive",
-                    operation_id="receiveQueueEvents",
-                    messages=[
-                        MessageDefinition(
-                            name="QueueTaskEvent",
-                            payload=QueueTaskEventPayload,
-                        )
-                    ],
-                )
-            ],
-        )
-    ],
+    docs=DocsConfig(renderer="scalar"),
 )
 autowire = AutowireConfig(
     domain_packages=["app.domain"],
-    integrations=["queues"],
     router_class=ApplicationAccessRouter,
 )
 csrf = build_csrf_config(_settings)

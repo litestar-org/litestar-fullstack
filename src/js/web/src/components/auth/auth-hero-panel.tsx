@@ -15,7 +15,7 @@ export function AuthHeroPanel({
   showTestimonial = true,
 }: Readonly<AuthHeroPanelProps>) {
   return (
-    <div className="relative hidden min-h-screen w-1/2 max-w-2xl flex-col bg-brand-navy p-10 text-white lg:flex">
+    <div className="relative hidden min-h-dvh w-1/2 max-w-2xl flex-col bg-brand-navy p-10 text-white lg:flex">
       <RetroGrid />
       <Link to="/" className="relative z-20">
         <div className="flex items-center font-medium text-lg">
@@ -64,7 +64,7 @@ interface AuthSplitLayoutProps {
 /** The hero panel beside a narrow, centred content column, shared by the single-purpose auth pages. */
 export function AuthSplitLayout({ heroDescription, children }: Readonly<AuthSplitLayoutProps>) {
   return (
-    <div className="relative flex min-h-screen w-full">
+    <div className="relative flex min-h-dvh w-full">
       <AuthHeroPanel showTestimonial={false} description={heroDescription} />
       <div className="flex flex-1 flex-col items-center justify-center bg-brand-gray-light px-4 py-12 dark:bg-background">
         <div className="w-full max-w-md space-y-6">{children}</div>

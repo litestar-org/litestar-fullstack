@@ -1,13 +1,17 @@
-"""Zero-I/O authorization snapshot resolver and domain authorization predicates."""
+"""Zero-I/O authorization snapshot resolver, domain predicates, and step-up reauthentication."""
 
 from __future__ import annotations
 
+from datetime import timedelta
 from typing import TYPE_CHECKING, Any, cast
 
 from advanced_alchemy.utils.text import slugify
 from litestar import Router
-from litestar.exceptions import PermissionDeniedException
-from litestar_security.authentication import InvalidCredentials, VerificationUnavailable
+from litestar.exceptions import PermissionDeniedException, ServiceUnavailableException, TooManyRequestsException
+from litestar_security import SecurityPlugin, VerificationUnavailable, requires_assurance
+from litestar_security.accounts import PasswordReauthenticationProof, RateLimited
+from litestar_security.accounts._operations import PASSWORD_VERIFY
+from litestar_security.authentication import InvalidCredentials
 from litestar_security.context import AuthorizationSnapshot, Principal, SecurityContext
 from litestar_security.guards import (
     AuthorizationDecision,
@@ -21,12 +25,15 @@ from sqlalchemy.exc import SQLAlchemyError
 from app.lib.constants import DEFAULT_ACCESS_ROLE, SUPERUSER_ACCESS_ROLE
 
 if TYPE_CHECKING:
+    from litestar import Request
     from litestar.connection import ASGIConnection
     from litestar.handlers import BaseRouteHandler
 
     from app.db import models as m
 
 APPLICATION_ACCESS_REQUIRED = "application_access_required"
+RECENT_AUTHENTICATION_WINDOW = timedelta(minutes=5)
+REAUTHENTICATION_REQUIRED = "reauthentication_required"
 TEAM_ROLE_EXPANSION: dict[str, frozenset[str]] = {
     "MEMBER": frozenset({"member"}),
     "ADMIN": frozenset({"member", "admin"}),
@@ -34,13 +41,18 @@ TEAM_ROLE_EXPANSION: dict[str, frozenset[str]] = {
 
 _APPLICATION_ACCESS_ROLES = frozenset({slugify(DEFAULT_ACCESS_ROLE), "superuser"})
 _SIGN_OUT_ROUTE = "local.session.logout"
+_REAUTH_UNAVAILABLE = "Password verification is unavailable."
+_recent_sign_in = requires_assurance(max_age=RECENT_AUTHENTICATION_WINDOW)
 
 __all__ = (
     "APPLICATION_ACCESS_REQUIRED",
+    "REAUTHENTICATION_REQUIRED",
+    "RECENT_AUTHENTICATION_WINDOW",
     "TEAM_ROLE_EXPANSION",
     "ApplicationAccessRouter",
     "RoleResolver",
     "SelfSubjectPredicate",
+    "confirm_authentication",
     "require_application_access",
     "requires_self_or_superuser",
     "requires_team_role",
@@ -122,12 +134,8 @@ class SelfSubjectPredicate(AuthorizationPredicate):
 def require_application_access(connection: ASGIConnection[Any, Any, Any, Any], route_handler: BaseRouteHandler) -> None:
     """Deny signed-in principals that hold neither the default access role nor ``superuser``.
 
-    Anonymous connections pass, because each route's authentication policy decides whether they are
-    admitted. Signing out stays available so an account without access can end its session.
-
     Raises:
-        PermissionDeniedException: If the principal is signed in without the default access role. The client
-            sees a problem-details body whose top-level ``code`` member is ``APPLICATION_ACCESS_REQUIRED``.
+        PermissionDeniedException: If the principal is signed in without the default access role.
     """
     security_context: object = cast("dict[str, Any]", connection.scope).get("auth")
     if not isinstance(security_context, SecurityContext) or not security_context.evidence:
@@ -141,11 +149,7 @@ def require_application_access(connection: ASGIConnection[Any, Any, Any, Any], r
 
 
 class ApplicationAccessRouter(Router):
-    """Router placing the application's own controllers behind ``require_application_access``.
-
-    Route discovery wraps every domain controller in this router, which keeps the guard off routes the
-    security configuration excludes, such as static files.
-    """
+    """Router placing the application's own controllers behind ``require_application_access``."""
 
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         """Initialize the router with the application-access guard ahead of any guards passed in."""
@@ -169,3 +173,41 @@ requires_self_or_superuser: AuthorizationPredicate = requires_any_of(
     requires_role("superuser"),
     SelfSubjectPredicate(),
 )
+
+
+async def confirm_authentication(request: Request[Any, Any, Any], user: m.User, current_password: str | None) -> None:
+    """Admit a sensitive action after a recent sign-in or a re-verified current password.
+
+    Raises:
+        PermissionDeniedException: If the sign-in is not recent and the current password is missing or wrong.
+        TooManyRequestsException: If the account or client has exhausted its password verification attempts.
+        ServiceUnavailableException: If the password cannot be verified.
+    """
+    if _recent_sign_in.decide(request).granted:
+        return
+    if not current_password:
+        raise PermissionDeniedException(
+            detail="Confirm your password to continue.",
+            extra={"code": REAUTHENTICATION_REQUIRED},
+        )
+    local_auth = cast("SecurityPlugin[m.User]", request.app.plugins.get(SecurityPlugin)).config.local_auth
+    if local_auth is None:
+        raise ServiceUnavailableException(detail=_REAUTH_UNAVAILABLE)
+    account_id = str(user.id)
+    service = local_auth.local_auth_service
+    limited = await local_auth.rate_limits.check(
+        PASSWORD_VERIFY,
+        client_key=service.client_key_for(request),
+        identifier=account_id,
+    )
+    if isinstance(limited, RateLimited):
+        headers = {"Retry-After": str(limited.retry_after)} if limited.retry_after is not None else None
+        raise TooManyRequestsException(detail="Too many requests.", headers=headers)
+    if limited is not None:
+        raise ServiceUnavailableException(detail=_REAUTH_UNAVAILABLE)
+    proof = await service.password_reauthentication.verify(account_id, current_password)
+    if isinstance(proof, PasswordReauthenticationProof):
+        return
+    if isinstance(proof, VerificationUnavailable):
+        raise ServiceUnavailableException(detail=_REAUTH_UNAVAILABLE)
+    raise PermissionDeniedException(detail="The current password is incorrect.")

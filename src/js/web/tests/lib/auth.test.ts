@@ -79,10 +79,10 @@ describe("useAuthStore", () => {
       new Response(
         JSON.stringify({
           challenge: "opaque-challenge",
-          account_id: "u-mfa",
+          accountId: "u-mfa",
           code: "mfa_required",
           methods: ["totp", "recovery-code"],
-          totp_method_ids: ["totp-1"],
+          totpMethodIds: ["totp-1"],
         }),
         { status: 403, headers: { "Content-Type": "application/json" } },
       ),
@@ -97,14 +97,14 @@ describe("useAuthStore", () => {
     expect(useAuthStore.getState().isAuthenticated).toBe(false)
   })
 
-  it("authenticates via usernameless discoverable passkey without prior account_id", async () => {
+  it("authenticates via usernameless discoverable passkey without prior accountId", async () => {
     const fetchSpy = vi
       .fn<typeof fetch>()
       .mockResolvedValueOnce(
         new Response(
           JSON.stringify({
             options: JSON.stringify({ challenge: "c-1", rpId: "localhost" }),
-            expires_at: "2026-11-25T02:00:00Z",
+            expiresAt: "2026-11-25T02:00:00Z",
             binding: "bind-1",
           }),
           { status: 200, headers: { "Content-Type": "application/json" } },

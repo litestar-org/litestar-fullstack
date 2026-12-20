@@ -11,7 +11,6 @@ from litestar import Litestar
 from litestar.testing import AsyncTestClient
 from litestar_email import EmailConfig
 from litestar_security.accounts import Argon2PasswordHasher
-from sqlalchemy import select
 
 from app import config
 from app.db import models as m
@@ -109,11 +108,10 @@ def _patch_db(
 def fx_app(
     engine: AsyncEngine,
     sessionmaker: async_sessionmaker[AsyncSession],
-    db_schema: None,
     _patch_db: None,
 ) -> Litestar:
     """Build a fresh Litestar application bound to the worker PostgreSQL database."""
-    _ = (db_schema, _patch_db)
+    _ = _patch_db
     settings = get_settings()
     queue_config = settings.queues.get_config(
         alchemy_config=config.alchemy,
@@ -344,6 +342,25 @@ async def fx_test_team_invitation(
     return invitation
 
 
-async def get_user_by_email(session: AsyncSession, email: str) -> m.User | None:
-    """Query a user by email from the provided session."""
-    return await session.scalar(select(m.User).where(m.User.email == email))
+async def create_test_user(
+    session: AsyncSession,
+    email: str,
+    *,
+    name: str | None = None,
+    password: str = "TestPassword123!",
+    is_superuser: bool = False,
+) -> m.User:
+    """Create and commit a verified active integration-test user with default application access."""
+    user = m.User(
+        email=email,
+        name=name or email.split("@", maxsplit=1)[0],
+        hashed_password=await _PASSWORD_HASHER.hash(password),
+        is_active=True,
+        is_verified=True,
+        is_superuser=is_superuser,
+    )
+    session.add(user)
+    await session.commit()
+    await session.refresh(user)
+    await grant_application_access(session, user)
+    return user

@@ -57,6 +57,7 @@ class UserQueueController(SecureController):
         guards=[requires_team_role("member")],
         mcp_tool="enqueue_team_report",
         mcp_description="Enqueue an asynchronous team summary report task for a team you belong to.",
+        mcp_annotations={"readOnlyHint": False, "destructiveHint": False, "idempotentHint": True},
     )
     async def enqueue_team_report(
         self,

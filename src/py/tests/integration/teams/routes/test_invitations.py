@@ -7,12 +7,11 @@ from uuid import uuid4
 
 import pytest
 from litestar.exceptions import HTTPException
-from litestar_security.accounts import Argon2PasswordHasher
 from sqlalchemy import select
 
 from app.db import models as m
 from app.domain.teams.services import TeamInvitationService
-from tests.factories import grant_application_access
+from tests.integration.conftest import create_test_user as _create_user
 from tests.integration.conftest import fetch_csrf_headers, login_session_client, reset_client_session
 
 if TYPE_CHECKING:
@@ -20,25 +19,6 @@ if TYPE_CHECKING:
     from sqlalchemy.ext.asyncio import AsyncSession
 
 pytestmark = [pytest.mark.anyio, pytest.mark.integration, pytest.mark.teams, pytest.mark.endpoints]
-
-_HASHER = Argon2PasswordHasher()
-
-
-async def _create_user(session: AsyncSession, email: str) -> m.User:
-    """Create an active verified user for invitation workflows."""
-    user = m.User(
-        email=email,
-        name=email.split("@", maxsplit=1)[0],
-        hashed_password=await _HASHER.hash("TestPassword123!"),
-        is_active=True,
-        is_verified=True,
-        is_superuser=False,
-    )
-    session.add(user)
-    await session.commit()
-    await session.refresh(user)
-    await grant_application_access(session, user)
-    return user
 
 
 async def test_create_list_and_delete_team_invitation(
@@ -60,9 +40,7 @@ async def test_create_list_and_delete_team_invitation(
     assert invitation["isAccepted"] is False
 
     queued_task = await session.scalar(
-        select(m.QueueTask)
-        .where(m.QueueTask.task_name == "email.send_team_invitation")
-        .order_by(m.QueueTask.created_at.desc())
+        select(m.QueueTask).where(m.QueueTask.task_name == "email.send").order_by(m.QueueTask.created_at.desc())
     )
     assert queued_task is not None
 

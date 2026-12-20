@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { createMemoryHistory, createRouter, RouterProvider } from "@tanstack/react-router"
 import { render } from "@testing-library/react"
-import { StrictMode } from "react"
+import { type ReactNode, StrictMode } from "react"
 import { vi } from "vitest"
 import { configureApiClient, resetApiClientForTest } from "@/lib/api-client"
 import { useAuthStore } from "@/lib/auth"
@@ -62,6 +62,13 @@ export function tearDownApp() {
   useAuthStore.getState().clearSession()
   sessionStorage.clear()
   vi.restoreAllMocks()
+}
+
+export function createQueryWrapper() {
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+  })
+  return ({ children }: { children: ReactNode }) => <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
 }
 
 interface RenderAppOptions {

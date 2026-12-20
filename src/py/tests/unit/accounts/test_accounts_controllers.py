@@ -6,12 +6,11 @@ from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING, Any
 
 import pytest
-from advanced_alchemy.base import UUIDv7AuditBase
 from advanced_alchemy.extensions.litestar import SQLAlchemyPlugin
 from litestar import Litestar, get
 from litestar.plugins.problem_details import ProblemDetailsPlugin
 from litestar.testing import AsyncTestClient
-from litestar_security import CSRF_REQUIRED_OPT_KEY, SecurityPlugin, public
+from litestar_security import SecurityPlugin, public
 from litestar_security.context import CredentialRestrictions
 
 from app import config as app_config
@@ -35,7 +34,8 @@ from app.domain.accounts.security import (
     require_application_access,
 )
 from app.domain.accounts.services import UserService
-from app.lib.settings import AppSettings, DatabaseSettings, SecuritySettings, Settings
+from app.lib.settings import AppSettings, SecuritySettings, Settings
+from tests.unit.helpers import init_sqlite_db
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -46,17 +46,14 @@ pytestmark = pytest.mark.anyio
 
 
 async def _build_accounts_app(tmp_path: Path, name: str) -> tuple[Litestar, SQLAlchemyAsyncConfig, list[datetime]]:
-    db_cfg = DatabaseSettings(URL=f"sqlite+aiosqlite:///{tmp_path / name}").get_config()
-    engine = db_cfg.get_engine()
-    async with engine.begin() as conn:
-        await conn.run_sync(UUIDv7AuditBase.metadata.create_all)
+    db_cfg = await init_sqlite_db(tmp_path, name)
 
     settings = Settings(
         app=AppSettings(SECRET_KEY="controllers-test-secret", COOKIE_SECURE=False),
         security=SecuritySettings(COOKIE_SECURE=False),
     )
 
-    @get("/api/csrf", opt={"auth": public(), CSRF_REQUIRED_OPT_KEY: True})
+    @get("/api/csrf", opt={"auth": public(issue_csrf_cookie=True)})
     async def csrf_bootstrap() -> dict[str, bool]:
         return {"ok": True}
 
@@ -494,17 +491,17 @@ async def test_mfa_enrollment_enforces_login_challenge_and_expired_key_rotation_
 
         enroll = await client.post(
             "/api/access/mfa/totp/enroll",
-            json={"label": "mfa-alice@example.com", "step_up_grant": step_up_grant},
+            json={"label": "mfa-alice@example.com", "stepUpGrant": step_up_grant},
             headers={"X-XSRF-TOKEN": csrf},
         )
         assert enroll.status_code in {200, 201}, enroll.text
         enroll_data = enroll.json()
-        uri = enroll_data["provisioning_uri"]
+        uri = enroll_data["provisioningUri"]
         totp = pyotp.parse_uri(uri)
         assert isinstance(totp, pyotp.TOTP)
         confirm = await client.post(
             "/api/access/mfa/totp/verify",
-            json={"enrollment_id": enroll_data["enrollment_id"], "code": totp.now()},
+            json={"enrollmentId": enroll_data["enrollmentId"], "code": totp.now()},
             headers={"X-XSRF-TOKEN": csrf},
         )
         assert confirm.status_code in {200, 201}, confirm.text
