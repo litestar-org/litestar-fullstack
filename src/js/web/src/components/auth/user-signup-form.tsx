@@ -5,6 +5,7 @@ import { useForm } from "react-hook-form"
 import { toast } from "sonner"
 import { z } from "zod"
 import { GitHubSignInButton } from "@/components/auth/github-signin-button"
+import { OAuthDivider } from "@/components/auth/oauth-divider"
 import { Icons } from "@/components/icons"
 import { Button } from "@/components/ui/button"
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form"
@@ -63,7 +64,7 @@ export function UserSignupForm({ redirectUrl }: Readonly<UserSignupFormProps>) {
         body: {
           identifier: signup.email,
           password: signup.password,
-          display_name: signup.name,
+          displayName: signup.name,
         },
       })
       const isVerificationRequired = authConfig?.emailVerificationRequired ?? true
@@ -169,14 +170,7 @@ export function UserSignupForm({ redirectUrl }: Readonly<UserSignupFormProps>) {
 
         {isGithubEnabled && (
           <>
-            <div className="relative">
-              <div className="absolute inset-0 flex items-center">
-                <span className="w-full border-t" />
-              </div>
-              <div className="relative flex justify-center text-xs uppercase">
-                <span className="bg-background px-2 text-muted-foreground">Or continue with</span>
-              </div>
-            </div>
+            <OAuthDivider />
             <div className="grid gap-2">
               <GitHubSignInButton variant="signup" className="w-full" authRedirect={redirectTarget} />
             </div>

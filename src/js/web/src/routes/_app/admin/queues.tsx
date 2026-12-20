@@ -5,17 +5,19 @@ import { useCallback, useState } from "react"
 import { toast } from "sonner"
 import { AdminNav } from "@/components/admin/admin-nav"
 import { QueueActivityMonitor } from "@/components/queues/queue-activity-monitor"
+import { isTerminalQueueEvent, QueueStatusBadge } from "@/components/queues/queue-status-badge"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { PageContainer, PageHeader, PageSection } from "@/components/ui/page-layout"
+import { PaginationFooter } from "@/components/ui/pagination-footer"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { SkeletonTable } from "@/components/ui/skeleton"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { extractApiErrorMessage } from "@/lib/api-client"
 import { adminCancelQueueTaskMutation, adminListQueueTasksOptions, adminListQueueTasksQueryKey } from "@/lib/generated/api/@tanstack/react-query.gen"
-import type { QueueTaskEventPayload } from "@/lib/generated/channels"
+import type { QueueEvent } from "@/lib/generated/channels"
 
 export const Route = createFileRoute("/_app/admin/queues")({
   component: AdminQueuesPage,
@@ -23,12 +25,12 @@ export const Route = createFileRoute("/_app/admin/queues")({
 
 const PAGE_LIMIT = 25
 const QUEUE_STATUS_OPTIONS = ["pending", "scheduled", "running", "completed", "failed", "cancelled", "expired"] as const
-const TERMINAL_STATUSES = new Set(["completed", "succeeded", "failed", "cancelled", "canceled"])
+type QueueStatusOption = (typeof QUEUE_STATUS_OPTIONS)[number]
 const CANCELLABLE_STATUSES = new Set(["pending", "queued", "scheduled", "running", "in_progress"])
 
 function AdminQueuesPage() {
   const queryClient = useQueryClient()
-  const [statusFilter, setStatusFilter] = useState("")
+  const [statusFilter, setStatusFilter] = useState<QueueStatusOption | "">("")
   const [queueFilter, setQueueFilter] = useState("")
   const [taskNameFilter, setTaskNameFilter] = useState("")
   const [offset, setOffset] = useState(0)
@@ -65,8 +67,8 @@ function AdminQueuesPage() {
   })
 
   const handleTaskEvent = useCallback(
-    (event: QueueTaskEventPayload) => {
-      if (TERMINAL_STATUSES.has(event.status.toLowerCase())) {
+    (event: QueueEvent) => {
+      if (isTerminalQueueEvent(event)) {
         void queryClient.invalidateQueries({ queryKey: adminListQueueTasksQueryKey() })
       }
     },
@@ -100,7 +102,7 @@ function AdminQueuesPage() {
               <Select
                 value={statusFilter || "all"}
                 onValueChange={(value) => {
-                  setStatusFilter(value === "all" ? "" : value)
+                  setStatusFilter(value === "all" ? "" : (value as QueueStatusOption))
                   setOffset(0)
                 }}
               >
@@ -170,9 +172,7 @@ function AdminQueuesPage() {
                             <Badge variant="outline">{task.queue}</Badge>
                           </TableCell>
                           <TableCell>
-                            <Badge variant="secondary" className="capitalize">
-                              {task.status}
-                            </Badge>
+                            <QueueStatusBadge status={task.status} />
                           </TableCell>
                           <TableCell className="text-muted-foreground">
                             {task.retryCount ?? 0} / {task.maxRetries ?? 0}
@@ -198,19 +198,7 @@ function AdminQueuesPage() {
                   </TableBody>
                 </Table>
 
-                <div className="flex items-center justify-between">
-                  <p className="text-xs text-muted-foreground">
-                    Page {currentPage} of {totalPages} ({total} total)
-                  </p>
-                  <div className="flex gap-2">
-                    <Button type="button" variant="outline" size="sm" onClick={() => setOffset((current) => Math.max(0, current - PAGE_LIMIT))} disabled={offset <= 0}>
-                      Previous
-                    </Button>
-                    <Button type="button" variant="outline" size="sm" onClick={() => setOffset((current) => current + PAGE_LIMIT)} disabled={offset + PAGE_LIMIT >= total}>
-                      Next
-                    </Button>
-                  </div>
-                </div>
+                <PaginationFooter page={currentPage} totalPages={totalPages} total={total} onPageChange={(nextPage) => setOffset((nextPage - 1) * PAGE_LIMIT)} />
               </>
             )}
           </CardContent>

@@ -46,10 +46,10 @@ function MfaChallengePage() {
     try {
       await verify.mutateAsync({
         body: {
-          account_id: mfaChallenge.accountId,
+          accountId: mfaChallenge.accountId,
           challenge: mfaChallenge.challenge,
           method: usesTotp ? "totp" : "recovery-code",
-          method_id: usesTotp ? mfaChallenge.totpMethodIds[0] : undefined,
+          methodId: usesTotp ? mfaChallenge.totpMethodIds[0] : undefined,
           code: usesTotp ? totpCode : recoveryCode.trim().toUpperCase(),
         },
       })

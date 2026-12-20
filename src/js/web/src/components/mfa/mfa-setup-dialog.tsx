@@ -58,7 +58,7 @@ export function MfaSetupDialog({ disabled, onEnrolled }: Readonly<MfaSetupDialog
 
   const isBusy = isStepUpPending || enroll.isPending || verify.isPending
   const isTotpCodeComplete = totpCode.length >= TOTP_CODE_LENGTH
-  const manualSecret = provisioning ? extractManualSecret(provisioning.provisioning_uri) : null
+  const manualSecret = provisioning ? extractManualSecret(provisioning.provisioningUri) : null
   const step = resolveStep(provisioning, recoveryCodes)
 
   const handleOpenChange = (nextOpen: boolean) => {
@@ -82,7 +82,7 @@ export function MfaSetupDialog({ disabled, onEnrolled }: Readonly<MfaSetupDialog
       const totpProvisioning = await enroll.mutateAsync({
         body: {
           label: deviceLabel.trim() || DEFAULT_DEVICE_LABEL,
-          step_up_grant: grant,
+          stepUpGrant: grant,
         },
       })
       setProvisioning(totpProvisioning)
@@ -102,12 +102,12 @@ export function MfaSetupDialog({ disabled, onEnrolled }: Readonly<MfaSetupDialog
     try {
       const { codes } = await verify.mutateAsync({
         body: {
-          enrollment_id: provisioning.enrollment_id,
+          enrollmentId: provisioning.enrollmentId,
           code: totpCode,
         },
       })
       setRecoveryCodes(codes ?? [])
-      onEnrolled?.(provisioning.method_id)
+      onEnrolled?.(provisioning.methodId)
       await checkAuth()
       toast.success("MFA enabled")
     } catch (error) {
@@ -134,7 +134,7 @@ export function MfaSetupDialog({ disabled, onEnrolled }: Readonly<MfaSetupDialog
         {step === "verify" && provisioning && (
           <div className="space-y-4">
             <div className="flex justify-center rounded-lg border border-border/60 bg-white p-4">
-              <QRCodeSVG value={provisioning.provisioning_uri} size={192} />
+              <QRCodeSVG value={provisioning.provisioningUri} size={192} />
             </div>
             {manualSecret && <div className="rounded-lg border border-border/60 bg-muted/30 px-4 py-3 font-mono text-sm">{manualSecret}</div>}
             <TotpInput value={totpCode} onChange={setTotpCode} disabled={isBusy} autoFocus />

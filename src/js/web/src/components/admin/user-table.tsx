@@ -3,6 +3,7 @@ import { Link } from "@tanstack/react-router"
 import { useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { PaginationFooter } from "@/components/ui/pagination-footer"
 import { SkeletonTable } from "@/components/ui/skeleton"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { adminListUsersOptions } from "@/lib/generated/api/@tanstack/react-query.gen"
@@ -80,19 +81,7 @@ export function UserTable() {
             ))}
           </TableBody>
         </Table>
-        <div className="flex items-center justify-between">
-          <p className="text-xs text-muted-foreground">
-            Page {page} of {totalPages}
-          </p>
-          <div className="flex gap-2">
-            <Button variant="outline" size="sm" onClick={() => setPage((current) => Math.max(1, current - 1))} disabled={page <= 1}>
-              Previous
-            </Button>
-            <Button variant="outline" size="sm" onClick={() => setPage((current) => Math.min(totalPages, current + 1))} disabled={page >= totalPages}>
-              Next
-            </Button>
-          </div>
-        </div>
+        <PaginationFooter page={page} totalPages={totalPages} onPageChange={setPage} />
       </CardContent>
     </Card>
   )

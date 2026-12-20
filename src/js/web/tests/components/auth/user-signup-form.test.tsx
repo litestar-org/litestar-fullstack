@@ -41,8 +41,8 @@ describe("UserSignupForm", () => {
     expect(screen.queryByText("The request is invalid.")).not.toBeInTheDocument()
   })
 
-  it("submits the email lower-cased", async () => {
-    let submitted: { identifier?: string } = {}
+  it("submits the email lower-cased and camelCase displayName", async () => {
+    let submitted: { identifier?: string; displayName?: string } = {}
     mockApi({
       "POST /api/access/register": async (request) => {
         submitted = await request.json()
@@ -55,6 +55,7 @@ describe("UserSignupForm", () => {
 
     await waitFor(() => expect(router.state.location.pathname).toBe("/login"))
     expect(submitted.identifier).toBe("new.member@example.com")
+    expect(submitted.displayName).toBe("New Member")
   })
 
   it("does not submit a password shorter than 12 characters", async () => {

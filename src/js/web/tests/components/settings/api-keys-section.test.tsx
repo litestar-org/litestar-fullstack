@@ -1,7 +1,5 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { render, screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
-import type { ReactNode } from "react"
 import { toast } from "sonner"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { ApiKeysSection } from "@/components/settings/api-keys-section"
@@ -9,23 +7,7 @@ import { configureApiClient, resetApiClientForTest } from "@/lib/api-client"
 import { useAuthStore } from "@/lib/auth"
 import type { ApiKeyItem } from "@/lib/generated/api"
 import { CSRF_COOKIE_NAME } from "@/lib/generated/routes"
-
-function createWrapper() {
-  const queryClient = new QueryClient({
-    defaultOptions: {
-      queries: { retry: false },
-      mutations: { retry: false },
-    },
-  })
-  return ({ children }: { children: ReactNode }) => <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
-}
-
-function jsonResponse(body: unknown, status = 200): Response {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: { "Content-Type": "application/json" },
-  })
-}
+import { createQueryWrapper, jsonResponse } from "../../support/app"
 
 describe("ApiKeysSection", () => {
   const originalFetch = globalThis.fetch
@@ -80,7 +62,7 @@ describe("ApiKeysSection", () => {
     })
 
     const user = userEvent.setup()
-    render(<ApiKeysSection />, { wrapper: createWrapper() })
+    render(<ApiKeysSection />, { wrapper: createQueryWrapper() })
 
     expect(await screen.findByText(/no api keys created yet/i)).toBeInTheDocument()
 
@@ -150,7 +132,7 @@ describe("ApiKeysSection", () => {
     })
 
     const user = userEvent.setup()
-    render(<ApiKeysSection />, { wrapper: createWrapper() })
+    render(<ApiKeysSection />, { wrapper: createQueryWrapper() })
 
     expect(await screen.findByText("lsk_old1...")).toBeInTheDocument()
 
@@ -206,7 +188,7 @@ describe("ApiKeysSection", () => {
     it("prompts for the password and retries the rotation with it", async () => {
       mockRotationRequiringPassword("StrongPassword!123")
       const user = userEvent.setup()
-      render(<ApiKeysSection />, { wrapper: createWrapper() })
+      render(<ApiKeysSection />, { wrapper: createQueryWrapper() })
 
       await user.click(await screen.findByRole("button", { name: /rotate/i }))
       const passwordInput = await screen.findByLabelText(/current password/i)
@@ -231,7 +213,7 @@ describe("ApiKeysSection", () => {
       useAuthStore.setState({ user: { id: "user-1", email: "octocat@example.com", hasPassword: false } })
       const errorToast = vi.spyOn(toast, "error")
       const user = userEvent.setup()
-      render(<ApiKeysSection />, { wrapper: createWrapper() })
+      render(<ApiKeysSection />, { wrapper: createQueryWrapper() })
 
       await user.click(await screen.findByRole("button", { name: /rotate/i }))
 

@@ -77,7 +77,7 @@ function RegenerateRecoveryCodesDialog({ open, onOpenChange }: Readonly<Regenera
     }
     try {
       const grant = await requestGrant("recovery-codes", password)
-      const { codes } = await replaceRecoveryCodes.mutateAsync({ body: { step_up_grant: grant } })
+      const { codes } = await replaceRecoveryCodes.mutateAsync({ body: { stepUpGrant: grant } })
       setRecoveryCodes(codes ?? [])
       setPassword("")
       toast.success("Recovery codes regenerated")

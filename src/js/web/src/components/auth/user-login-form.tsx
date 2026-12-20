@@ -3,6 +3,7 @@ import { browserSupportsWebAuthn } from "@simplewebauthn/browser"
 import { useNavigate } from "@tanstack/react-router"
 import { useForm } from "react-hook-form"
 import { GitHubSignInButton } from "@/components/auth/github-signin-button"
+import { OAuthDivider } from "@/components/auth/oauth-divider"
 import { PasskeySignInButton } from "@/components/auth/passkey-signin-button"
 import { Icons } from "@/components/icons"
 import { Button } from "@/components/ui/button"
@@ -99,14 +100,7 @@ export function UserLoginForm({ redirectUrl }: Readonly<UserLoginFormProps>) {
 
         {hasAlternativeMethods && (
           <>
-            <div className="relative">
-              <div className="absolute inset-0 flex items-center">
-                <span className="w-full border-t" />
-              </div>
-              <div className="relative flex justify-center text-xs uppercase">
-                <span className="bg-background px-2 text-muted-foreground">Or continue with</span>
-              </div>
-            </div>
+            <OAuthDivider />
             <div className="grid gap-2">
               {canUsePasskeys && <PasskeySignInButton authRedirect={redirectTarget} className="w-full" />}
               {isGithubEnabled && <GitHubSignInButton variant="signin" className="w-full" authRedirect={redirectTarget} />}

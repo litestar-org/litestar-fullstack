@@ -71,7 +71,7 @@ suppress_warnings = [
 todo_include_todos = True
 
 html_theme = "shibuya"
-html_static_path = ["_static"]
+html_static_path: list[str] = []
 html_show_sourcelink = True
 html_title = "Litestar Fullstack Docs"
 html_context = {
