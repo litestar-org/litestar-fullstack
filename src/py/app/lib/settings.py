@@ -378,6 +378,7 @@ class MCPSettings:
         )
     )
     ALLOWED_ORIGINS: list[str] | None = field(default_factory=get_env("MCP_ALLOWED_ORIGINS", None, list[str]))
+    ALLOWED_HOSTS: list[str] | None = field(default_factory=get_env("MCP_ALLOWED_HOSTS", None, list[str]))
 
     def get_config(
         self,
@@ -404,6 +405,7 @@ class MCPSettings:
             name=self.NAME,
             instructions=self.INSTRUCTIONS,
             allowed_origins=self.ALLOWED_ORIGINS,
+            allowed_hosts=self.ALLOWED_HOSTS,
             auth=auth,
             guards=list(guards),
             tasks=True,

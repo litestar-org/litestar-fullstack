@@ -68,6 +68,7 @@ jobs:
       - name: Verify security routes and MCP tool schema
         run: |
           uv run --no-sync --no-build app security routes
+          uv run --no-sync --no-build app mcp validate --require-annotations
           uv run --no-sync --no-build app mcp export-tool-spec --strict-bounds
 
       - name: Verify OpenAPI and AsyncAPI TypeGen pipeline

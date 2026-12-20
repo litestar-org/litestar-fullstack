@@ -24,7 +24,6 @@ class SystemController(PublicController):
 
     path = ""
     tags = ["System"]
-    dependencies = {}
 
     @get(
         operation_id="SystemHealth",

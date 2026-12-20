@@ -7,7 +7,8 @@ from typing import TYPE_CHECKING, Any
 import pytest
 from litestar import Litestar
 from litestar.testing import AsyncTestClient
-from litestar_mcp import LitestarMCP, validate_tool_descriptions
+from litestar_mcp import LitestarMCP, validate_mcp_readiness, validate_tool_descriptions
+from litestar_mcp.queues import QueueTaskExecutor
 from litestar_queues import QueueConfig, QueuePlugin, WorkerConfig
 from litestar_security import required
 from litestar_security.context import CredentialRestrictions
@@ -40,6 +41,7 @@ async def _build_mcp_app(
     name: str,
     *,
     sink: AuditLogEventSink | None = None,
+    allowed_hosts: list[str] | None = None,
 ) -> tuple[Litestar, SQLAlchemyAsyncConfig, Settings]:
     db_cfg = await init_sqlite_db(tmp_path, name)
     queue_cfg = QueueConfig(
@@ -48,7 +50,7 @@ async def _build_mcp_app(
         worker=WorkerConfig(placement="external"),
     )
     before_hook, after_hook = build_mcp_audit_hooks(sink or AuditLogEventSink(db_cfg))
-    mcp_cfg = MCPSettings().get_config(
+    mcp_cfg = MCPSettings(ALLOWED_HOSTS=allowed_hosts).get_config(
         auth=required("api-key"),
         before_tool_call=before_hook,
         after_tool_call=after_hook,
@@ -177,7 +179,7 @@ async def test_mcp_auth_catalog_openapi_isolation_audit_and_bounds(tmp_path: Pat
             headers={**base_headers, "Mcp-Method": "tools/call", "Mcp-Name": "create_tag"},
         )
         assert call_resp.status_code == 200, call_resp.text
-        assert "error" not in call_resp.json()
+        assert call_resp.json()["result"]["structuredContent"]["name"] == "mcp-created"
 
     async with db_cfg.get_session() as session:
         audit_rows = (
@@ -246,3 +248,57 @@ def test_application_core_respects_mcp_enabled_false(monkeypatch: pytest.MonkeyP
     with pytest.raises(KeyError):
         app.plugins.get(LitestarMCP)
     assert not any(route.path.startswith("/mcp") for route in app.routes)
+
+
+async def test_mcp_readiness_queue_executor_and_allowed_hosts(tmp_path: Path) -> None:
+    app, db_cfg, settings = await _build_mcp_app(
+        tmp_path,
+        "mcp_hosts.sqlite3",
+        allowed_hosts=["api.example.com"],
+    )
+    readiness = validate_mcp_readiness(app, require_annotations=True)
+    assert readiness.ok, readiness
+    assert {issue.code for issue in readiness.issues} == {"oauth.not_configured"}
+
+    mcp_plugin = app.plugins.get(LitestarMCP)
+    assert mcp_plugin.config.task_config is not None
+    assert isinstance(mcp_plugin.config.task_config.executor, QueueTaskExecutor)
+
+    user = await _seed_user(db_cfg, email="mcp-host@example.com")
+    issued = await build_api_key_service(
+        APIKeyStore(db_cfg),
+        derive_subkey(settings.app.SECRET_KEY, API_KEY_PEPPER_INFO),
+    ).issue(
+        subject_id=str(user.id),
+        restrictions=CredentialRestrictions(scopes=frozenset({"read", "write", "mcp"})),
+    )
+    async with AsyncTestClient(app=app) as client:
+        denied = await client.post(
+            "/mcp",
+            json={"jsonrpc": "2.0", "id": 1, "method": "tools/list"},
+            headers={"Authorization": f"Bearer {issued.value}", "Host": "evil.example.com"},
+        )
+        assert denied.status_code == 403
+
+        allowed = await client.post(
+            "/mcp",
+            json={"jsonrpc": "2.0", "id": 2, "method": "tools/list"},
+            headers={"Authorization": f"Bearer {issued.value}", "Host": "api.example.com"},
+        )
+        assert allowed.status_code == 200, allowed.text
+        create_tag_tool = next(t for t in allowed.json()["result"]["tools"] if t["name"] == "create_tag")
+        assert "tags_service" not in create_tag_tool["inputSchema"].get("properties", {})
+
+        invalid_call = await client.post(
+            "/mcp",
+            json={
+                "jsonrpc": "2.0",
+                "id": 3,
+                "method": "tools/call",
+                "params": {"name": "create_tag", "arguments": {"data": {}}},
+            },
+            headers={"Authorization": f"Bearer {issued.value}", "Host": "api.example.com"},
+        )
+        assert invalid_call.status_code == 200, invalid_call.text
+        invalid_payload = invalid_call.json()
+        assert "error" in invalid_payload or invalid_payload.get("result", {}).get("isError") is True
