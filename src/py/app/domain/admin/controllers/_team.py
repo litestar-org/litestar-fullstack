@@ -31,7 +31,7 @@ class AdminTeamsController(SecureController):
         "audit_service": Provide(provide_audit_log_service),
     } | create_filter_dependencies(TeamFilterSet)
 
-    @get(operation_id="AdminListTeams", path="/")
+    @get(operation_id="AdminListTeams", name="admin:teams:list", path="/")
     async def list_teams(
         self,
         teams_service: TeamService,
@@ -45,7 +45,7 @@ class AdminTeamsController(SecureController):
         teams, total = await teams_service.get_many_and_count(*filters)
         return teams_service.to_schema(teams, total, filters, schema_type=AdminTeamSummary)
 
-    @get(operation_id="AdminGetTeam", path="/{team_id:uuid}")
+    @get(operation_id="AdminGetTeam", name="admin:teams:get", path="/{team_id:uuid}")
     async def get_team(
         self,
         teams_service: TeamService,
@@ -59,7 +59,7 @@ class AdminTeamsController(SecureController):
         team = await teams_service.get(team_id)
         return teams_service.to_schema(team, schema_type=AdminTeamDetail)
 
-    @patch(operation_id="AdminUpdateTeam", path="/{team_id:uuid}")
+    @patch(operation_id="AdminUpdateTeam", name="admin:teams:update", path="/{team_id:uuid}")
     async def update_team(
         self,
         request: Request[Any, Any, Any],
@@ -89,7 +89,7 @@ class AdminTeamsController(SecureController):
         )
         return teams_service.to_schema(team, schema_type=AdminTeamDetail)
 
-    @delete(operation_id="AdminDeleteTeam", path="/{team_id:uuid}", status_code=200)
+    @delete(operation_id="AdminDeleteTeam", name="admin:teams:delete", path="/{team_id:uuid}", status_code=200)
     async def delete_team(
         self,
         request: Request[Any, Any, Any],

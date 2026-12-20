@@ -436,7 +436,7 @@ class ViteSettings:
         return ViteConfig(
             mode="spa",
             dev_mode=self.DEV_MODE,
-            runtime=RuntimeConfig(executor="bun", trusted_proxies=None),
+            runtime=RuntimeConfig(executor="bun"),
             paths=PathConfig(
                 root=js_home,
                 bundle_dir=self.BUNDLE_DIR,
@@ -444,10 +444,7 @@ class ViteSettings:
             ),
             types=TypeGenConfig(
                 output=Path("src/lib/generated"),
-                generate_sdk=True,
-                generate_routes=True,
-                generate_schemas=True,
-                generate_channels=True,
+                generate_page_props=False,
             ),
         )
 

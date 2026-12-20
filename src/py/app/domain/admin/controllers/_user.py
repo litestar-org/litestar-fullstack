@@ -33,7 +33,7 @@ class AdminUsersController(SecureController):
         "audit_service": Provide(provide_audit_log_service),
     } | create_filter_dependencies(UserFilterSet)
 
-    @get(operation_id="AdminListUsers", path="/")
+    @get(operation_id="AdminListUsers", name="admin:users:list", path="/")
     async def list_users(
         self,
         users_service: UserService,
@@ -47,7 +47,7 @@ class AdminUsersController(SecureController):
         users, total = await users_service.get_many_and_count(*filters)
         return users_service.to_schema(users, total, filters, schema_type=AdminUserSummary)
 
-    @get(operation_id="AdminGetUser", path="/{user_id:uuid}")
+    @get(operation_id="AdminGetUser", name="admin:users:get", path="/{user_id:uuid}")
     async def get_user(
         self,
         users_service: UserService,
@@ -64,7 +64,7 @@ class AdminUsersController(SecureController):
         )
         return users_service.to_schema(user, schema_type=AdminUserDetail)
 
-    @patch(operation_id="AdminUpdateUser", path="/{user_id:uuid}")
+    @patch(operation_id="AdminUpdateUser", name="admin:users:update", path="/{user_id:uuid}")
     async def update_user(
         self,
         request: Request[Any, Any, Any],
@@ -98,7 +98,7 @@ class AdminUsersController(SecureController):
         )
         return users_service.to_schema(detailed_user, schema_type=AdminUserDetail)
 
-    @delete(operation_id="AdminDeleteUser", path="/{user_id:uuid}", status_code=200)
+    @delete(operation_id="AdminDeleteUser", name="admin:users:delete", path="/{user_id:uuid}", status_code=200)
     async def delete_user(
         self,
         request: Request[Any, Any, Any],
