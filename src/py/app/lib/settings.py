@@ -25,7 +25,6 @@ from advanced_alchemy.extensions.litestar import (
 )
 from advanced_alchemy.utils.text import slugify
 from dotenv import load_dotenv
-from litestar.channels.backends.memory import MemoryChannelsBackend
 from litestar.cli._utils import console
 from litestar.config.cors import CORSConfig
 from litestar.data_extractors import RequestExtractorField, ResponseExtractorField
@@ -250,6 +249,7 @@ class QueueSettings:
             queues=self.QUEUES,
             heartbeat_interval=30,
             graceful_shutdown_timeout=60,
+            cancel_on_claim_loss=True,
         )
 
     def _maintenance_config(self) -> QueueMaintenanceConfig:
@@ -269,7 +269,6 @@ class QueueSettings:
         self, alchemy_config: SQLAlchemyAsyncConfig, stream_guards: Sequence[ConnectionGuard]
     ) -> QueueEventsConfig:
         return QueueEventsConfig(
-            channels=MemoryChannelsBackend(history=100),
             delivery=EventDeliveryConfig(
                 publish_task_channel=True,
                 publish_global_lifecycle=True,
@@ -280,6 +279,7 @@ class QueueSettings:
                     transports={"sse", "websocket"},
                     guards=[self._require_authenticated_queue_stream, *stream_guards],
                     channel_authorizer=partial(self._authorize_queue_stream_channel, alchemy_config),
+                    include_in_schema=True,
                     opt={"auth": any_of("session", "api-key")},
                 )
                 if self.STREAM_ENABLED

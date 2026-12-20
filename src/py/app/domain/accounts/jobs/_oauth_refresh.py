@@ -95,6 +95,7 @@ async def run_refresh_oauth_tokens(
     retries=3,
     retry_backoff=RetryBackoff(initial_delay=5.0, multiplier=2.0, max_delay=300.0),
     unique_by="task",
+    resident_only=True,
 )
 async def refresh_oauth_tokens() -> dict[str, int]:
     """Scheduled task refreshing OAuth access tokens nearing expiration.

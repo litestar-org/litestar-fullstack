@@ -195,3 +195,19 @@ async def test_admin_team_update_audits_only_the_fields_sent(tmp_path: Path) -> 
         )
         assert past_filtered.status_code == 200, past_filtered.text
         assert past_filtered.json()["items"] == []
+
+
+async def test_admin_queue_status_filter_validates_task_status(tmp_path: Path) -> None:
+    app, db_cfg = await _build_admin_app(tmp_path, "admin_queue_status.sqlite3")
+    admin = await _seed_user(db_cfg, email="root@example.com", is_superuser=True)
+    async with AsyncTestClient(app=app) as admin_client:
+        await _login(admin_client, admin.email)
+        queue_svc: QueueService = app.plugins.get(QueuePlugin).get_service()
+        enqueued = await queue_svc.enqueue(scheduler_canary)
+
+        filtered = await admin_client.get("/api/admin/queues/tasks", params={"status": "pending"})
+        assert filtered.status_code == 200
+        assert any(item["taskId"] == str(enqueued.id) for item in filtered.json()["items"])
+
+        invalid = await admin_client.get("/api/admin/queues/tasks", params={"status": "bogus"})
+        assert invalid.status_code == 400

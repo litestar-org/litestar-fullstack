@@ -7,9 +7,18 @@ from typing import Any, cast
 
 import pytest
 from litestar import Litestar
+from litestar.channels import ChannelsPlugin
+from litestar.channels.backends.memory import MemoryChannelsBackend
 from litestar_asyncapi import AsyncAPIPlugin
 from litestar_autowire import AutowireConfig, AutowirePlugin, clear_autowire_cache
-from litestar_queues import QueueConfig, QueuePlugin, WorkerConfig, get_task_registry
+from litestar_queues import (
+    EventStreamConfig,
+    QueueConfig,
+    QueueEventsConfig,
+    QueuePlugin,
+    WorkerConfig,
+    get_task_registry,
+)
 from litestar_queues.backends.advanced_alchemy import SQLAlchemyBackendConfig
 
 from app import config as app_config
@@ -42,10 +51,13 @@ def test_queue_settings_worker_wakeups_and_backend_models() -> None:
     assert pg_cfg.queue_backend.task_reservation_model_class is m.QueueTaskReservation
     assert pg_cfg.queue_backend.worker_wakeups is True
     assert pg_cfg.worker.queues == ("default", "emails", "reports", "maintenance")
+    assert pg_cfg.worker.cancel_on_claim_loss is True
     assert pg_cfg.events is not None
+    assert pg_cfg.events.channels is None
     assert pg_cfg.events.stream is not None
     assert pg_cfg.events.stream.path == "/api/queues/events"
     assert pg_cfg.events.stream.transports == {"sse", "websocket"}
+    assert pg_cfg.events.stream.include_in_schema is True
     assert pg_cfg.events.stream.opt is not None
     assert "auth" in pg_cfg.events.stream.opt
     assert pg_cfg.scheduler_canary_task == "system.scheduler_canary"
@@ -71,12 +83,25 @@ def test_asyncapi_channel_contract_and_autowire_queue_discovery() -> None:
     asyncapi_plugin = AsyncAPIPlugin(config=app_config.asyncapi)
     app = Litestar(
         plugins=[
-            QueuePlugin(config=QueueConfig(queue_backend="memory", worker=WorkerConfig(placement="asgi"))),
+            ChannelsPlugin(backend=MemoryChannelsBackend(history=100), arbitrary_channels_allowed=True),
+            QueuePlugin(
+                config=QueueConfig(
+                    queue_backend="memory",
+                    worker=WorkerConfig(placement="asgi"),
+                    events=QueueEventsConfig(
+                        stream=EventStreamConfig(
+                            path="/api/queues/events",
+                            transports={"sse", "websocket"},
+                            unauthenticated_access="allow",
+                            include_in_schema=True,
+                        )
+                    ),
+                )
+            ),
             asyncapi_plugin,
             AutowirePlugin(
                 config=AutowireConfig(
                     domain_packages=["app.domain.accounts", "app.domain.system"],
-                    integrations=["queues"],
                     discover_controllers=False,
                     discover_listeners=False,
                 )
@@ -84,18 +109,17 @@ def test_asyncapi_channel_contract_and_autowire_queue_discovery() -> None:
         ]
     )
     schema = json.loads(asyncapi_plugin.get_asyncapi_json(app))
+    assert schema.get("asyncapi") == "3.1.0"
     channels = schema.get("channels", {})
-    assert "queue_events" in channels
-    assert channels["queue_events"]["address"] == "/api/queues/events"
+    assert "/api/queues/events/global" in channels
+    assert "/api/queues/events/sse/global" in channels
+    assert channels["/api/queues/events/global"]["address"] == "/api/queues/events/global"
 
     schemas = schema.get("components", {}).get("schemas", {})
-    payload_schema = next(
-        (s for name, s in schemas.items() if "QueueTaskEventPayload" in name),
-        None,
-    )
+    payload_schema = schemas.get("QueueEvent")
     assert payload_schema is not None
     props = set(payload_schema.get("properties", {}).keys())
-    assert {"taskId", "taskName", "queue", "status", "progress", "total", "message", "timestamp"}.issubset(props)
+    assert {"type", "scope", "taskId", "taskName", "queue", "occurredAt"}.issubset(props)
 
     registry = get_task_registry()
     for expected in (
@@ -131,7 +155,10 @@ async def test_queue_stream_channel_authorizer_enforces_superuser_and_task_owner
         db_settings=db_settings,
         app_settings=AppSettings(SECRET_KEY="stream-auth-secret"),
     )
-    queue_svc = QueueService(config=q_cfg)
+    queue_svc = QueueService(
+        config=q_cfg,
+        event_publisher=q_cfg.get_event_publisher(channels_backend=MemoryChannelsBackend(history=100)),
+    )
     await queue_svc.open()
     try:
         enqueued = await queue_svc.enqueue(

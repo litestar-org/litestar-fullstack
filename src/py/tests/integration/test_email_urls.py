@@ -6,6 +6,7 @@ from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING, Any
 
 import pytest
+from litestar.channels.backends.memory import MemoryChannelsBackend
 from litestar_email import EmailMultiAlternatives
 from litestar_queues import QueuePlugin, QueueService, Worker, WorkerConfig
 from litestar_security.accounts import NotificationCommand
@@ -40,7 +41,11 @@ async def test_team_invitation_queued_email_contains_app_url(
     assert response.status_code == 201, response.text
     invitation_id = response.json()["id"]
 
-    queue_service = QueueService(config=app.plugins.get(QueuePlugin).config)
+    queue_cfg = app.plugins.get(QueuePlugin).config
+    queue_service = QueueService(
+        config=queue_cfg,
+        event_publisher=queue_cfg.get_event_publisher(channels_backend=MemoryChannelsBackend(history=100)),
+    )
     await queue_service.open()
     try:
         worker = Worker(
@@ -71,7 +76,11 @@ async def test_auth_email_tasks_render_configured_app_urls(
     monkeypatch.setattr(config.email, "backend", "memory")
     app_url = get_settings().app.URL.rstrip("/")
 
-    queue_service = QueueService(config=app.plugins.get(QueuePlugin).config)
+    queue_cfg = app.plugins.get(QueuePlugin).config
+    queue_service = QueueService(
+        config=queue_cfg,
+        event_publisher=queue_cfg.get_event_publisher(channels_backend=MemoryChannelsBackend(history=100)),
+    )
     await queue_service.open()
     try:
         handler = build_notification_handler(queue_service=queue_service)

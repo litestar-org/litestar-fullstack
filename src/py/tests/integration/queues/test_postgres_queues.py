@@ -6,6 +6,7 @@ import json
 from typing import TYPE_CHECKING, Any
 
 import pytest
+from litestar.channels.backends.memory import MemoryChannelsBackend
 from litestar_email import EmailMultiAlternatives
 from litestar_queues import QueuePlugin, QueueService, Worker, WorkerConfig
 from litestar_queues.maintenance import QueueMaintenanceService
@@ -36,7 +37,11 @@ async def test_postgres_queue_enqueue_execute_and_email_delivery(
 ) -> None:
     """Tasks enqueued into PostgreSQL execute via ``Worker.run_once`` and transition to completed."""
     monkeypatch.setattr(config.email, "backend", "memory")
-    queue_service = QueueService(config=app.plugins.get(QueuePlugin).config)
+    queue_cfg = app.plugins.get(QueuePlugin).config
+    queue_service = QueueService(
+        config=queue_cfg,
+        event_publisher=queue_cfg.get_event_publisher(channels_backend=MemoryChannelsBackend(history=100)),
+    )
     await queue_service.open()
     try:
         report_result = await queue_service.enqueue(
@@ -120,7 +125,11 @@ async def test_postgres_queue_maintenance_returns_structured_json(
     app: Litestar,
 ) -> None:
     """``QueueMaintenanceService.run`` executes against PostgreSQL and serializes a valid JSON summary."""
-    queue_service = QueueService(config=app.plugins.get(QueuePlugin).config)
+    queue_cfg = app.plugins.get(QueuePlugin).config
+    queue_service = QueueService(
+        config=queue_cfg,
+        event_publisher=queue_cfg.get_event_publisher(channels_backend=MemoryChannelsBackend(history=100)),
+    )
     await queue_service.open()
     try:
         maintenance_config = queue_service.config.maintenance

@@ -19,23 +19,22 @@ pytestmark = [pytest.mark.anyio, pytest.mark.integration, pytest.mark.endpoints]
 async def test_asyncapi_schema_exposes_queue_events_channel(
     authenticated_client: AsyncClient,
 ) -> None:
-    """Authenticated ``GET /asyncapi/asyncapi.json`` publishes the ``queue_events`` channel and payload schema."""
+    """Authenticated ``GET /asyncapi/asyncapi.json`` publishes auto-discovered queue channels and ``QueueEvent``."""
     response = await authenticated_client.get("/asyncapi/asyncapi.json")
     assert response.status_code == 200, response.text
     schema = response.json()
 
+    assert schema.get("asyncapi") == "3.1.0"
     channels = schema.get("channels", {})
-    assert "queue_events" in channels
-    assert channels["queue_events"]["address"] == "/api/queues/events"
+    assert "/api/queues/events/global" in channels
+    assert "/api/queues/events/sse/global" in channels
+    assert channels["/api/queues/events/global"]["address"] == "/api/queues/events/global"
 
     component_schemas = schema.get("components", {}).get("schemas", {})
-    payload_schema = next(
-        (definition for name, definition in component_schemas.items() if "QueueTaskEventPayload" in name),
-        None,
-    )
+    payload_schema = component_schemas.get("QueueEvent")
     assert payload_schema is not None
     properties = set(payload_schema.get("properties", {}).keys())
-    assert {"taskId", "taskName", "queue", "status", "timestamp"}.issubset(properties)
+    assert {"type", "scope", "taskId", "taskName", "queue", "occurredAt"}.issubset(properties)
 
 
 async def test_queue_events_sse_rejects_unauthenticated_and_non_superuser_global(
