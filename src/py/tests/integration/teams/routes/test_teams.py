@@ -6,11 +6,10 @@ from typing import TYPE_CHECKING
 from uuid import uuid4
 
 import pytest
-from litestar_security.accounts import Argon2PasswordHasher
 from sqlalchemy import select
 
 from app.db import models as m
-from tests.factories import grant_application_access
+from tests.integration.conftest import create_test_user as _create_user
 from tests.integration.conftest import fetch_csrf_headers, login_session_client, reset_client_session
 
 if TYPE_CHECKING:
@@ -18,25 +17,6 @@ if TYPE_CHECKING:
     from sqlalchemy.ext.asyncio import AsyncSession
 
 pytestmark = [pytest.mark.anyio, pytest.mark.integration, pytest.mark.teams, pytest.mark.endpoints]
-
-_HASHER = Argon2PasswordHasher()
-
-
-async def _create_user(session: AsyncSession, email: str, *, is_superuser: bool = False) -> m.User:
-    """Persist an active verified user with a known Argon2 password."""
-    user = m.User(
-        email=email,
-        name=email.split("@", maxsplit=1)[0],
-        hashed_password=await _HASHER.hash("TestPassword123!"),
-        is_active=True,
-        is_verified=True,
-        is_superuser=is_superuser,
-    )
-    session.add(user)
-    await session.commit()
-    await session.refresh(user)
-    await grant_application_access(session, user)
-    return user
 
 
 async def test_team_crud_as_owner_with_db_verification(

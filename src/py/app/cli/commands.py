@@ -58,7 +58,7 @@ def create_user(
     email: str | None,
     name: str | None,
     password: str | None,
-    superuser: bool | None,
+    superuser: bool,
 ) -> None:
     """Create a new application user.
 
@@ -71,9 +71,7 @@ def create_user(
     resolved_email = email or click.prompt("Email")
     resolved_name = name or click.prompt("Full Name", show_default=False)
     resolved_password = password or click.prompt("Password", hide_input=True, confirmation_prompt=True)
-    resolved_superuser = (
-        bool(superuser) if superuser is not None else click.confirm("Create as superuser?", default=False)
-    )
+    resolved_superuser = bool(superuser)
     try:
         created_email = anyio.run(
             _create_user_async,

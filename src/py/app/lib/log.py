@@ -164,8 +164,7 @@ def stdlib_logger_processors(as_json: bool) -> list[Processor]:
         structlog.processors.TimeStamper(fmt="iso"),
         structlog.stdlib.add_log_level,
         structlog.stdlib.ExtraAdder(),
-        EventFilter(["color_message"]),
-        EventFilter(["message"]),
+        EventFilter(["color_message", "message"]),
         structlog.stdlib.ProcessorFormatter.remove_processors_meta,
         structlog.dev.ConsoleRenderer(
             colors=True,

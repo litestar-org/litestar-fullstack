@@ -93,13 +93,12 @@ def _build_oauth_app(
 async def test_public_auth_config_reflects_enabled_oauth_providers(
     engine: AsyncEngine,
     sessionmaker: async_sessionmaker[AsyncSession],
-    db_schema: None,
     _patch_db: None,
     db_cleanup: None,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """``GET /api/config/auth`` reports configured OAuth providers, passkeys, and MFA flags."""
-    _ = (db_schema, _patch_db, db_cleanup)
+    _ = (_patch_db, db_cleanup)
     oauth_app = _build_oauth_app(engine, sessionmaker, monkeypatch)
     async with AsyncTestClient(app=oauth_app) as client:
         response = await client.get("/api/config/auth")
@@ -113,13 +112,12 @@ async def test_public_auth_config_reflects_enabled_oauth_providers(
 async def test_github_oauth_login_redirect_and_tampered_state_rejection(
     engine: AsyncEngine,
     sessionmaker: async_sessionmaker[AsyncSession],
-    db_schema: None,
     _patch_db: None,
     db_cleanup: None,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """GitHub login issues a signed redirect with state and rejects tampered callback state."""
-    _ = (db_schema, _patch_db, db_cleanup)
+    _ = (_patch_db, db_cleanup)
     oauth_app = _build_oauth_app(engine, sessionmaker, monkeypatch)
     async with AsyncTestClient(app=oauth_app) as client:
         response = await client.get(
@@ -157,13 +155,12 @@ async def test_github_oauth_login_redirect_and_tampered_state_rejection(
 async def test_github_callback_signs_in_and_returns_to_the_spa(
     engine: AsyncEngine,
     sessionmaker: async_sessionmaker[AsyncSession],
-    db_schema: None,
     _patch_db: None,
     db_cleanup: None,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """A completed GitHub sign-in redirects the browser to the SPA with a live session."""
-    _ = (db_schema, _patch_db, db_cleanup)
+    _ = (_patch_db, db_cleanup)
     _fake_github(monkeypatch)
     oauth_app = _build_oauth_app(engine, sessionmaker, monkeypatch)
     async with AsyncTestClient(app=oauth_app, base_url="https://app.example.test") as client:
@@ -183,13 +180,12 @@ async def test_github_callback_signs_in_and_returns_to_the_spa(
 async def test_github_cancellation_returns_to_the_spa_with_the_reason(
     engine: AsyncEngine,
     sessionmaker: async_sessionmaker[AsyncSession],
-    db_schema: None,
     _patch_db: None,
     db_cleanup: None,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Declining on GitHub's consent screen lands on the SPA callback page with ``access_denied``."""
-    _ = (db_schema, _patch_db, db_cleanup)
+    _ = (_patch_db, db_cleanup)
     _fake_github(monkeypatch)
     oauth_app = _build_oauth_app(engine, sessionmaker, monkeypatch)
     async with AsyncTestClient(app=oauth_app, base_url="https://app.example.test") as client:
@@ -210,13 +206,12 @@ async def test_github_cancellation_returns_to_the_spa_with_the_reason(
 async def test_oauth_disallowed_return_to_rejected(
     engine: AsyncEngine,
     sessionmaker: async_sessionmaker[AsyncSession],
-    db_schema: None,
     _patch_db: None,
     db_cleanup: None,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Disallowed external ``return_to`` URLs are rejected by ``OAuthRedirectPolicy``."""
-    _ = (db_schema, _patch_db, db_cleanup)
+    _ = (_patch_db, db_cleanup)
     oauth_app = _build_oauth_app(engine, sessionmaker, monkeypatch)
     async with AsyncTestClient(app=oauth_app) as client:
         response = await client.get(
@@ -230,13 +225,12 @@ async def test_oauth_disallowed_return_to_rejected(
 async def test_oauth_accounts_list_requires_authentication(
     engine: AsyncEngine,
     sessionmaker: async_sessionmaker[AsyncSession],
-    db_schema: None,
     _patch_db: None,
     db_cleanup: None,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Linking an OAuth account fails closed for unauthenticated callers."""
-    _ = (db_schema, _patch_db, db_cleanup)
+    _ = (_patch_db, db_cleanup)
     oauth_app = _build_oauth_app(engine, sessionmaker, monkeypatch)
     async with AsyncTestClient(app=oauth_app) as client:
         await client.get("/api/config/auth")

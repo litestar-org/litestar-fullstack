@@ -6,7 +6,6 @@ from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING, Any
 
 import pytest
-from advanced_alchemy.base import UUIDv7AuditBase
 from advanced_alchemy.extensions.litestar import SQLAlchemyPlugin
 from litestar import Litestar, get
 from litestar.plugins.problem_details import ProblemDetailsPlugin
@@ -35,7 +34,8 @@ from app.domain.accounts.security import (
     require_application_access,
 )
 from app.domain.accounts.services import UserService
-from app.lib.settings import AppSettings, DatabaseSettings, SecuritySettings, Settings
+from app.lib.settings import AppSettings, SecuritySettings, Settings
+from tests.unit.helpers import init_sqlite_db
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -46,10 +46,7 @@ pytestmark = pytest.mark.anyio
 
 
 async def _build_accounts_app(tmp_path: Path, name: str) -> tuple[Litestar, SQLAlchemyAsyncConfig, list[datetime]]:
-    db_cfg = DatabaseSettings(URL=f"sqlite+aiosqlite:///{tmp_path / name}").get_config()
-    engine = db_cfg.get_engine()
-    async with engine.begin() as conn:
-        await conn.run_sync(UUIDv7AuditBase.metadata.create_all)
+    db_cfg = await init_sqlite_db(tmp_path, name)
 
     settings = Settings(
         app=AppSettings(SECRET_KEY="controllers-test-secret", COOKIE_SECURE=False),

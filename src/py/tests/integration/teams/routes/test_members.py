@@ -6,11 +6,10 @@ from typing import TYPE_CHECKING
 from uuid import uuid4
 
 import pytest
-from litestar_security.accounts import Argon2PasswordHasher
 from sqlalchemy import select
 
 from app.db import models as m
-from tests.factories import grant_application_access
+from tests.integration.conftest import create_test_user as _create_user
 from tests.integration.conftest import fetch_csrf_headers, login_session_client, reset_client_session
 
 if TYPE_CHECKING:
@@ -18,25 +17,6 @@ if TYPE_CHECKING:
     from sqlalchemy.ext.asyncio import AsyncSession
 
 pytestmark = [pytest.mark.anyio, pytest.mark.integration, pytest.mark.teams, pytest.mark.endpoints]
-
-_HASHER = Argon2PasswordHasher()
-
-
-async def _create_user(session: AsyncSession, email: str) -> m.User:
-    """Create an active verified user for membership operations."""
-    user = m.User(
-        email=email,
-        name=email.split("@", maxsplit=1)[0],
-        hashed_password=await _HASHER.hash("TestPassword123!"),
-        is_active=True,
-        is_verified=True,
-        is_superuser=False,
-    )
-    session.add(user)
-    await session.commit()
-    await session.refresh(user)
-    await grant_application_access(session, user)
-    return user
 
 
 async def test_add_update_and_remove_team_member_lifecycle(

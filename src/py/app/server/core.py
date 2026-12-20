@@ -13,7 +13,7 @@ from uuid import UUID, uuid4
 import structlog
 from advanced_alchemy.exceptions import RepositoryError
 from advanced_alchemy.filters import FilterTypes
-from advanced_alchemy.service import CursorPagination, OffsetPagination
+from advanced_alchemy.service import OffsetPagination
 from litestar.di import Provide
 from litestar.enums import RequestEncodingType
 from litestar.openapi.config import OpenAPIConfig
@@ -63,6 +63,24 @@ def build_mcp_audit_hooks(
         Pair of ``(before_tool_call, after_tool_call)`` async hook callables.
     """
 
+    async def _record_audit(
+        hook_name: str,
+        *,
+        log_message: str,
+        tool_name: str,
+        event: SecurityEvent,
+        **log_fields: Any,
+    ) -> None:
+        try:
+            await logger.ainfo(log_message, tool_name=tool_name, **log_fields)
+            await sink.emit(event)
+        except Exception as exc:  # noqa: BLE001
+            await logger.awarning(
+                f"MCP {hook_name} audit hook failed",
+                tool_name=tool_name,
+                error_type=type(exc).__name__,
+            )
+
     async def _before_tool_call(
         tool_name: str,
         arguments: dict[str, Any],
@@ -81,20 +99,14 @@ def build_mcp_audit_hooks(
                 "argument_keys": ",".join(sorted(str(key) for key in sanitize_event_details(arguments))),
             },
         )
-        try:
-            await logger.ainfo(
-                "MCP tool call started",
-                tool_name=tool_name,
-                principal_id=principal_id,
-                correlation_id=correlation_id,
-            )
-            await sink.emit(event)
-        except Exception as exc:  # noqa: BLE001
-            await logger.awarning(
-                "MCP before_tool_call audit hook failed",
-                tool_name=tool_name,
-                error_type=type(exc).__name__,
-            )
+        await _record_audit(
+            "before_tool_call",
+            log_message="MCP tool call started",
+            tool_name=tool_name,
+            event=event,
+            principal_id=principal_id,
+            correlation_id=correlation_id,
+        )
 
     async def _after_tool_call(
         tool_name: str,
@@ -122,21 +134,15 @@ def build_mcp_audit_hooks(
             principal_id=principal_id,
             correlation=correlation,
         )
-        try:
-            await logger.ainfo(
-                "MCP tool call finished",
-                tool_name=tool_name,
-                principal_id=principal_id,
-                outcome=outcome,
-                duration_seconds=round(duration, 6),
-            )
-            await sink.emit(event)
-        except Exception as exc:  # noqa: BLE001
-            await logger.awarning(
-                "MCP after_tool_call audit hook failed",
-                tool_name=tool_name,
-                error_type=type(exc).__name__,
-            )
+        await _record_audit(
+            "after_tool_call",
+            log_message="MCP tool call finished",
+            tool_name=tool_name,
+            event=event,
+            principal_id=principal_id,
+            outcome=outcome,
+            duration_seconds=round(duration, 6),
+        )
 
     return _before_tool_call, _after_tool_call
 
@@ -265,7 +271,6 @@ class ApplicationCore(InitPlugin, CLIPlugin):
             {
                 "FilterTypes": FilterTypes,
                 "OffsetPagination": OffsetPagination,
-                "CursorPagination": CursorPagination,
                 "AppSettings": AppSettings,
                 "AppEmailService": AppEmailService,
                 "EmailService": EmailService,

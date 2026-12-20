@@ -5,75 +5,42 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any
 
 import pytest
-from advanced_alchemy.base import orm_registry
-from advanced_alchemy.extensions.litestar import SQLAlchemyPlugin
-from litestar import Litestar
 from litestar.testing import AsyncTestClient
 from litestar_queues import QueueConfig, QueuePlugin, QueueService, WorkerConfig
-from litestar_security import SecurityPlugin
-from litestar_security.accounts import Argon2PasswordHasher
 from sqlalchemy.exc import OperationalError
 
 from app.db import models as m
-from app.domain.accounts.security import (
-    build_csrf_config,
-    build_security_config,
-    build_session_middleware,
-    build_session_store,
-    require_application_access,
-)
 from app.domain.system.controllers import SystemController, UserQueueController
 from app.domain.system.jobs import export_team_summary
-from app.lib.settings import AppSettings, DatabaseSettings, SecuritySettings, Settings
-from tests.factories import grant_application_access
+from tests.unit.helpers import build_unit_app, seed_test_user
 
 if TYPE_CHECKING:
     from pathlib import Path
 
     from advanced_alchemy.extensions.litestar import SQLAlchemyAsyncConfig
+    from litestar import Litestar
 
 pytestmark = pytest.mark.anyio
 
 
 async def _build_system_app(tmp_path: Path, name: str) -> tuple[Litestar, SQLAlchemyAsyncConfig]:
-    db_cfg = DatabaseSettings(URL=f"sqlite+aiosqlite:///{tmp_path / name}").get_config()
-    async with db_cfg.get_engine().begin() as conn:
-        await conn.run_sync(orm_registry.metadata.create_all)
-
-    settings = Settings(
-        app=AppSettings(SECRET_KEY="system-test-secret", COOKIE_SECURE=False),
-        security=SecuritySettings(COOKIE_SECURE=False),
-    )
-    sec_cfg = build_security_config(settings, db_cfg)
     queue_cfg = QueueConfig(
         queue_backend="memory",
         execution_backend="local",
         worker=WorkerConfig(placement="external"),
     )
-    app = Litestar(
+    app, db_cfg, _ = await build_unit_app(
+        tmp_path,
+        name,
+        secret_key="system-test-secret",
         route_handlers=[SystemController, UserQueueController],
-        plugins=[
-            SQLAlchemyPlugin(config=db_cfg),
-            QueuePlugin(config=queue_cfg),
-            SecurityPlugin(sec_cfg),
-        ],
-        middleware=[build_session_middleware(settings)],
-        csrf_config=build_csrf_config(settings),
-        stores={"sessions": build_session_store(db_cfg)},
-        guards=[require_application_access],
+        extra_plugins=[QueuePlugin(config=queue_cfg)],
+        include_csrf_bootstrap=False,
     )
     return app, db_cfg
 
 
-async def _seed_user(db_cfg: SQLAlchemyAsyncConfig, *, email: str) -> m.User:
-    hashed = await Argon2PasswordHasher().hash("StrongPassword!123")
-    async with db_cfg.get_session() as session:
-        user = m.User(email=email, name="Sys User", hashed_password=hashed, is_active=True, is_verified=True)
-        session.add(user)
-        await session.commit()
-        await session.refresh(user)
-        await grant_application_access(session, user)
-        return user
+_seed_user = seed_test_user
 
 
 async def test_health_auth_config_and_user_queue_isolation(tmp_path: Path) -> None:
