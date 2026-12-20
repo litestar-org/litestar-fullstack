@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING, Any
 from advanced_alchemy.base import orm_registry
 from advanced_alchemy.extensions.litestar import SQLAlchemyPlugin
 from litestar import Litestar, get
-from litestar_security import CSRF_REQUIRED_OPT_KEY, SecurityPlugin, public
+from litestar_security import SecurityPlugin, public
 from litestar_security.accounts import Argon2PasswordHasher
 
 from app.db import models as m
@@ -62,7 +62,7 @@ async def build_unit_app(
     handlers: list[ControllerRouterHandler] = []
     if include_csrf_bootstrap:
 
-        @get("/api/csrf", opt={"auth": public(), CSRF_REQUIRED_OPT_KEY: True})
+        @get("/api/csrf", opt={"auth": public(issue_csrf_cookie=True)})
         async def csrf_bootstrap() -> dict[str, bool]:
             return {"ok": True}
 

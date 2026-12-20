@@ -10,7 +10,7 @@ from advanced_alchemy.extensions.litestar import SQLAlchemyPlugin
 from litestar import Litestar, get
 from litestar.plugins.problem_details import ProblemDetailsPlugin
 from litestar.testing import AsyncTestClient
-from litestar_security import CSRF_REQUIRED_OPT_KEY, SecurityPlugin, public
+from litestar_security import SecurityPlugin, public
 from litestar_security.context import CredentialRestrictions
 
 from app import config as app_config
@@ -53,7 +53,7 @@ async def _build_accounts_app(tmp_path: Path, name: str) -> tuple[Litestar, SQLA
         security=SecuritySettings(COOKIE_SECURE=False),
     )
 
-    @get("/api/csrf", opt={"auth": public(), CSRF_REQUIRED_OPT_KEY: True})
+    @get("/api/csrf", opt={"auth": public(issue_csrf_cookie=True)})
     async def csrf_bootstrap() -> dict[str, bool]:
         return {"ok": True}
 

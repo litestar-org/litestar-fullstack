@@ -94,3 +94,34 @@ async def test_tag_service_slugs_and_controller_auth_matrix(tmp_path: Path) -> N
         assert updated.status_code == 200
         deleted = await admin_client.delete(f"/api/tags/{created_id}", headers={"X-XSRF-TOKEN": csrf})
         assert deleted.status_code in {200, 204}
+
+
+async def test_api_key_header_credentials_exempt_from_csrf_while_session_enforces_csrf(tmp_path: Path) -> None:
+    app, db_cfg, settings = await _build_tags_app(tmp_path, "tags_csrf.sqlite3")
+    regular = await _seed_user(db_cfg, email="csrf-user@example.com", is_superuser=False)
+
+    key_svc = build_api_key_service(
+        APIKeyStore(db_cfg),
+        derive_subkey(settings.app.SECRET_KEY, API_KEY_PEPPER_INFO),
+    )
+    issued = await key_svc.issue(
+        subject_id=str(regular.id),
+        restrictions=CredentialRestrictions(scopes=frozenset({"read", "write", "mcp"})),
+    )
+
+    async with AsyncTestClient(app=app) as header_only_client:
+        created = await header_only_client.post(
+            "/api/tags",
+            json={"name": "Header Exempt"},
+            headers={"Authorization": f"Bearer {issued.value}"},
+        )
+        assert created.status_code == 201, created.text
+        assert created.json()["slug"] == "header-exempt"
+
+    async with AsyncTestClient(app=app) as session_client:
+        await _login(session_client, regular.email)
+        blocked = await session_client.post(
+            "/api/tags",
+            json={"name": "Missing CSRF"},
+        )
+        assert blocked.status_code == 403

@@ -57,7 +57,7 @@ async def test_registration_login_csrf_and_logout_lifecycle(
         json={
             "identifier": "alice.session@example.com",
             "password": "StrongPassword!123",
-            "display_name": "Alice Session",
+            "displayName": "Alice Session",
         },
         headers=csrf,
     )

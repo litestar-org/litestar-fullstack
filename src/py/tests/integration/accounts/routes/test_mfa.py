@@ -35,19 +35,19 @@ async def test_totp_enrollment_login_challenge_replay_and_removal(
 
     enroll_res = await client.post(
         "/api/access/mfa/totp/enroll",
-        json={"label": "Test Authenticator", "step_up_grant": enroll_grant},
+        json={"label": "Test Authenticator", "stepUpGrant": enroll_grant},
         headers=csrf,
     )
     assert enroll_res.status_code in {200, 201}, enroll_res.text
     provisioned = enroll_res.json()
-    method_id = provisioned["method_id"]
-    enrollment_id = provisioned["enrollment_id"]
-    secret = parse_qs(urlparse(provisioned["provisioning_uri"]).query)["secret"][0]
+    method_id = provisioned["methodId"]
+    enrollment_id = provisioned["enrollmentId"]
+    secret = parse_qs(urlparse(provisioned["provisioningUri"]).query)["secret"][0]
 
     code = pyotp.TOTP(secret).now()
     confirm_res = await client.post(
         "/api/access/mfa/totp/verify",
-        json={"enrollment_id": enrollment_id, "code": code},
+        json={"enrollmentId": enrollment_id, "code": code},
         headers=csrf,
     )
     assert confirm_res.status_code == 200, confirm_res.text
@@ -68,14 +68,14 @@ async def test_totp_enrollment_login_challenge_replay_and_removal(
     )
     assert login_res.status_code == 403, login_res.text
     challenge_payload = login_res.json()
-    assert challenge_payload["account_id"] == str(test_user.id)
-    assert challenge_payload["totp_method_ids"] == [method_id]
+    assert challenge_payload["accountId"] == str(test_user.id)
+    assert challenge_payload["totpMethodIds"] == [method_id]
     challenge = challenge_payload["challenge"]
 
     complete_res = await client.post(
         "/api/access/login/mfa",
         json={
-            "account_id": str(test_user.id),
+            "accountId": str(test_user.id),
             "challenge": challenge,
             "method": "recovery-code",
             "code": recovery_codes[0],
@@ -87,7 +87,7 @@ async def test_totp_enrollment_login_challenge_replay_and_removal(
     replay_res = await client.post(
         "/api/access/login/mfa",
         json={
-            "account_id": str(test_user.id),
+            "accountId": str(test_user.id),
             "challenge": challenge,
             "method": "recovery-code",
             "code": recovery_codes[1],
@@ -109,7 +109,7 @@ async def test_totp_enrollment_login_challenge_replay_and_removal(
     assert step_up_remove.status_code == 200, step_up_remove.text
     remove_res = await client.post(
         f"/api/access/mfa/totp/{method_id}/remove",
-        json={"step_up_grant": step_up_remove.json()["grant"]},
+        json={"stepUpGrant": step_up_remove.json()["grant"]},
         headers=promoted_csrf,
     )
     assert remove_res.status_code == 200, remove_res.text

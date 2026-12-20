@@ -6,7 +6,7 @@ from functools import partial
 from typing import TYPE_CHECKING, Any
 from urllib.parse import parse_qs, urlparse
 
-import httpx
+import httpx2
 import pytest
 from litestar import Litestar
 from litestar.testing import AsyncTestClient
@@ -32,22 +32,22 @@ async def _public_resolver(_host: str, _port: int) -> Sequence[str]:
     return ("140.82.112.3",)
 
 
-def _github_api(request: httpx.Request) -> httpx.Response:
+def _github_api(request: httpx2.Request) -> httpx2.Response:
     if request.url.path == "/login/oauth/access_token":
-        return httpx.Response(
+        return httpx2.Response(
             200, json={"access_token": "gho_test", "token_type": "bearer", "scope": "read:user,user:email"}
         )
     if request.url.path == "/user":
-        return httpx.Response(200, json={"id": 583231, "login": "octocat", "name": "The Octocat"})
+        return httpx2.Response(200, json={"id": 583231, "login": "octocat", "name": "The Octocat"})
     if request.url.path == "/user/emails":
-        return httpx.Response(200, json=[{"email": "octocat@example.com", "verified": True, "primary": True}])
-    return httpx.Response(404)
+        return httpx2.Response(200, json=[{"email": "octocat@example.com", "verified": True, "primary": True}])
+    return httpx2.Response(404)
 
 
 def _fake_github(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(
         "app.domain.accounts.security._config.GitHubOAuthProvider",
-        partial(GitHubOAuthProvider, transport=httpx.MockTransport(_github_api), resolver=_public_resolver),
+        partial(GitHubOAuthProvider, transport=httpx2.MockTransport(_github_api), resolver=_public_resolver),
     )
 
 

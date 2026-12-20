@@ -35,7 +35,7 @@ async def test_passkey_registration_options_list_and_invalid_assertion_rejected(
 
     options_res = await authenticated_client.post(
         "/api/access/passkeys/registration/options",
-        json={"step_up_grant": step_up.json()["grant"], "user_name": test_user.email},
+        json={"stepUpGrant": step_up.json()["grant"], "userName": test_user.email},
     )
     assert options_res.status_code == 200, options_res.text
     parsed_options = json.loads(options_res.json()["options"])
@@ -43,7 +43,7 @@ async def test_passkey_registration_options_list_and_invalid_assertion_rejected(
 
     bad_reg = await authenticated_client.post(
         "/api/access/passkeys/registration/verify",
-        json={"account_id": str(test_user.id), "response": "{}"},
+        json={"accountId": str(test_user.id), "response": "{}"},
     )
     assert bad_reg.status_code in {400, 401}
 
@@ -51,7 +51,7 @@ async def test_passkey_registration_options_list_and_invalid_assertion_rejected(
     csrf = await fetch_csrf_headers(client)
     auth_opts = await client.post(
         "/api/access/passkeys/authentication/options",
-        json={"account_id": str(test_user.id)},
+        json={"accountId": str(test_user.id)},
         headers=csrf,
     )
     assert auth_opts.status_code == 200, auth_opts.text
@@ -60,7 +60,7 @@ async def test_passkey_registration_options_list_and_invalid_assertion_rejected(
 
     bad_assert = await client.post(
         "/api/access/passkeys/authentication/verify",
-        json={"account_id": str(test_user.id), "binding": binding, "response": "{}"},
+        json={"accountId": str(test_user.id), "binding": binding, "response": "{}"},
         headers=csrf,
     )
     assert bad_assert.status_code in {400, 401}
